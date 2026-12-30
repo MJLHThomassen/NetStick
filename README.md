@@ -21,6 +21,7 @@ There is no firmware yet, but you can try the server with a [simulated stick](#s
 - Drag files and folders to move them.
 - Undo a delete. Deleted files are kept for 30 days.
 - Changes to your files are synced to the sticks automatically.
+- See which other files are on a stick, that NetStick didn't put there.
 - Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
 
 ## Install

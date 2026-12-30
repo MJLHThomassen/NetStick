@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -101,9 +101,9 @@ test("private routes need a session", async () => {
     ["GET", "/api/sticks"], ["POST", "/api/sticks"], ["PATCH", "/api/sticks/1"], ["DELETE", "/api/sticks/1"],
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
-    ["PUT", "/api/sticks/1/contents"], ["POST", "/api/sticks/1/restore"],
+    ["PUT", "/api/sticks/1/contents"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
-    ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"],
+    ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"],
   ] as const) {
     assert.equal((await s.call(method, path)).status, 401, `${method} ${path}`);
   }
@@ -246,7 +246,8 @@ test("a database from the first version is upgraded", () => {
   db.exec(`DROP INDEX folder_names; DROP INDEX file_names; DROP INDEX folder_trash; DROP INDEX file_trash;
     ALTER TABLE folders DROP COLUMN trash_id; ALTER TABLE files DROP COLUMN trash_id; DROP TABLE trash;
     ALTER TABLE sticks DROP COLUMN root;
-    ALTER TABLE sticks DROP COLUMN mirror; ALTER TABLE sticks DROP COLUMN deleted_at; PRAGMA user_version = 1;
+    ALTER TABLE sticks DROP COLUMN mirror; ALTER TABLE sticks DROP COLUMN deleted_at;
+    ALTER TABLE sticks DROP COLUMN own_files; ALTER TABLE sticks DROP COLUMN own_count; ALTER TABLE sticks DROP COLUMN own_at; PRAGMA user_version = 1;
     CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key);
     CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key);
     INSERT INTO folders (name, name_key) VALUES ('Roses', 'roses');
@@ -481,4 +482,58 @@ test("the user's own files are kept and errors are reported", async () => {
   const big = (await s.upload("big.pes", "x".repeat(2000))).json;
   await s.call("PUT", `/api/sticks/${id}/files/${big.id}`);
   await assert.rejects(sim.sync(), /Not enough room/);
+});
+
+test("a stick sends the files that NetStick didn't put there", async () => {
+  const s = await startServer();
+  const file = (await s.upload("Rose.pes", "from the server")).json;
+  await s.upload("tulip.pes", "tulip");
+  const { id, sim } = await s.pairedStick("One");
+  assert.equal((await s.call("GET", "/api/sticks")).json[0].ownFiles, null);
+  mkdirSync(join(sim.drive, "Old"));
+  writeFileSync(join(sim.drive, "Old", "café.dst"), "abc");
+  writeFileSync(join(sim.drive, "rose.pes"), "made by hand");
+  writeFileSync(join(sim.drive, "netstick.dat"), "x");
+  writeFileSync(join(sim.drive, ".hidden"), "x");
+  await sim.sync();
+  const own = async () => (await s.call("GET", `/api/sticks/${id}/own-files`)).json;
+  assert.deepEqual(await own(), {
+    files: [{ path: "Old/café.dst", size: 3, blocks: false }, { path: "rose.pes", size: 12, blocks: false }],
+    count: 2,
+  });
+
+  // A chosen file with the same name can't be synced.
+  await s.call("PUT", `/api/sticks/${id}/files/${file.id}`);
+  assert.equal((await own()).files[1].blocks, true);
+
+  // Synced files are not in the list, and changes on the drive are sent too.
+  rmSync(join(sim.drive, "rose.pes"));
+  await sim.sync();
+  await sim.sync();
+  assert.deepEqual((await own()).files.map((entry: { path: string }) => entry.path), ["Old/café.dst"]);
+  assert.equal((await s.call("GET", "/api/sticks")).json[0].ownFiles.count, 1);
+});
+
+test("a wrong list of own files is refused", async () => {
+  const s = await startServer();
+  const { stick, pairCode } = (await s.call("POST", "/api/sticks", { name: "One" })).json;
+  const { token } = (await s.call("POST", "/api/device/pair", { code: pairCode })).json;
+  const send = async (text: string, auth = token) =>
+    (await fetch(`${s.url}/api/device/own-files`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${auth}`, "content-type": "application/x-ndjson" },
+      body: text,
+    })).status;
+  const line = '{"path":"a.pes","size":1}\n';
+  assert.equal(await send(`${line}{"files":1,"more":4}\n`), 204);
+  for (const text of ["", "nonsense", "null", line, `${line}{"files":2}`, '{"path":"a","size":-1}\n{"files":1}', '{"size":1}\n{"files":1}']) {
+    assert.equal(await send(text), 400, text);
+  }
+  assert.equal(await send('{"files":0}', "wrong"), 401);
+  assert.deepEqual((await s.call("GET", `/api/sticks/${stick.id}/own-files`)).json, {
+    files: [{ path: "a.pes", size: 1, blocks: false }],
+    count: 5,
+  });
+  assert.equal(await send('{"files":0,"more":0}\n'), 204);
+  assert.equal((await s.call("GET", `/api/sticks/${stick.id}/own-files`)).json.count, 0);
 });

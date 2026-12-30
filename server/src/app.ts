@@ -9,7 +9,7 @@ import type { Config } from "./config.ts";
 import { openDatabase } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { Library } from "./library.ts";
-import { Sticks } from "./sticks.ts";
+import { type OwnFile, Sticks } from "./sticks.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = "netstick_session";
@@ -48,6 +48,26 @@ const byteCount = (value: unknown): number | null =>
 function idList(value: unknown): number[] {
   if (Array.isArray(value) && value.every((id) => Number.isSafeInteger(id))) return value;
   throw new HttpError(400, "The list of files is not valid.");
+}
+
+/** Read the list of own files that a stick sends, with one JSON object per line. */
+function ownFilesFrom(text: unknown): { files: OwnFile[]; more: number } {
+  const invalid = new HttpError(400, "The list of files is not valid.");
+  let lines: Fields[];
+  try {
+    lines = String(text).trimEnd().split("\n").map((line) => Object(JSON.parse(line)));
+  } catch {
+    throw invalid;
+  }
+  // The last line has the number of files, so we can see if the list is complete.
+  const end = lines.pop()!;
+  const files = lines.map(({ path, size }) => {
+    const bytes = byteCount(size);
+    if (typeof path !== "string" || !path || path.length > 1000 || bytes === null) throw invalid;
+    return { path, size: bytes };
+  });
+  if (end.files !== files.length) throw invalid;
+  return { files, more: byteCount(end.more) ?? 0 };
 }
 
 export async function buildApp(
@@ -253,6 +273,9 @@ export async function buildApp(
         const { root, folderIds, fileIds } = body(request);
         return sticks.choose(idFrom(request.params.id), { root: root === true, folderIds: idList(folderIds), fileIds: idList(fileIds) });
       });
+      signedIn.get<{ Params: { id: string } }>("/api/sticks/:id/own-files", async (request) =>
+        sticks.ownFiles(idFrom(request.params.id)),
+      );
       signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/restore", async (request) =>
         sticks.restore(idFrom(request.params.id)),
       );
@@ -295,6 +318,7 @@ export async function buildApp(
   });
 
   await app.register(async (device) => {
+    device.addContentTypeParser("application/x-ndjson", { parseAs: "string" }, (_request, text, done) => done(null, text));
     device.addHook("onRequest", async (request) => {
       const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? "")?.[1];
       const id = token ? sticks.authenticate(token) : null;
@@ -329,6 +353,12 @@ export async function buildApp(
         .header("Content-Length", file.size - start)
         .type("application/octet-stream")
         .send(createReadStream(library.blobPath(file.sha256), { start }));
+    });
+
+    device.post("/api/device/own-files", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
+      const { files, more } = ownFilesFrom(request.body);
+      sticks.reportOwnFiles(request.stickId, files, more);
+      return reply.code(204).send();
     });
 
     device.post("/api/device/status", async (request, reply) => {
