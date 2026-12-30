@@ -8,7 +8,7 @@
 // Use --once to stop after one sync.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 interface State {
@@ -27,6 +27,8 @@ export class SimStick {
   #server: string;
   #statePath: string;
   #state: State;
+  /** The last list of own files that was sent. */
+  #sentOwnFiles = "";
   pollSeconds = 30;
 
   constructor(server: string, dir: string, capacity = 64 * 1024 * 1024) {
@@ -67,6 +69,7 @@ export class SimStick {
     if (!response.ok) throw new Error(answer.error);
     this.#state = { ...this.#state, token: answer.token, etag: null };
     this.#save();
+    this.#sentOwnFiles = "";
     return answer.name;
   }
 
@@ -75,6 +78,14 @@ export class SimStick {
    * @returns Changes, or null if there are none
    */
   async sync(): Promise<{ added: string[]; removed: string[] } | null> {
+    try {
+      return await this.#update();
+    } finally {
+      await this.#reportOwnFiles().catch(() => {});
+    }
+  }
+
+  async #update(): Promise<{ added: string[]; removed: string[] } | null> {
     const response = await this.#fetch("/api/device/manifest", {
       headers: this.#state.etag ? { "if-none-match": this.#state.etag } : {},
     });
@@ -148,6 +159,26 @@ export class SimStick {
     return readdirSync(this.drive, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .reduce((sum, entry) => sum + statSync(join(entry.parentPath, entry.name)).size, 0);
+  }
+
+  /** Send the files that NetStick didn't put on the drive, if the list changed. */
+  async #reportOwnFiles(): Promise<void> {
+    const own = readdirSync(this.drive, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .map((full) => ({ path: relative(this.drive, full).replaceAll("\\", "/"), size: statSync(full).size }))
+      .filter(({ path }) => !(path in this.#state.files) && !/(^|\/)\.|^netstick\.|^System Volume Information\//i.test(path))
+      .sort((a, b) => (a.path < b.path ? -1 : 1));
+    const files = own.slice(0, 2000);
+    const lines = [...files, { files: files.length, more: own.length - files.length }];
+    const text = lines.map((line) => JSON.stringify(line) + "\n").join("");
+    if (text === this.#sentOwnFiles) return;
+    const response = await this.#fetch("/api/device/own-files", {
+      method: "POST",
+      headers: { "content-type": "application/x-ndjson" },
+      body: text,
+    });
+    if (response.ok) this.#sentOwnFiles = text;
   }
 
   async #report(revision: string | null, error: string | null): Promise<void> {

@@ -4,7 +4,7 @@ import { cleanCode, newCode, newToken, sha256, showCode } from "./auth.ts";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import type { Folder, Library, LibraryFile } from "./library.ts";
-import { cleanBasePath, cleanName, pathProblem } from "./names.ts";
+import { cleanBasePath, cleanName, nameKey, pathProblem } from "./names.ts";
 
 const PAIR_MS = 15 * 60 * 1000;
 
@@ -24,6 +24,15 @@ interface StickRow {
   total_bytes: number | null;
   free_bytes: number | null;
   error: string | null;
+  own_files: string | null;
+  own_count: number | null;
+  own_at: number | null;
+}
+
+/** A file on a stick that NetStick didn't put there. */
+export interface OwnFile {
+  path: string;
+  size: number;
 }
 
 export interface ManifestFile {
@@ -117,6 +126,8 @@ export class Sticks {
       fileCount: manifest.files.length,
       fileBytes: manifest.files.reduce((sum, file) => sum + file.size, 0),
       skipped: manifest.skipped,
+      /** Files on the stick that NetStick didn't put there, or null if the stick never sent them. */
+      ownFiles: row.own_at === null ? null : { count: row.own_count, at: row.own_at },
     };
   }
 
@@ -220,7 +231,8 @@ export class Sticks {
     this.#db
       .prepare(
         `UPDATE sticks SET token_hash = ?, pair_code_hash = NULL, pair_expires_at = NULL, board = ?, firmware = ?,
-         last_seen_at = ?, synced_revision = NULL, synced_at = NULL, total_bytes = NULL, free_bytes = NULL, error = NULL
+         last_seen_at = ?, synced_revision = NULL, synced_at = NULL, total_bytes = NULL, free_bytes = NULL, error = NULL,
+         own_files = NULL, own_count = NULL, own_at = NULL
          WHERE id = ?`,
       )
       .run(sha256(token), about.board ?? null, about.firmware ?? null, Date.now(), Number(row.id));
@@ -236,6 +248,21 @@ export class Sticks {
       .prepare("UPDATE sticks SET last_seen_at = ? WHERE token_hash = ? AND deleted_at IS NULL RETURNING id")
       .get(Date.now(), sha256(token));
     return row ? Number(row.id) : null;
+  }
+
+  /** Save the list of files on a stick that NetStick didn't put there. */
+  reportOwnFiles(id: number, files: OwnFile[], more: number): void {
+    this.#db
+      .prepare("UPDATE sticks SET own_files = ?, own_count = ?, own_at = ? WHERE id = ?")
+      .run(JSON.stringify(files), files.length + more, Date.now(), id);
+  }
+
+  /** Get the files on a stick that NetStick didn't put there. `blocks` is true if a chosen file has the same name. */
+  ownFiles(id: number): { files: (OwnFile & { blocks: boolean })[]; count: number } {
+    const row = this.#row(id);
+    const chosen = new Set(this.manifest(id).files.map((file) => nameKey(file.path)));
+    const files = JSON.parse(row.own_files ?? "[]") as OwnFile[];
+    return { files: files.map((file) => ({ ...file, blocks: chosen.has(nameKey(file.path)) })), count: row.own_count ?? 0 };
   }
 
   manifest(id: number): Manifest {

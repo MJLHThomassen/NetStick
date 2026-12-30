@@ -205,7 +205,7 @@ function confirmDialog(title, text, action, work) {
 
 function showSignIn(setupNeeded) {
   signedIn = false;
-  $("tabs").hidden = $("account").hidden = true;
+  $("tabs").hidden = $("account").hidden = $("version").hidden = true;
   const problem = el("p", { class: "error", role: "alert" });
   const code = el("input", { autocomplete: "off", placeholder: "ABCD-EFGH", required: true });
   const password = el("input", {
@@ -907,6 +907,7 @@ function stickCard(stick) {
           el("div", { class: "small muted name", title: contentsText(stick) }, contentsText(stick))),
         !stick.mirror && el("a", { class: "button", href: `#sticks/${stick.id}`, "aria-label": `Choose files for ${stick.name}` }, "Choose files")),
       el("div", { class: "contents" }, el("span", {}, "Mirror the whole server"), mirrorSwitch(stick)),
+      stick.ownFiles?.count > 0 && el("p", { class: "small muted" }, `${count(stick.ownFiles.count, "other file")} on the stick`),
       stickWarnings(stick)),
     facts.length > 0 && el("section", { class: "part" },
       el("dl", { class: "facts" }, facts.map(([label, value]) => el("div", {}, el("dt", {}, label), el("dd", {}, value))))),
@@ -985,9 +986,50 @@ function toggleRoot(next) {
   if (next.root) for (const file of filesIn(null)) next.files.delete(file.id);
 }
 
+/** Show the files on a stick that NetStick didn't put there. */
+function ownFilesList(stick) {
+  const list = el("div", { class: "stack" });
+  let own = null;
+  const draw = () => {
+    if (!own) return;
+    const find = view.find.trim().toLowerCase();
+    const found = own.files.filter((file) => file.path.toLowerCase().includes(find)).sort((a, b) => b.blocks - a.blocks);
+    const rows = found.slice(0, MAX_FOUND).map((file) => {
+      const slash = file.path.lastIndexOf("/");
+      const name = file.path.slice(slash + 1);
+      return el("div", { class: "line own" }, fileIcon(),
+        el("div", { class: "label" },
+          el("span", { class: "name", title: file.path }, name),
+          slash > 0 && el("span", { class: "name small muted" }, file.path.slice(0, slash).replaceAll("/", " / ")),
+          file.blocks && el("div", { class: "small error" }, "The library has a different file with this name. Delete or rename one of them.")),
+        el("span", { class: "small muted info" }, formatBytes(file.size)));
+    });
+    const hidden = found.length - rows.length + (find ? 0 : own.count - own.files.length);
+    list.replaceChildren(
+      el("div", { class: "tree" }, rows.length ? rows : el("p", { class: "nothing muted" }, own.count === 0 ? "There are no other files on this stick." : "Nothing found.")),
+      ...(hidden > 0 ? [el("p", { class: "small muted" }, `And ${count(hidden, "more file")}.`)] : []));
+  };
+
+  if (!stick.ownFiles) {
+    list.append(el("p", { class: "small muted" }, "This stick hasn't sent a list of its files yet. It may need newer firmware."));
+  } else {
+    api("GET", `/api/sticks/${stick.id}/own-files`).then((answer) => {
+      own = answer;
+      draw();
+    }, (error) => list.replaceChildren(el("p", { class: "error" }, error.message)));
+  }
+  const section = el("section", { class: "stack", id: "own-files" },
+    el("div", {},
+      el("h2", {}, "Other files on the stick"),
+      el("p", { class: "small muted" }, "NetStick didn't put these here. It won't change or delete them.")),
+    list);
+  return { section, draw };
+}
+
 function filesPage(stick) {
   if (view.stickId !== stick.id) Object.assign(view, { stickId: stick.id, open: new Set(), find: "", onlyChosen: false });
   const list = el("div", { class: "tree" });
+  const own = ownFilesList(stick);
 
   const draw = () => {
     const chosenFolders = new Set(stick.folderIds);
@@ -1086,6 +1128,7 @@ function filesPage(stick) {
     oninput: () => {
       view.find = search.value;
       draw();
+      own.draw();
     },
   });
   const tab = (text, onlyChosen) => el("button", {
@@ -1114,7 +1157,8 @@ function filesPage(stick) {
       el("div", { class: "finder" }, search, el("div", { class: "tabs", role: "group", "aria-label": "Show" }, tab("All", false), tab("On this stick", true))),
       list,
       el("p", { class: "small muted" }, "If you choose a folder, new files in it are added too. Root is for files that are not in a folder."),
-    ]));
+    ]),
+    own.section);
 }
 
 // Start
@@ -1123,7 +1167,8 @@ async function start() {
   const session = await api("GET", "/api/session");
   if (!session.signedIn) return showSignIn(session.setupNeeded);
   signedIn = true;
-  $("tabs").hidden = $("account").hidden = false;
+  $("version").textContent = `NetStick ${session.version}`;
+  $("tabs").hidden = $("account").hidden = $("version").hidden = false;
   await refresh();
 }
 

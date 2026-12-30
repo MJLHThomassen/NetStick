@@ -83,6 +83,11 @@ const MIGRATIONS = [
   ALTER TABLE sticks ADD COLUMN mirror INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE sticks ADD COLUMN deleted_at INTEGER;
   `,
+  `
+  ALTER TABLE sticks ADD COLUMN own_files TEXT;
+  ALTER TABLE sticks ADD COLUMN own_count INTEGER;
+  ALTER TABLE sticks ADD COLUMN own_at INTEGER;
+  `,
 ];
 
 export function openDatabase(dataDir: string): DatabaseSync {
