@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include "diskio_impl.h"
@@ -21,7 +22,6 @@
 #include "tusb.h"
 #include "usb.h"
 #if CONFIG_NETSTICK_SD
-#include "diskio_sdmmc.h"
 #include "driver/sdmmc_host.h"
 #include "sdmmc_cmd.h"
 #endif
@@ -32,6 +32,8 @@ static SemaphoreHandle_t s_io_lock;
 static volatile bool s_taken = true;
 static volatile bool s_ejected;
 static volatile int64_t s_last_io;
+static volatile int64_t s_last_write;
+static volatile uint32_t s_writes; // by the machine
 static bool s_ok;
 static bool s_usb_started;
 static bool s_is_sd;
@@ -44,7 +46,7 @@ static sdmmc_card_t s_card;
 #endif
 
 #if CONFIG_NETSTICK_SD
-static bool open_sd(BYTE pdrv)
+static bool open_sd(void)
 {
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
@@ -73,14 +75,82 @@ static bool open_sd(BYTE pdrv)
         sdmmc_host_deinit();
         return false;
     }
-    ff_diskio_register_sdmmc(pdrv, &s_card);
-    ff_sdmmc_set_disk_status_check(pdrv, false);
     s_sector_count = s_card.csd.capacity;
     s_sector_size = s_card.csd.sector_size;
     s_is_sd = true;
     return true;
 }
 #endif
+
+/** Read or write sectors. The caller needs s_io_lock. */
+static bool access_drive(uint32_t sector, uint32_t count, void *data, bool write)
+{
+#if CONFIG_NETSTICK_SD
+    if (s_is_sd) {
+        esp_err_t err = write ? sdmmc_write_sectors(&s_card, data, sector, count)
+                              : sdmmc_read_sectors(&s_card, data, sector, count);
+        return err == ESP_OK;
+    }
+#endif
+    return write ? flash_disk_write(sector, count, data) : flash_disk_read(sector, count, data);
+}
+
+static bool flush_drive(void)
+{
+    return s_is_sd || flash_disk_flush();
+}
+
+// The functions below are called by FatFs. They use the lock, because the machine can read the drive
+// at the same time after storage_borrow().
+
+static DSTATUS fat_status(BYTE pdrv)
+{
+    return 0;
+}
+
+static DRESULT fat_read(BYTE pdrv, BYTE *data, uint32_t sector, UINT count)
+{
+    xSemaphoreTake(s_io_lock, portMAX_DELAY);
+    bool ok = access_drive(sector, count, data, false);
+    xSemaphoreGive(s_io_lock);
+    return ok ? RES_OK : RES_ERROR;
+}
+
+static DRESULT fat_write(BYTE pdrv, const BYTE *data, uint32_t sector, UINT count)
+{
+    if (!s_taken) {
+        return RES_WRPRT; // only the machine can write now
+    }
+    xSemaphoreTake(s_io_lock, portMAX_DELAY);
+    bool ok = access_drive(sector, count, (void *)data, true);
+    xSemaphoreGive(s_io_lock);
+    return ok ? RES_OK : RES_ERROR;
+}
+
+static DRESULT fat_ioctl(BYTE pdrv, BYTE command, void *data)
+{
+    bool ok = true;
+    switch (command) {
+    case CTRL_SYNC:
+        if (s_taken) {
+            xSemaphoreTake(s_io_lock, portMAX_DELAY);
+            ok = flush_drive();
+            xSemaphoreGive(s_io_lock);
+        }
+        return ok ? RES_OK : RES_ERROR;
+    case GET_SECTOR_COUNT:
+        *(DWORD *)data = s_sector_count;
+        return RES_OK;
+    case GET_SECTOR_SIZE:
+        *(WORD *)data = (WORD)s_sector_size;
+        return RES_OK;
+    case GET_BLOCK_SIZE:
+        *(DWORD *)data = 8; // flash is erased in pages of 8 sectors
+        return RES_OK;
+    default:
+        return RES_PARERR;
+    }
+}
 
 static FRESULT mount(void)
 {
@@ -118,16 +188,19 @@ bool storage_init(void)
 
     bool open = false;
 #if CONFIG_NETSTICK_SD
-    open = open_sd(pdrv);
+    open = open_sd();
 #endif
     if (!open) {
         s_sector_size = FLASH_SECTOR;
-        s_sector_count = flash_disk_open(pdrv);
+        s_sector_count = flash_disk_open();
         if (s_sector_count == 0) {
             s_taken = false;
             return false;
         }
     }
+    static const ff_diskio_impl_t functions = {
+        .init = fat_status, .status = fat_status, .read = fat_read, .write = fat_write, .ioctl = fat_ioctl};
+    ff_diskio_register(pdrv, &functions);
     const esp_vfs_fat_conf_t config = {.base_path = STORAGE_MOUNT, .fat_drive = s_drive, .max_files = 5};
     ESP_ERROR_CHECK(esp_vfs_fat_register(&config, &s_fs));
 
@@ -224,6 +297,84 @@ void storage_give(bool changed)
     }
 }
 
+bool storage_borrow(void)
+{
+    if (!s_ok || (s_writes > 0 && esp_timer_get_time() - s_last_write < CONFIG_NETSTICK_IDLE_SECONDS * 1000000LL)) {
+        return false;
+    }
+    return mount() == FR_OK;
+}
+
+void storage_return(void)
+{
+    f_mount(NULL, s_drive, 0);
+}
+
+uint32_t storage_writes(void)
+{
+    return s_writes;
+}
+
+typedef struct {
+    char path[512]; // for FatFs, starts with s_drive
+    FILINFO info;
+    storage_found_t found;
+    void *arg;
+} walk_t;
+
+/** @return true for files that the user doesn't need to see */
+static bool is_hidden(const FILINFO *info, int depth)
+{
+    return (info->fattrib & (AM_HID | AM_SYS)) || info->fname[0] == '.' ||
+           strcasecmp(info->fname, "System Volume Information") == 0 ||
+           (depth == 0 && strncasecmp(info->fname, "NETSTICK.", 9) == 0);
+}
+
+/** List the files in walk->path and in all folders below it. */
+static bool walk_folder(walk_t *walk, int depth)
+{
+    FF_DIR folder;
+    if (f_opendir(&folder, walk->path) != FR_OK) {
+        return false;
+    }
+    const size_t length = strlen(walk->path);
+    bool ok = true;
+    while (ok) {
+        ok = f_readdir(&folder, &walk->info) == FR_OK;
+        if (!ok || walk->info.fname[0] == '\0') {
+            break;
+        }
+        if (is_hidden(&walk->info, depth)) {
+            continue;
+        }
+        const size_t room = sizeof walk->path - length;
+        if ((size_t)snprintf(walk->path + length, room, "/%s", walk->info.fname) < room) {
+            if (!(walk->info.fattrib & AM_DIR)) {
+                ok = walk->found(walk->arg, walk->path + strlen(s_drive) + 1, (uint32_t)walk->info.fsize);
+            } else if (depth < 16) {
+                ok = walk_folder(walk, depth + 1);
+            }
+        }
+        walk->path[length] = '\0';
+    }
+    f_closedir(&folder);
+    return ok;
+}
+
+bool storage_list(storage_found_t found, void *arg)
+{
+    walk_t *walk = malloc(sizeof *walk);
+    if (!walk) {
+        return false;
+    }
+    strlcpy(walk->path, s_drive, sizeof walk->path);
+    walk->found = found;
+    walk->arg = arg;
+    bool ok = walk_folder(walk, 0);
+    free(walk);
+    return ok;
+}
+
 void storage_space(uint64_t *total, uint64_t *free)
 {
     *total = 0;
@@ -310,23 +461,17 @@ static int32_t transfer(uint8_t lun, uint32_t lba, uint32_t offset, void *buffer
     int32_t done = -1;
     xSemaphoreTake(s_io_lock, portMAX_DELAY);
     if (drive_ready(lun)) {
-        esp_err_t err;
-#if CONFIG_NETSTICK_SD
-        if (s_is_sd) {
-            uint32_t count = size / s_sector_size;
-            err = write ? sdmmc_write_sectors(&s_card, buffer, lba, count) : sdmmc_read_sectors(&s_card, buffer, lba, count);
-        } else
-#endif
-        {
-            const uint32_t count = size / s_sector_size;
-            const bool ok = write ? flash_disk_write(lba, count, buffer) && flash_disk_flush() : flash_disk_read(lba, count, buffer);
-            err = ok ? ESP_OK : ESP_FAIL;
+        if (write) {
+            s_writes++;
         }
-        if (err == ESP_OK) {
+        if (access_drive(lba, size / s_sector_size, buffer, write) && (!write || flush_drive())) {
             done = (int32_t)size;
         } else {
-            ESP_LOGE(TAG, "USB %s failed: %s", write ? "write" : "read", esp_err_to_name(err));
+            ESP_LOGE(TAG, "USB %s failed", write ? "write" : "read");
             tud_msc_set_sense(lun, SCSI_SENSE_MEDIUM_ERROR, write ? 0x0C : 0x11, 0x00);
+        }
+        if (write) {
+            s_last_write = esp_timer_get_time();
         }
         s_last_io = esp_timer_get_time();
     }

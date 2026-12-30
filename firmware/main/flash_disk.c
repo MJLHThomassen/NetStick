@@ -10,7 +10,6 @@
 
 #include <string.h>
 
-#include "diskio_impl.h"
 #include "esp_log.h"
 #include "esp_partition.h"
 #include "esp_rom_crc.h"
@@ -153,46 +152,8 @@ bool flash_disk_write(uint32_t sector, uint32_t count, const uint8_t *data)
     return true;
 }
 
-// ---- FatFs
-
-static DSTATUS disk_ready(BYTE pdrv)
+uint32_t flash_disk_open(void)
 {
-    return 0;
-}
-
-static DRESULT fat_read(BYTE pdrv, BYTE *data, uint32_t sector, UINT count)
-{
-    return flash_disk_read(sector, count, data) ? RES_OK : RES_ERROR;
-}
-
-static DRESULT fat_write(BYTE pdrv, const BYTE *data, uint32_t sector, UINT count)
-{
-    return flash_disk_write(sector, count, data) ? RES_OK : RES_ERROR;
-}
-
-static DRESULT fat_ioctl(BYTE pdrv, BYTE command, void *data)
-{
-    switch (command) {
-    case CTRL_SYNC:
-        return flash_disk_flush() ? RES_OK : RES_ERROR;
-    case GET_SECTOR_COUNT:
-        *(DWORD *)data = s_pages * SECTORS;
-        return RES_OK;
-    case GET_SECTOR_SIZE:
-        *(WORD *)data = FLASH_SECTOR;
-        return RES_OK;
-    case GET_BLOCK_SIZE:
-        *(DWORD *)data = SECTORS;
-        return RES_OK;
-    default:
-        return RES_PARERR;
-    }
-}
-
-uint32_t flash_disk_open(BYTE pdrv)
-{
-    static const ff_diskio_impl_t functions = {
-        .init = disk_ready, .status = disk_ready, .read = fat_read, .write = fat_write, .ioctl = fat_ioctl};
     const esp_partition_t *part =
         esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "storage");
     if (!part || wl_mount(part, &s_wl) != ESP_OK) {
@@ -204,6 +165,5 @@ uint32_t flash_disk_open(BYTE pdrv)
         ESP_LOGE(TAG, "can't read the journal");
         return 0;
     }
-    ff_diskio_register(pdrv, &functions);
     return s_pages * SECTORS;
 }

@@ -11,6 +11,7 @@
 // The ETag only counts if it is on the last line. A line that is not complete is ignored.
 #include "sync.h"
 
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <inttypes.h>
@@ -79,6 +80,11 @@ static int s_poll_seconds = 30;
 static char s_failed_revision[65];
 static int64_t s_retry_at;
 static int s_retry_seconds;
+static bool s_own_due = true; // the user's own files may have changed
+static uint64_t s_own_hash;   // of the last list that the server has
+static uint32_t s_own_writes; // storage_writes() when the list was made
+static int64_t s_own_retry_at;
+
 static bool s_file_problem; // the last update only failed because of some files
 
 // ---- State
@@ -116,6 +122,16 @@ static uint64_t hash_text(const char *text)
     uint64_t hash = 0xcbf29ce484222325;
     for (; *text; text++) {
         hash = (hash ^ (uint8_t)*text) * 0x100000001b3;
+    }
+    return hash;
+}
+
+/** Hash a path. FAT sees upper and lower case as the same name, so this does too. */
+static uint64_t hash_any_case(const char *path)
+{
+    uint64_t hash = 0xcbf29ce484222325;
+    for (; *path; path++) {
+        hash = (hash ^ (uint8_t)tolower((uint8_t)*path)) * 0x100000001b3;
     }
     return hash;
 }
@@ -259,9 +275,10 @@ static bool add_line(const char *format, ...)
 
 /**
  * Read the list of synced files.
+ * @param hash_path Makes the hashes of the paths
  * @return false if there is not enough memory
  */
-static bool read_list(synced_t **files, size_t *count)
+static bool read_list(synced_t **files, size_t *count, uint64_t (*hash_path)(const char *))
 {
     *files = NULL;
     *count = 0;
@@ -277,7 +294,7 @@ static bool read_list(synced_t **files, size_t *count)
         if (!added && line[0] != '-') {
             continue;
         }
-        uint64_t path = hash_text(added ? line + SHA_CHARS + 2 : line + 1);
+        uint64_t path = hash_path(added ? line + SHA_CHARS + 2 : line + 1);
         size_t i = 0;
         while (i < *count && (*files)[i].path != path) {
             i++;
@@ -743,7 +760,7 @@ static bool update_drive(header_t *header, char *error, size_t error_size)
     synced_t *synced;
     size_t synced_count;
     int added = 0, removed = 0, problems = 0;
-    bool ok = read_list(&synced, &synced_count);
+    bool ok = read_list(&synced, &synced_count, hash_text);
     if (!ok) {
         strlcpy(error, "There are too many files for this stick.", error_size);
     } else {
@@ -886,6 +903,9 @@ static int pair(const char *code)
         return 0;
     }
     s_report_due = true;
+    s_own_due = true;
+    s_own_hash = 0;
+    s_own_retry_at = 0;
     s_failed_revision[0] = '\0';
     set_state(SYNC_CONNECTING, "Paired as %s", name);
     return 0;
@@ -928,8 +948,156 @@ static bool wait_for_machine(void)
     return true;
 }
 
-/** Ask the server for changes and update the drive if there are any. */
-static void sync_once(void)
+// ---- The user's own files
+
+#define OWN_MAX_FILES 2000
+#define OWN_MAX_BYTES (1000 * 1000)
+
+typedef struct {
+    synced_t *synced;
+    size_t synced_count;
+    uint32_t writes; // storage_writes() at the start
+    int files;
+    int more;        // files that don't fit in the list
+    size_t bytes;
+    uint64_t hash;
+    bool send;       // send the list, or only make the hash
+    char buffer[1024];
+    size_t buffered;
+} own_t;
+
+static bool own_flush(own_t *own)
+{
+    bool ok = own->buffered == 0 || client_write(own->buffer, own->buffered);
+    own->buffered = 0;
+    return ok;
+}
+
+static bool own_line(own_t *own, const char *line)
+{
+    const size_t size = strlen(line);
+    own->bytes += size;
+    own->hash = (own->hash ^ hash_text(line)) * 0x100000001b3;
+    if (!own->send) {
+        return true;
+    }
+    if (size > sizeof own->buffer - own->buffered && !own_flush(own)) {
+        return false;
+    }
+    if (size > sizeof own->buffer) {
+        return client_write(line, size);
+    }
+    memcpy(own->buffer + own->buffered, line, size);
+    own->buffered += size;
+    return true;
+}
+
+/** Add a file to the list, unless the stick put it on the drive. */
+static bool own_file(void *arg, const char *path, uint32_t size)
+{
+    own_t *own = arg;
+    if (storage_writes() != own->writes) {
+        return false;
+    }
+    const uint64_t hash = hash_any_case(path);
+    for (size_t i = 0; i < own->synced_count; i++) {
+        if (own->synced[i].path == hash) {
+            return true;
+        }
+    }
+    if (own->more > 0 || own->files == OWN_MAX_FILES) {
+        own->more++;
+        return true;
+    }
+    cJSON *json = cJSON_CreateObject();
+    cJSON_AddStringToObject(json, "path", path);
+    cJSON_AddNumberToObject(json, "size", size);
+    char *text = cJSON_PrintUnformatted(json);
+    cJSON_Delete(json);
+    if (!text) {
+        return false;
+    }
+    bool ok = true;
+    if (own->bytes + strlen(text) + 1 > OWN_MAX_BYTES) {
+        own->more++;
+    } else {
+        own->files++;
+        ok = own_line(own, text) && own_line(own, "\n");
+    }
+    cJSON_free(text);
+    return ok;
+}
+
+/**
+ * Make the list, and send it if own->send is set.
+ * @return false if the list is not complete
+ */
+static bool own_list(void *arg)
+{
+    own_t *own = arg;
+    own->files = 0;
+    own->more = 0;
+    own->bytes = 0;
+    own->hash = 0;
+    own->buffered = 0;
+    if (!storage_list(own_file, own)) {
+        return false;
+    }
+    char end[64];
+    snprintf(end, sizeof end, "{\"files\":%d,\"more\":%d}\n", own->files, own->more);
+    return own_line(own, end) && storage_writes() == own->writes && (!own->send || own_flush(own));
+}
+
+/** Tell the server which files the user put on the drive, if that changed. */
+static void send_own_files(void)
+{
+    if ((!s_own_due && storage_writes() == s_own_writes) || esp_timer_get_time() < s_own_retry_at) {
+        return;
+    }
+    own_t *own = calloc(1, sizeof *own);
+    if (!own) {
+        return;
+    }
+    own->writes = storage_writes();
+    if (!storage_borrow()) {
+        free(own);
+        return;
+    }
+    // Make the list twice, because there is not enough memory to keep a long list.
+    int status = 0;
+    bool sent = false;
+    if (read_list(&own->synced, &own->synced_count, hash_any_case) && own_list(own)) {
+        sent = own->hash == s_own_hash;
+        if (!sent) {
+            const uint64_t hash = own->hash;
+            own->send = true;
+            status = client_send(&(client_request_t){
+                .path = "/api/device/own-files", .send = own_list, .send_size = own->bytes, .want = 204, .arg = own});
+            sent = status == 204 && own->hash == hash;
+            if (sent) {
+                s_own_hash = hash;
+                ESP_LOGI(TAG, "sent a list of %d own files, %d more", own->files, own->more);
+            }
+        }
+    }
+    storage_return();
+    if (sent) {
+        s_own_due = false;
+        s_own_writes = own->writes;
+    } else if (status > 0) {
+        s_own_retry_at = esp_timer_get_time() + 3600 * 1000000LL; // an older server doesn't know this request
+    } else if (status < 0 && storage_writes() == own->writes) {
+        s_own_retry_at = esp_timer_get_time() + 300 * 1000000LL;
+    }
+    free(own->synced);
+    free(own);
+}
+
+/**
+ * Ask the server for changes and update the drive if there are any.
+ * @return false if the server can't be reached or doesn't know this stick
+ */
+static bool sync_once(void)
 {
     static bool waiting_reported;
     first_line_t first = {0};
@@ -948,7 +1116,7 @@ static void sync_once(void)
         if (s_state != SYNC_OK) {
             set_state(SYNC_OK, "Up to date");
         }
-        return;
+        return true;
     }
     if (status == 401) {
         // Keep asking, because the user can undo this in the dashboard.
@@ -957,52 +1125,56 @@ static void sync_once(void)
         }
         s_failed_revision[0] = '\0';
         s_report_due = true;
-        return;
+        s_own_due = true;
+        s_own_hash = 0;
+        return false;
     }
     if (status != 200) {
         if (s_state != SYNC_OFFLINE) {
             set_state(SYNC_OFFLINE, "%s", client_error());
         }
-        return;
+        return false;
     }
     header_t header;
     if (!parse_header(first.line, &header)) {
         set_state(SYNC_OFFLINE, "The server sent something the stick doesn't understand.");
-        return;
+        return false;
     }
     s_poll_seconds = header.poll_seconds < 5 ? 5 : header.poll_seconds > 3600 ? 3600 : header.poll_seconds;
     if (strcmp(header.revision, s_failed_revision) == 0 && esp_timer_get_time() < s_retry_at) {
-        return;
+        return true;
     }
     if (!storage_ok()) {
         update_failed(header.revision, "The stick can't read its SD card. Format it as FAT32.");
-        return;
+        return true;
     }
     if (!wait_for_machine()) {
         if (!waiting_reported) {
             waiting_reported = report("There are changes. The stick waits until the machine stops using the drive.");
         }
-        return;
+        return true;
     }
     waiting_reported = false;
 
     set_state(SYNC_UPDATING, "Updating");
     if (!storage_take()) {
         update_failed(header.revision, "The stick can't read its drive.");
-        return;
+        return true;
     }
     char error[160];
     bool ok = update_drive(&header, error, sizeof error);
     unlink(MANIFEST);
     storage_space(&s_total, &s_free);
     storage_give(true);
+    s_own_due = true;
     if (!ok) {
         update_failed(header.revision, error);
-        return;
+        return true;
     }
     s_failed_revision[0] = '\0';
     set_state(SYNC_OK, "Up to date");
     s_report_due = !report(NULL);
+    return true;
 }
 
 static void sync_task(void *arg)
@@ -1020,7 +1192,9 @@ static void sync_task(void *arg)
                 }
                 wait = 60;
             } else {
-                sync_once();
+                if (sync_once()) {
+                    send_own_files();
+                }
                 wait = s_poll_seconds;
             }
         } else {

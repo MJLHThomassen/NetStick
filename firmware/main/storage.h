@@ -39,6 +39,32 @@ bool storage_take(void);
 /** Give the drive back. Reconnects USB if there are changes, so the machine reads the drive again. */
 void storage_give(bool changed);
 
+/**
+ * Mount the drive to look at the files, while the machine can still use it. Nothing can be written.
+ * If the machine writes at the same time, storage_writes() changes and what you read can be wrong.
+ * @return false if the machine wrote something in the last seconds. Call storage_return() when you are done.
+ */
+bool storage_borrow(void);
+
+/** Stop using the drive after storage_borrow(). */
+void storage_return(void);
+
+/** @return How many times the machine has written to the drive */
+uint32_t storage_writes(void);
+
+/**
+ * Receives a file.
+ * @param path Path from the top of the drive, like "Flowers/Tulip.pes"
+ * @return false to stop
+ */
+typedef bool (*storage_found_t)(void *arg, const char *path, uint32_t size);
+
+/**
+ * List all files on the drive, except hidden files and the stick's own files.
+ * @return false if it stopped early
+ */
+bool storage_list(storage_found_t found, void *arg);
+
 /** Get the size and free space. Only works while the stick has the drive. */
 void storage_space(uint64_t *total, uint64_t *free);
 

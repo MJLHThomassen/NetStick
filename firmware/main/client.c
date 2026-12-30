@@ -48,6 +48,11 @@ void client_close(void)
     s_connected = false;
 }
 
+bool client_write(const char *data, size_t size)
+{
+    return esp_http_client_write(s_client, data, (int)size) == (int)size;
+}
+
 /**
  * Send the request and read the headers of the answer.
  * @return true if the server answered
@@ -82,17 +87,18 @@ static bool start(const client_request_t *request)
     if (request->header) {
         esp_http_client_set_header(s_client, request->header, request->header_value);
     }
-    int length = request->body ? (int)strlen(request->body) : 0;
-    esp_http_client_set_method(s_client, request->body ? HTTP_METHOD_POST : HTTP_METHOD_GET);
-    if (request->body) {
-        esp_http_client_set_header(s_client, "Content-Type", "application/json");
+    const bool post = request->body || request->send;
+    int length = request->body ? (int)strlen(request->body) : (int)request->send_size;
+    esp_http_client_set_method(s_client, post ? HTTP_METHOD_POST : HTTP_METHOD_GET);
+    if (post) {
+        esp_http_client_set_header(s_client, "Content-Type", request->body ? "application/json" : "application/x-ndjson");
     } else {
         esp_http_client_delete_header(s_client, "Content-Type");
     }
 
     s_etag[0] = '\0';
     bool ok = esp_http_client_open(s_client, length) == ESP_OK &&
-              (length == 0 || esp_http_client_write(s_client, request->body, length) == length) &&
+              (!request->body || client_write(request->body, (size_t)length)) && (!request->send || request->send(request->arg)) &&
               esp_http_client_fetch_headers(s_client) >= 0 && esp_http_client_get_status_code(s_client) > 0;
     if (request->header) {
         esp_http_client_delete_header(s_client, request->header);
