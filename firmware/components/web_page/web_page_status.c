@@ -128,6 +128,7 @@ static void add_network(cJSON* json)
     cJSON_AddStringToObject(json, "ssid", wifi_name);
     cJSON_AddStringToObject(json, "wifiError", error != NULL ? error : "");
     cJSON_AddStringToObject(json, "hostname", network_get_hostname());
+    cJSON_AddStringToObject(json, "setupName", network_get_setup_name());
     cJSON_AddStringToObject(json, "ip", ip);
     cJSON_AddNumberToObject(json, "rssi", network_get_signal_dbm());
 }

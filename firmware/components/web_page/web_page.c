@@ -11,6 +11,7 @@
 #include "web_page_change.h"
 #include "web_page_drive.h"
 #include "web_page_file.h"
+#include "web_page_hostname.h"
 #include "web_page_json.h"
 #include "web_page_list.h"
 #include "web_page_pairing.h"
@@ -86,6 +87,7 @@ static const httpd_uri_t s_routes[] = {
     KEY_ROUTE("/api/move", HTTP_POST, web_page_change_handle_move),
     KEY_ROUTE("/api/delete", HTTP_POST, web_page_change_handle_delete),
     KEY_ROUTE("/api/take", HTTP_POST, web_page_change_handle_take),
+    KEY_ROUTE("/api/hostname", HTTP_POST, web_page_hostname_handle_post),
     KEY_ROUTE("/api/reconnect", HTTP_POST, web_page_change_handle_reconnect),
     KEY_ROUTE("/api/sync", HTTP_POST, web_page_change_handle_sync),
     OPEN_ROUTE("/*", HTTP_GET, handle_get_asset),

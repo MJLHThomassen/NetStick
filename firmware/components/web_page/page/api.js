@@ -4,6 +4,22 @@ const KEY = "netstick-key";
 let key = "";
 try { key = localStorage.getItem(KEY) || ""; } catch {}
 
+// After a change of the hostname, the link to the new address has the key.
+const sentKey = location.hash.match(/^#key=([0-9a-f]+)$/);
+if (sentKey) {
+  history.replaceState(null, "", "/");
+  if (!key) saveKey(sentKey[1]);
+}
+
+/** Remember the key for the next visit. */
+function saveKey(newKey) {
+  key = newKey;
+  try { localStorage.setItem(KEY, key); } catch {}
+}
+
+/** @returns The end of a link that also gives access at another address of the stick */
+export const getKeyLink = () => (key ? "#key=" + key : "");
+
 /** An answer from the stick that is not OK. */
 export class ApiError extends Error {
   constructor(status, message) {
@@ -36,6 +52,7 @@ export const getStatus = async () => (await send("/api/status")).json();
 export const getNetworks = async () => (await send("/api/networks")).json();
 export const saveSetup = (body) => post("/api/setup", body);
 export const savePairing = (body) => post("/api/pair", body);
+export const saveHostname = (hostname) => post("/api/hostname", { hostname });
 export const syncNow = () => post("/api/sync");
 export const reconnectDrive = () => post("/api/reconnect");
 export const makeFolder = (path) => post("/api/folder", { path });
@@ -49,12 +66,11 @@ export const readFile = async (path) => (await send(filePath(path))).blob();
  */
 export async function askAccess() {
   try {
-    ({ key } = await post("/api/access"));
+    saveKey((await post("/api/access")).key);
   } catch (error) {
     if (error.status === 403) return false;
     throw error;
   }
-  try { localStorage.setItem(KEY, key); } catch {}
   return true;
 }
 

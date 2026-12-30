@@ -1,10 +1,11 @@
 // The page with the settings of the stick.
-import { getNetworks, reconnectDrive, savePairing, saveSetup, syncNow } from "./api.js";
+import { getKeyLink, getNetworks, reconnectDrive, saveHostname, savePairing, saveSetup, syncNow } from "./api.js";
 import { field, formatTime, h, toast } from "./dom.js";
+import { showRestart } from "./restart.js";
 
 const OTHER = "\n";
 let status;
-let open = ""; // the form that is open: "wifi" or "server"
+let open = ""; // the form that is open: "wifi", "server" or "hostname"
 
 const row = (name, value, ...more) => h("div", {}, h("dt", {}, name), h("dd", {}, value), more);
 const button = (text, onclick) => h("button", { type: "button", onclick }, text);
@@ -77,8 +78,7 @@ const cancel = () => button("Cancel", () => { open = ""; draw(); });
 function wifiForm() {
   const network = networkFields();
   const password = passwordField();
-  const setupName = "NetStick-" + status.hostname.slice(-4).toUpperCase();
-  return makeForm([network.fields, password.element, h("p", { class: "small" }, `If this doesn't work, the stick opens its own network, ${setupName}, so you can try again.`)], async () => {
+  return makeForm([network.fields, password.element, h("p", { class: "small" }, `If this doesn't work, the stick opens its own network, ${status.setupName}, so you can try again.`)], async () => {
     await saveSetup({ ssid: network.getNetwork(), pass: password.input.value, keepPairing: true });
     open = "";
     draw();
@@ -93,6 +93,17 @@ function serverForm() {
     open = "";
     draw();
     toast("Saved. The stick pairs with the server.");
+  }, cancel());
+}
+
+function hostnameForm() {
+  const input = h("input", { maxlength: 32, value: status.hostname, placeholder: status.setupName.toLowerCase(), autocapitalize: "none", autocomplete: "off", spellcheck: "false" });
+  return makeForm([field("Name in the address", input),
+    h("p", { class: "small" }, `Use letters, numbers and dashes. Leave it empty for ${status.setupName.toLowerCase()}. The stick restarts after this.`)], async () => {
+    const hostname = input.value.trim().toLowerCase();
+    await saveHostname(hostname);
+    open = "";
+    showRestart(page.parentElement, hostname || status.setupName.toLowerCase(), h("p", {}, "The page of the stick has a new address. Save it if you use a bookmark."), getKeyLink());
   }, cancel());
 }
 
@@ -112,7 +123,7 @@ const page = h("div", { class: "settings" });
 const values = {}; // texts that change while the page is open
 
 function draw() {
-  const dashboard = status.server && h("a", { class: "button", href: status.server }, "Open the dashboard");
+  const serverLink = status.server && h("a", { class: "button", href: status.server }, "Open the server");
   for (const name of ["state", "synced", "machine", "uptime", "signal"]) values[name] = h("span");
   page.replaceChildren(
     h("div", { class: "stack" },
@@ -123,14 +134,14 @@ function draw() {
         row("Last synced", values.synced, button("Sync now", ask(syncNow, "The stick asks the server for changes."))),
       ], open === "server" && serverForm())),
     panel("This stick", [
-      row("Name", status.name || "None", dashboard),
-      row("Address", [status.hostname + ".local", h("br"), status.ip]),
+      row("Name", status.name || "None", serverLink),
+      row("Address", [status.hostname + ".local", h("br"), status.ip], button("Change", toggle("hostname"))),
       row("Drive", status.storage),
       row("Machine", values.machine, button("Reconnect the drive", ask(reconnectDrive, "The machine reads the drive again."))),
       row("Board", status.board),
       row("Firmware", status.firmware),
       row("On for", values.uptime),
-    ]));
+    ], open === "hostname" && hostnameForm()));
   fillValues();
 }
 
@@ -146,7 +157,7 @@ function fillValues() {
 export function updateSettings(view, newStatus) {
   const before = status;
   status = newStatus;
-  const changed = !before || ["server", "ssid", "name", "ip"].some((key) => before[key] !== status[key]);
+  const changed = !before || ["server", "ssid", "name", "ip", "hostname"].some((key) => before[key] !== status[key]);
   if (view.firstChild !== page || (changed && !open)) draw();
   else fillValues();
   if (view.firstChild !== page) view.replaceChildren(page);

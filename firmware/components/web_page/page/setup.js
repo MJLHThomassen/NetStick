@@ -1,23 +1,10 @@
 // The pages for the first setup, and for a phone or computer that the stick doesn't know yet.
 import { savePairing, saveSetup } from "./api.js";
 import { h } from "./dom.js";
+import { showRestart } from "./restart.js";
 import { makeForm, networkFields, pairingFields, passwordField } from "./settings.js";
 
 const CODE_HINT = "In the dashboard, open Sticks and choose Add stick to get a code. It works for 15 minutes.";
-let saved = false;
-
-/** @returns true after the setup is saved, because the stick restarts then */
-export const isSaved = () => saved;
-
-/** Show what to do after the setup is saved. */
-function showSaved(view, status, network) {
-  const address = `http://${status.hostname}.local`;
-  view.replaceChildren(h("section", { class: "card panel setup stack" },
-    h("h2", {}, "Saved. The stick restarts now."),
-    h("ol", {}, h("li", {}, `Connect your phone to your own Wi-Fi, ${network}.`), h("li", {}, "Open the page of the stick to see if it worked.")),
-    h("a", { class: "button main", href: address }, `${status.hostname}.local`),
-    h("p", { class: "small" }, "Doesn't it open? Then look for the network of the stick again. The page there tells you what went wrong.")));
-}
 
 /** Show the form for the Wi-Fi and the server. */
 export function showSetup(view, status) {
@@ -31,8 +18,10 @@ export function showSetup(view, status) {
       h("p", { class: "small" }, isPaired ? "This stick is already paired. Leave the code empty to keep it that way." : CODE_HINT)),
   ], async () => {
     await saveSetup({ ...pairing.getPairing(), ssid: network.getNetwork(), pass: password.input.value, keepPairing: Boolean(isPaired) });
-    saved = true;
-    showSaved(view, status, network.getNetwork());
+    showRestart(view, status.hostname, [
+      h("ol", {}, h("li", {}, `Connect your phone to your own Wi-Fi, ${network.getNetwork()}.`), h("li", {}, "Open the page of the stick to see if it worked.")),
+      h("p", { class: "small" }, "Doesn't it open? Then look for the network of the stick again. The page there tells you what went wrong."),
+    ]);
   });
   view.replaceChildren(h("div", { class: "setup stack" },
     status.wifiError ? h("p", { class: "banner warn" }, status.wifiError) : h("p", {}, "Connect this stick to your Wi-Fi and your server."), form));
