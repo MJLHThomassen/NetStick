@@ -1,0 +1,102 @@
+# Stick firmware
+
+Firmware for ESP32-S3 boards. The board looks like a normal USB drive to your machine, and gets its files from your NetStick server over Wi-Fi.
+
+## Boards
+
+| Board | Build | Drive | State |
+| --- | --- | --- | --- |
+| LilyGO T-Dongle-S3 | `t_dongle_s3` | SD card, or 12 MB of internal flash without a card | Not tested on a real board yet |
+| Waveshare ESP32-S3-Zero | `s3_zero` | 2.4 MB of internal flash | Not tested on a real board yet |
+| Other ESP32-S3 boards with 4 MB of flash or more | `generic` | 2.4 MB of internal flash | Not tested on a real board yet |
+
+The USB plug has to be connected to the USB pins of the ESP32-S3 itself (GPIO19 and GPIO20). Does your board have an SD card slot or a status light? Set the pins under **NetStick** in `idf.py menuconfig`.
+
+SD cards have to be FAT32. Windows formats cards of 64 GB and larger as exFAT, which doesn't work.
+
+## Put it on a board
+
+You need the file `netstick-<board>.bin`. GitHub makes one for every change: open the latest run of the [Firmware workflow](https://github.com/MJLHThomassen/NetStick/actions/workflows/firmware.yml) and download it under **Artifacts**.
+
+1. Hold the BOOT button while you plug the board into your PC. On the T-Dongle-S3 this is the only button.
+2. Open [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge. Choose **Connect** and select the board.
+3. Set the flash address to `0x0`, choose the `.bin` file and choose **Program**.
+4. Unplug the board and plug it in again.
+
+This also removes the saved Wi-Fi network and pairing. Files on the SD card are kept.
+
+## Set it up
+
+1. In the dashboard, open **Sticks**, add a stick and copy the pairing code. It works for 15 minutes.
+2. Connect your phone to the Wi-Fi network `NetStick-XXXX`. The setup page opens by itself. If it doesn't, open `http://192.168.4.1`.
+3. Choose your Wi-Fi network and enter the server address and the pairing code. The network has to be 2.4 GHz.
+4. The stick restarts and connects. Open `http://netstick-xxxx.local` to see if it worked. The setup page shows the exact address.
+
+## How it works
+
+- The stick asks the server for changes every 30 seconds.
+- During an update the machine can't use the drive. The stick only starts when the machine has not used the drive for 10 seconds. Don't start an update while the machine is stitching from the drive.
+- After an update the stick disconnects and connects again, so the machine reads the new files. On some machines you have to open the USB menu again.
+- Your own files on the drive are never changed or removed. If one has the same name as a file from the server, the dashboard shows an error.
+- If you delete a synced file on the machine, it comes back with the next change on the server.
+- The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
+- The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.
+- The connection to an `https://` server needs a normal certificate, like one from Let's Encrypt. Self-signed certificates don't work.
+
+## Button
+
+| Press | What it does |
+| --- | --- |
+| Short | Sync now. For the next 5 minutes you can also pair the stick with another server on its web page. |
+| 5 seconds | Forget the Wi-Fi network and open the setup network. Files and pairing are kept. |
+
+## Status light
+
+| Light | Meaning |
+| --- | --- |
+| Green | Everything works |
+| Green, slow blinking | There are changes, but the machine is using the drive |
+| Orange | Updating the drive. Don't unplug the stick |
+| Orange, slow blinking | The server can't be reached, or the last update failed. The web page and the dashboard show why |
+| Purple, slow blinking | Not paired with a server |
+| Blue, fast blinking | Connecting to Wi-Fi |
+| Blue, slow blinking | The setup network is open |
+| Red, slow blinking | Can't connect to the saved Wi-Fi network. The setup network is open |
+| Red | The drive can't be read |
+| White, fast blinking | You are holding the button |
+
+## Build
+
+You need Docker, or [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32s3/get-started/) 5.4.
+
+```sh
+cd firmware
+docker run --rm -v "$PWD:/project" -w /project espressif/idf:v5.4.2 tools/build.sh t_dongle_s3
+```
+
+The result is `build-t_dongle_s3/netstick-t_dongle_s3.bin`.
+
+## Test
+
+This runs the firmware in an emulator and syncs it with a real server. It also cuts the power at random moments. The emulator has no Wi-Fi, USB or SD card, so test those on a real board. You need Docker and Node.js.
+
+```sh
+cd firmware
+docker run --rm -v "$PWD:/project" -w /project espressif/idf:v5.4.2 tools/build.sh qemu
+(cd ../server && npm ci)
+node tools/qemu-test.ts build-qemu
+```
+
+## Files
+
+| Path | Contents |
+| --- | --- |
+| `main/storage.c` | The drive, and who can use it: the machine or the stick |
+| `main/flash_disk.c` | Internal flash as a disk that survives power cuts |
+| `main/sync.c` | Keeps the drive the same as the server, see [the protocol](../docs/sync-protocol.md) |
+| `main/client.c` | Requests to the server |
+| `main/net_wifi.c` | Wi-Fi and the setup network |
+| `main/web.c`, `main/web/index.html` | The web page of the stick |
+| `main/led.c` | Status light |
+| `main/qemu.c` | Network and test functions for the emulator |
+| `boards/` | Settings per board |

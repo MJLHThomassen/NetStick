@@ -1,0 +1,34 @@
+name: Firmware
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [firmware/**, server/**, .github/workflows/firmware.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        board: [t_dongle_s3, s3_zero, generic]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/project" -w /project espressif/idf:v5.4.2 firmware/tools/build.sh ${{ matrix.board }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netstick-${{ matrix.board }}
+          path: firmware/build-${{ matrix.board }}/netstick-${{ matrix.board }}.bin
+          if-no-files-found: error
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: server
+      - run: docker run --rm -v "$PWD:/project" -w /project espressif/idf:v5.4.2 firmware/tools/build.sh qemu
+      - run: sudo chmod -R a+rwX firmware/build-qemu
+      - run: node firmware/tools/qemu-test.ts firmware/build-qemu
