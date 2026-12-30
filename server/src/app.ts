@@ -11,7 +11,7 @@ import { HttpError } from "./errors.ts";
 import { Library } from "./library.ts";
 import { Sticks } from "./sticks.ts";
 
-const TRASH_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = "netstick_session";
 const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
 
@@ -45,6 +45,11 @@ const shortText = (value: unknown, max = 200): string | null =>
 const byteCount = (value: unknown): number | null =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 
+function idList(value: unknown): number[] {
+  if (Array.isArray(value) && value.every((id) => Number.isSafeInteger(id))) return value;
+  throw new HttpError(400, "The list of files is not valid.");
+}
+
 export async function buildApp(
   config: Config,
   options: { logger?: boolean; announceSetupCode: (code: string) => void },
@@ -61,7 +66,10 @@ export async function buildApp(
     trustProxy: (_address, hop) => hop < config.trustProxyHops,
     bodyLimit: 64 * 1024,
   });
-  const cleanTrash = () => library.emptyTrash(Date.now() - TRASH_MS);
+  const cleanTrash = () => {
+    library.emptyTrash(Date.now() - 30 * DAY_MS);
+    sticks.emptyTrash(Date.now() - DAY_MS);
+  };
   cleanTrash();
   const trashTimer = setInterval(cleanTrash, 60 * 60 * 1000).unref();
   app.addHook("onClose", () => {
@@ -239,7 +247,14 @@ export async function buildApp(
       signedIn.get("/api/sticks", async () => sticks.list());
       signedIn.post("/api/sticks", async (request, reply) => reply.code(201).send(sticks.create(body(request).name)));
       signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id", async (request) =>
-        sticks.update(idFrom(request.params.id), { name: body(request).name, basePath: body(request).basePath }),
+        sticks.update(idFrom(request.params.id), body(request)),
+      );
+      signedIn.put<{ Params: { id: string } }>("/api/sticks/:id/contents", { bodyLimit: 1024 * 1024 }, async (request) => {
+        const { root, folderIds, fileIds } = body(request);
+        return sticks.choose(idFrom(request.params.id), { root: root === true, folderIds: idList(folderIds), fileIds: idList(fileIds) });
+      });
+      signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/restore", async (request) =>
+        sticks.restore(idFrom(request.params.id)),
       );
       signedIn.delete<{ Params: { id: string } }>("/api/sticks/:id", async (request, reply) => {
         sticks.remove(idFrom(request.params.id));

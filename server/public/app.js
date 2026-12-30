@@ -32,6 +32,12 @@ function folderIcon() {
   return icon;
 }
 
+function fileIcon() {
+  const icon = el("span", { class: "file-icon" });
+  icon.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5"/></svg>';
+  return icon;
+}
+
 function iconButton(icon, label, onclick, props = {}) {
   const node = el("button", { type: "button", class: `icon ${icon}`, title: label, "aria-label": label, onclick, ...props });
   node.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>`;
@@ -49,9 +55,9 @@ function formatBytes(bytes) {
 function ago(time) {
   const seconds = Math.max(0, (Date.now() - time) / 1000);
   if (seconds < 90) return "just now";
-  if (seconds < 5400) return `${Math.round(seconds / 60)} minutes ago`;
-  if (seconds < 129600) return `${Math.round(seconds / 3600)} hours ago`;
-  return `${Math.round(seconds / 86400)} days ago`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} minutes ago`;
+  if (seconds < 86400) return `${count(Math.round(seconds / 3600), "hour")} ago`;
+  return `${count(Math.round(seconds / 86400), "day")} ago`;
 }
 
 const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -250,22 +256,23 @@ $("account").onclick = () => {
 
 // Pages
 
-/** Get the current page from the URL, for example "#library/12" for folder 12. */
+/** Get the current page from the URL, for example "#library/12" for folder 12 and "#sticks/3" for the files on stick 3. */
 function currentPage() {
-  const [page, id] = location.hash.slice(1).split("/");
-  const folderId = folderById(Number(id)) ? Number(id) : null;
-  return page === "sticks" ? { page } : { page: "library", folderId };
+  const [page, text] = location.hash.slice(1).split("/");
+  const id = Number(text);
+  if (page === "sticks") return { page, stick: sticks.find((stick) => stick.id === id) };
+  return { page: "library", folderId: folderById(id) ? id : null };
 }
 
 function render() {
   if (!signedIn) return;
-  const { page, folderId } = currentPage();
+  const { page, folderId, stick } = currentPage();
   for (const link of $("tabs").children) {
     if (link.getAttribute("href") === `#${page}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   const focused = document.activeElement?.dataset?.key;
-  $("view").replaceChildren(page === "sticks" ? sticksPage() : libraryPage(folderId));
+  $("view").replaceChildren(stick ? filesPage(stick) : page === "sticks" ? sticksPage() : libraryPage(folderId));
   if (focused) $("view").querySelector(`[data-key="${focused}"]`)?.focus();
   for (const dialog of document.querySelectorAll("dialog")) dialog.redraw?.();
 }
@@ -282,7 +289,7 @@ function sticksWith(kind, item) {
   return sticks.flatMap((stick) => {
     const direct = (kind === "folder" ? stick.folderIds : stick.fileIds).includes(item.id);
     const folder = folderById(above.find((id) => stick.folderIds.includes(id)));
-    const via = folder?.name ?? (kind === "file" && parentId === null && stick.root ? "Root" : null);
+    const via = stick.mirror ? "the mirror" : folder?.name ?? (kind === "file" && parentId === null && stick.root ? "Root" : null);
     return direct || via ? [{ stick, direct, via }] : [];
   });
 }
@@ -301,10 +308,10 @@ function stickToggles(kind, folder) {
   const on = new Map(kind === "root" ? [] : sticksWith("folder", folder).map((entry) => [entry.stick.id, entry]));
   return el("div", { class: "toggles", role: "group", "aria-label": `Sticks for ${folder?.name ?? "Root"}` }, sticks.map((stick) => {
     const via = on.get(stick.id)?.via;
-    const pressed = kind === "root" ? stick.root : on.has(stick.id);
+    const pressed = stick.mirror || (kind === "root" ? stick.root : on.has(stick.id));
     return el("button", {
-      type: "button", class: "toggle", "aria-pressed": String(pressed), disabled: Boolean(via),
-      title: via ? `On ${stick.name} through folder ${via}` : pressed ? `Take off ${stick.name}` : `Put on ${stick.name}`,
+      type: "button", class: "toggle", "aria-pressed": String(pressed), disabled: stick.mirror || Boolean(via),
+      title: stick.mirror ? `${stick.name} mirrors the whole server` : via ? `On ${stick.name} through folder ${via}` : pressed ? `Take off ${stick.name}` : `Put on ${stick.name}`,
       data: { key: `${kind}-${folder?.id ?? 0}-${stick.id}` },
       onclick: () => act(() => assign(stick, kind, folder, !pressed)),
     }, stick.name);
@@ -381,6 +388,33 @@ function makeDropTarget(node, folderId) {
   return node;
 }
 
+/**
+ * Create a text box that is shown in place of a text. Enter saves and Escape cancels.
+ * `selected` is the number of characters to select, the default is all.
+ */
+function editBox({ label, value, save, cancel, selected = value.length, ...props }) {
+  const input = el("input", { value, "aria-label": label, autocomplete: "off", ...props });
+  const form = el("form", { class: "edit" }, input,
+    iconButton("save", "Save", null, { type: "submit" }), iconButton("cancel", "Cancel", cancel));
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (text === value) cancel();
+    else save(text);
+  };
+  form.onkeydown = (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault(); // or the dialog closes too
+    cancel();
+  };
+  // The box is not on the page yet.
+  queueMicrotask(() => {
+    input.focus();
+    input.setSelectionRange(0, selected);
+  });
+  return form;
+}
+
 /** Create the name of an item with buttons to rename, move and delete it. */
 function itemTitle(kind, item, tag) {
   const box = el("div", { class: "item-title" });
@@ -392,29 +426,16 @@ function itemTitle(kind, item, tag) {
     box.replaceChildren(el(tag, {}, item.name), tools);
   };
   const edit = () => {
-    const input = el("input", { value: item.name, maxLength: 95, required: true, "aria-label": "New name", autocomplete: "off" });
-    const cancel = () => {
-      show();
-      box.querySelector(".rename").focus();
-    };
-    const form = el("form", {}, input,
-      iconButton("save", "Save", null, { type: "submit" }), iconButton("cancel", "Cancel", cancel));
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      const name = input.value.trim();
-      if (name === item.name) cancel();
-      else rename(kind, item, name);
-    };
-    form.onkeydown = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault(); // or the dialog closes too
-      cancel();
-    };
-    box.replaceChildren(form);
-    input.focus();
     // Leave the file extension out of the selection.
     const dot = kind === "file" ? item.name.lastIndexOf(".") : -1;
-    input.setSelectionRange(0, dot > 0 ? dot : item.name.length);
+    box.replaceChildren(editBox({
+      label: "New name", value: item.name, maxLength: 95, required: true, selected: dot > 0 ? dot : undefined,
+      save: (name) => rename(kind, item, name),
+      cancel: () => {
+        show();
+        box.querySelector(".rename").focus();
+      },
+    }));
   };
   show();
   return box;
@@ -516,7 +537,7 @@ function libraryPage(folderId) {
     folder && sticks.length > 0 && el("div", { class: "row on-sticks" }, el("span", { class: "muted" }, "Sticks:"), stickToggles("folder", folder)),
     uploads,
     folders.length > 0 && el("div", { class: "folders" }, folders.map(folderRow)),
-    !folder && (files.length > 0 || sticks.some((stick) => stick.root)) &&
+    !folder && (files.length > 0 || sticks.some((stick) => stick.root || stick.mirror)) &&
       el("div", { class: "row root" }, el("h2", {}, "Root"), stickToggles("root")),
     files.length > 0 && el("div", { class: "grid" }, files.map(fileTile)),
     folders.length + files.length === 0 && el("div", { class: "empty muted" },
@@ -622,7 +643,7 @@ function stickChecks(file) {
       box.disabled = false;
     };
     return el("label", {}, box, el("span", {}, stick.name,
-      entry?.via && el("span", { class: "small muted" }, ` (in ${entry.via})`)));
+      entry?.via && el("span", { class: "small muted" }, entry.stick.mirror ? " (mirrors the whole server)" : ` (in ${entry.via})`)));
   })));
   return section;
 }
@@ -742,31 +763,38 @@ function uploadOne(file, folderId, replace) {
 
 // Sticks
 
+// Pairing codes to show, by stick id.
+const pairCodes = new Map();
+let addingStick = false;
+
 function sticksPage() {
-  return el("div", { class: "stack" },
+  const page = el("div", { class: "stack" },
     el("div", { class: "row" },
       el("h2", {}, "Sticks"),
       el("span", { class: "spacer" }),
-      button("Add stick", () =>
-        formDialog("Add a stick", [{ key: "name", label: "Name", placeholder: "Sewing room", required: true, maxLength: 60 }], "Add", async ({ name }) => {
-          const { stick, pairCode } = await api("POST", "/api/sticks", { name });
-          await refresh();
-          pairDialog(stick, pairCode);
-        }), "primary")),
-    sticks.length
-      ? el("div", { class: "sticks" }, sticks.map(stickCard))
+      button("Add stick", () => {
+        addingStick = true;
+        render();
+      }, "primary")),
+    sticks.length || addingStick
+      ? el("div", { class: "sticks" }, sticks.map(stickCard), addingStick && newStickCard())
       : el("div", { class: "empty muted" }, "You have no sticks yet. Click Add stick to add one."));
+  return page;
 }
 
-function pairDialog(stick, pairCode) {
-  const dialog = openDialog(`Pair ${stick.name}`,
-    el("p", {}, "Enter this address and code on the stick:"),
-    el("p", {}, el("span", { class: "chip" }, location.origin)),
-    /^(localhost|127\.|\[::1\])/.test(location.hostname) && el("p", { class: "small warn" },
-      "This address only works on this computer. Use the IP address of your server on the stick."),
-    el("div", { class: "code" }, pairCode),
-    el("p", { class: "small muted" }, "The code is valid for 15 minutes. You can get a new one under Options."),
-    el("div", { class: "row" }, el("span", { class: "spacer" }), button("Done", () => dialog.close(), "primary")));
+function newStickCard() {
+  return el("article", { class: "card" }, el("div", { class: "stick-title" }, el("span", { class: "dot" }), editBox({
+    label: "Name of the new stick", value: "", placeholder: "Name of the stick", required: true, maxLength: 60,
+    save: (name) => act(async () => {
+      const { stick, pairCode } = await api("POST", "/api/sticks", { name });
+      pairCodes.set(stick.id, pairCode);
+      addingStick = false;
+    }),
+    cancel: () => {
+      addingStick = false;
+      render();
+    },
+  })));
 }
 
 function stickState(stick) {
@@ -776,121 +804,317 @@ function stickState(stick) {
   return { text: stick.online ? "Syncing" : `Not synced, last seen ${ago(stick.lastSeenAt)}`, cls: "warn" };
 }
 
+function updateStick(stick, change, done) {
+  const patch = (values) => api("PATCH", `/api/sticks/${stick.id}`, values);
+  const old = Object.fromEntries(Object.keys(change).map((key) => [key, stick[key]]));
+  return act(() => patch(change), done, done && (() => patch(old)));
+}
+
+/** Create a line with a text that can be edited in place. */
+function editable(content, label, box, ...tools) {
+  const line = el("div", { class: "editable" });
+  const show = () => line.replaceChildren(content, iconButton("rename", label, edit), ...tools);
+  const edit = () => line.replaceChildren(editBox({
+    ...box,
+    cancel: () => {
+      show();
+      line.querySelector(".rename").focus();
+    },
+  }));
+  show();
+  return line;
+}
+
+/** Describe what is on a stick, for example "Christmas, Flowers and 3 more". */
+function contentsText(stick) {
+  if (stick.mirror) return "Everything on the server";
+  const names = [
+    ...(stick.root ? ["Root"] : []),
+    ...stick.folderIds.map(folderById).filter(Boolean).sort(byName).map((folder) => folder.name),
+    ...library.files.filter((file) => stick.fileIds.includes(file.id)).sort(byName).map((file) => file.name),
+  ];
+  if (names.length === 0) return "Nothing chosen yet";
+  return names.length > 3 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(", ");
+}
+
+function mirrorSwitch(stick) {
+  return el("button", {
+    type: "button", class: "switch", role: "switch", "aria-checked": String(stick.mirror), "aria-label": `Mirror the whole server to ${stick.name}`,
+    data: { key: `mirror-${stick.id}` },
+    onclick: () => updateStick(stick, { mirror: !stick.mirror }),
+  });
+}
+
+/** Create the warnings about files that can't be on this stick. */
+function stickWarnings(stick) {
+  const tooBig = stick.totalBytes !== null && stick.fileBytes > stick.totalBytes;
+  return [
+    tooBig && el("p", { class: "warn small" },
+      `This doesn't fit. You chose ${formatBytes(stick.fileBytes)}, but the stick holds ${formatBytes(stick.totalBytes)}.`),
+    stick.skipped.length > 0 && el("details", { class: "warn small" },
+      el("summary", {}, `${count(stick.skipped.length, "file")} can't be synced`),
+      el("ul", {}, stick.skipped.slice(0, 100).map(({ path, reason }) => el("li", {}, `${path}: ${reason}`)))),
+  ];
+}
+
+/** Create the box with the pairing code, or a button to get one. */
+function pairing(stick) {
+  const code = stick.pairing && pairCodes.get(stick.id);
+  if (!code) {
+    return el("div", {}, button(stick.paired ? "Pair again" : "Get pairing code", () => act(async () => {
+      const { pairCode } = await api("POST", `/api/sticks/${stick.id}/pair-code`);
+      pairCodes.set(stick.id, pairCode);
+    })));
+  }
+  return el("div", { class: "pairing small" },
+    el("p", {}, "Enter this address and code on the stick:"),
+    el("p", { class: "address" }, location.origin),
+    /^(localhost|127\.|\[::1\])/.test(location.hostname) && el("p", { class: "warn" },
+      "This address only works on this computer. Use the IP address of your server on the stick."),
+    el("strong", { class: "code" }, code),
+    el("div", { class: "row" }, el("span", { class: "muted" }, "Valid for 15 minutes"), el("span", { class: "spacer" }),
+      button("Hide", () => {
+        pairCodes.delete(stick.id);
+        render();
+      }, "quiet")));
+}
+
 function stickCard(stick) {
   const state = stickState(stick);
-  const items = [
-    ...(stick.root ? [{ kind: "root", item: { name: "Root" }, text: "Root" }] : []),
-    ...stick.folderIds.map((id) => ({ kind: "folder", item: folderById(id), text: `${pathText(id)} (folder)` })),
-    ...stick.fileIds.map((id) => ({ kind: "file", item: library.files.find((file) => file.id === id) }))
-      .map((entry) => ({ ...entry, text: entry.item && [pathText(entry.item.folderId), entry.item.name].filter(Boolean).join(" / ") })),
-  ].filter((entry) => entry.item);
   const used = stick.totalBytes === null ? null : stick.totalBytes - stick.freeBytes;
+  const facts = [
+    ["Board", stick.board], ["Firmware", stick.firmware],
+    ["Last seen", stick.lastSeenAt && ago(stick.lastSeenAt)], ["Last synced", stick.syncedAt && ago(stick.syncedAt)],
+  ].filter(([, value]) => value);
 
   return el("article", { class: "card stack" },
-    el("div", { class: "row" },
+    el("div", { class: "stick-title" },
       el("span", { class: `dot ${stick.online ? "on" : ""}`, role: "img", "aria-label": stick.online ? "Online" : "Offline" }),
-      el("h3", {}, stick.name),
-      el("span", { class: "spacer" }),
-      button("Options", () => stickDialog(stick))),
+      editable(el("h3", {}, stick.name), `Rename ${stick.name}`, {
+        label: "New name", value: stick.name, required: true, maxLength: 60,
+        save: (name) => updateStick(stick, { name }, `Renamed to ${name}`),
+      }, iconButton("delete", `Remove ${stick.name}`, () => act(
+        () => api("DELETE", `/api/sticks/${stick.id}`), `${stick.name} removed`, () => api("POST", `/api/sticks/${stick.id}/restore`))))),
     el("p", { class: state.cls }, state.text),
+    !stick.paired && pairing(stick),
     used !== null && el("div", {},
       el("meter", { min: 0, max: stick.totalBytes, value: used, "aria-label": "Space used" }),
       el("p", { class: "small muted" }, `${formatBytes(stick.freeBytes)} free of ${formatBytes(stick.totalBytes)}`)),
     el("section", { class: "part" },
-      el("div", { class: "row" },
-        el("span", {}, `${count(stick.fileCount, "file")}, ${formatBytes(stick.fileBytes)}`),
-        el("span", { class: "spacer" }),
-        button("Choose files", () => contentsDialog(stick))),
-      items.length > 0 && el("ul", { class: "items" }, items.map(({ kind, item, text }) =>
-        el("li", {}, el("span", {}, text),
-          el("button", {
-            type: "button", class: "quiet", "aria-label": `Remove ${item.name} from ${stick.name}`,
-            onclick: () => act(() => assign(stick, kind, item, false)),
-          }, "Remove")))),
-      stick.skipped.length > 0 && el("details", { class: "warn small" },
-        el("summary", {}, `${count(stick.skipped.length, "file")} can't be synced`),
-        el("ul", {}, stick.skipped.map(({ path, reason }) => el("li", {}, `${path}: ${reason}`))))));
+      el("div", { class: "contents" },
+        el("div", {},
+          el("div", {}, `${count(stick.fileCount, "file")}, ${formatBytes(stick.fileBytes)}`),
+          el("div", { class: "small muted name", title: contentsText(stick) }, contentsText(stick))),
+        !stick.mirror && el("a", { class: "button", href: `#sticks/${stick.id}`, "aria-label": `Choose files for ${stick.name}` }, "Choose files")),
+      el("div", { class: "contents" }, el("span", {}, "Mirror the whole server"), mirrorSwitch(stick)),
+      stickWarnings(stick)),
+    facts.length > 0 && el("section", { class: "part" },
+      el("dl", { class: "facts" }, facts.map(([label, value]) => el("div", {}, el("dt", {}, label), el("dd", {}, value))))),
+    el("section", { class: "part" },
+      el("div", { class: "base" },
+        el("div", { class: "small muted" }, "Folder on the stick"),
+        editable(el("span", {}, stick.basePath || "Top of the drive"), `Change the folder on ${stick.name}`, {
+          label: "Folder on the stick", value: stick.basePath, placeholder: "Top of the drive",
+          save: (basePath) => updateStick(stick, { basePath }, "Folder on the stick changed"),
+        }),
+        el("p", { class: "small muted hint" },
+          "Only needed if your machine reads files from a fixed folder, like EMB/Embf on some Janome machines.")),
+      stick.paired && pairing(stick)));
 }
 
-/** Open a dialog to choose the files for a stick. */
-function contentsDialog(stick) {
-  const chosen = { folder: new Set(stick.folderIds), file: new Set(stick.fileIds), root: new Set(stick.root ? [0] : []) };
-  const list = el("div", { class: "checks" });
+// Files on a stick
+
+// What the files page shows. It is kept when the page is rendered again.
+const view = { stickId: null, open: new Set(), find: "", onlyChosen: false };
+const MAX_FOUND = 200;
+
+/** Wait for the last change before starting a new one, so quick clicks don't undo each other. */
+let lastChange = Promise.resolve();
+function choose(stickId, change) {
+  lastChange = lastChange.then(async () => {
+    const stick = sticks.find((other) => other.id === stickId);
+    if (!stick) return;
+    const old = { root: stick.root, folderIds: stick.folderIds, fileIds: stick.fileIds };
+    const next = { root: stick.root, folders: new Set(stick.folderIds), files: new Set(stick.fileIds) };
+    const message = change(next);
+    const put = (contents) => api("PUT", `/api/sticks/${stickId}/contents`, contents);
+    await act(() => put({ root: next.root, folderIds: [...next.folders], fileIds: [...next.files] }), message, message && (() => put(old)));
+  });
+}
+
+/**
+ * Change the choice for one file or folder.
+ * @returns A message if a folder is not chosen as a whole anymore
+ */
+function toggleItem(next, kind, item) {
+  const chosen = kind === "folder" ? next.folders : next.files;
+  const parentId = parentOf(kind, item);
+  const path = pathTo(parentId);
+  const top = path.findIndex((folder) => next.folders.has(folder.id));
+  if (top >= 0) {
+    // Take one item out of a chosen folder. Choose the rest of that folder one by one.
+    const keep = new Set([...path.map((folder) => folder.id), kind === "folder" ? item.id : null]);
+    for (const folder of path.slice(top)) {
+      next.folders.delete(folder.id);
+      for (const child of foldersIn(folder.id)) if (!keep.has(child.id)) next.folders.add(child.id);
+      for (const file of filesIn(folder.id)) next.files.add(file.id);
+    }
+    chosen.delete(item.id);
+    return `New files in ${path[top].name} are not added automatically anymore`;
+  }
+  if (kind === "file" && parentId === null && next.root) {
+    next.root = false;
+    for (const file of filesIn(null)) next.files.add(file.id);
+    next.files.delete(item.id);
+    return "New files in Root are not added automatically anymore";
+  }
+  if (chosen.has(item.id)) {
+    chosen.delete(item.id);
+    return;
+  }
+  chosen.add(item.id);
+  if (kind === "folder") {
+    const inside = (id) => pathTo(id).some((folder) => folder.id === item.id);
+    for (const id of next.folders) if (id !== item.id && inside(id)) next.folders.delete(id);
+    for (const file of library.files) if (inside(file.folderId)) next.files.delete(file.id);
+  }
+}
+
+function toggleRoot(next) {
+  next.root = !next.root;
+  if (next.root) for (const file of filesIn(null)) next.files.delete(file.id);
+}
+
+function filesPage(stick) {
+  if (view.stickId !== stick.id) Object.assign(view, { stickId: stick.id, open: new Set(), find: "", onlyChosen: false });
+  const list = el("div", { class: "tree" });
+
   const draw = () => {
-    const rows = [];
-    const add = (kind, item, depth, covered) => {
-      const box = el("input", { type: "checkbox", checked: covered || chosen[kind].has(item.id), disabled: covered });
-      box.onchange = async () => {
-        const on = box.checked;
-        box.disabled = true;
-        if (await act(() => assign(stick, kind, item, on))) {
-          if (on) chosen[kind].add(item.id);
-          else chosen[kind].delete(item.id);
-        }
-        const top = list.scrollTop;
-        draw();
-        list.scrollTop = top;
-        list.querySelector(`[data-item="${kind}${item.id}"]`)?.focus();
-      };
-      box.dataset.item = `${kind}${item.id}`;
-      const label = el("label", {}, box, el("span", {}, kind === "file" ? item.name : el("strong", {}, item.name)));
-      label.style.paddingLeft = `${4 + depth * 24}px`;
-      rows.push(label);
-    };
-    (function walk(id, depth, covered) {
-      for (const folder of foldersIn(id)) {
-        add("folder", folder, depth, covered);
-        walk(folder.id, depth + 1, covered || chosen.folder.has(folder.id));
+    const chosenFolders = new Set(stick.folderIds);
+    const chosenFiles = new Set(stick.fileIds);
+    const childFolders = Map.groupBy([...library.folders].sort(byName), (folder) => folder.parentId);
+    const childFiles = Map.groupBy([...library.files].sort(byName), (file) => file.folderId);
+    // Count the files in each folder, and how many of them are on this stick.
+    const totals = new Map();
+    const fileOn = new Set();
+    (function add(id, covered) {
+      const total = { all: 0, on: 0, covered };
+      for (const file of childFiles.get(id) ?? []) {
+        total.all++;
+        if (!covered && !chosenFiles.has(file.id) && !(id === null && stick.root)) continue;
+        total.on++;
+        fileOn.add(file.id);
       }
-      if (id !== null) for (const file of filesIn(id)) add("file", file, depth, covered);
-    })(null, 0, false);
-    add("root", { id: 0, name: "Root" }, 0, false);
-    for (const file of filesIn(null)) add("file", file, 1, chosen.root.has(0));
-    list.replaceChildren(...rows);
-  };
-  draw();
-  const empty = library.folders.length + library.files.length === 0;
-  const dialog = openDialog(`Files on ${stick.name}`,
-    el("p", { class: "muted small" }, empty ? "Your library is empty. Upload some files first." : "If you select a folder, new files in it are synced too. Root is for files that are not in a folder."),
-    list,
-    el("div", { class: "row" }, el("span", { class: "spacer" }), button("Done", () => dialog.close(), "primary")));
-}
+      if (id === null) totals.set("root", { ...total, covered: stick.root });
+      for (const folder of childFolders.get(id) ?? []) {
+        const inside = add(folder.id, covered || chosenFolders.has(folder.id));
+        total.all += inside.all;
+        total.on += inside.on;
+      }
+      totals.set(id, total);
+      return total;
+    })(null, false);
 
-function stickDialog(stick) {
-  const facts = el("dl", {}, [
-    ["Board", stick.board], ["Firmware", stick.firmware],
-    ["Last seen", stick.lastSeenAt && ago(stick.lastSeenAt)], ["Last synced", stick.syncedAt && ago(stick.syncedAt)],
-  ].filter(([, value]) => value).map(([label, value]) => el("div", {}, el("dt", {}, label), el("dd", {}, value))));
-  const dialog = openDialog(stick.name, facts,
-    el("div", { class: "row" },
-      button("Edit", () => {
-        dialog.close();
-        formDialog(`Edit ${stick.name}`, [
-          { key: "name", label: "Name", value: stick.name, required: true, maxLength: 60 },
-          { key: "basePath", label: "Folder on the stick", value: stick.basePath, placeholder: "Top of the drive",
-            hint: "Only needed if your machine reads files from a fixed folder, like EMB/Embf on some Janome machines." },
-        ], "Save", async (values) => {
-          await api("PATCH", `/api/sticks/${stick.id}`, values);
-          await refresh();
-        });
-      }),
-      button(stick.paired ? "Pair again" : "Get pairing code", async () => {
-        try {
-          const { pairCode } = await api("POST", `/api/sticks/${stick.id}/pair-code`);
-          dialog.close();
-          pairDialog(stick, pairCode);
-        } catch (error) {
-          toast(error.message);
+    const rows = [];
+    const row = (kind, item, depth, checked, info) => {
+      const key = `${kind}-${item.id}`;
+      const isFile = kind === "file";
+      const toggle = () => choose(stick.id, (next) => (kind === "root" ? toggleRoot(next) : toggleItem(next, kind, item)));
+      const expand = () => {
+        if (!view.open.delete(item.id)) view.open.add(item.id);
+        draw();
+        list.querySelector(`[data-key="open-${key}"]`)?.focus();
+      };
+      const open = view.open.has(item.id);
+      const line = el("div", { class: "line" },
+        el("button", {
+          type: "button", class: "check", role: "checkbox", "aria-checked": checked, "aria-label": `${isFile ? "File" : "Folder"} ${item.name}`,
+          data: { key }, onclick: toggle,
+        }),
+        el("button", {
+          type: "button", class: `open ${open ? "is-open" : ""}`, onclick: isFile ? toggle : expand, data: { key: `open-${key}` },
+          ...(isFile ? { tabIndex: -1 } : { "aria-expanded": String(open) }),
+        }, isFile ? fileIcon() : folderIcon(), el("span", { class: isFile ? "name" : "name strong", title: item.name }, item.name), el("span", { class: "small muted info" }, info)));
+      line.style.paddingLeft = `${depth * 26 + 4}px`;
+      rows.push(line);
+    };
+    const fileRow = (file, depth, info = formatBytes(file.size)) => row("file", file, depth, String(fileOn.has(file.id)), info);
+    const folderRow = (kind, folder, depth) => {
+      const { all, on, covered } = totals.get(folder.id);
+      const some = !covered && on > 0;
+      row(kind, folder, depth, covered ? "true" : some ? "mixed" : "false", some ? `${on} of ${count(all, "file")}` : count(all, "file"));
+    };
+    const wanted = (folder) => !view.onlyChosen || totals.get(folder.id).on > 0 || totals.get(folder.id).covered;
+    const filesOf = (id) => (childFiles.get(id) ?? []).filter((file) => !view.onlyChosen || fileOn.has(file.id));
+    const walk = (id, depth) => {
+      for (const folder of (childFolders.get(id) ?? []).filter(wanted)) {
+        folderRow("folder", folder, depth);
+        if (!view.open.has(folder.id)) continue;
+        walk(folder.id, depth + 1);
+        for (const file of filesOf(folder.id)) fileRow(file, depth + 1);
+      }
+    };
+    const root = { id: "root", name: "Root" };
+    const find = view.find.trim().toLowerCase();
+    if (find) {
+      const matches = (item) => item.name.toLowerCase().includes(find);
+      const folders = [...childFolders.values()].flat().filter((folder) => matches(folder) && wanted(folder));
+      const files = [...childFiles.values()].flat().filter((file) => matches(file) && (!view.onlyChosen || fileOn.has(file.id)));
+      for (const folder of folders.slice(0, MAX_FOUND)) {
+        folderRow("folder", folder, 0);
+        if (view.open.has(folder.id)) {
+          walk(folder.id, 1);
+          for (const file of filesOf(folder.id)) fileRow(file, 1);
         }
-      }),
-      button("Remove", () => {
-        dialog.close();
-        confirmDialog(`Remove ${stick.name}?`,
-          "The stick won't sync anymore. The files on it are not deleted.",
-          "Remove", () => api("DELETE", `/api/sticks/${stick.id}`));
-      }, "danger"),
+      }
+      for (const file of files.slice(0, MAX_FOUND)) fileRow(file, 0, pathText(file.folderId) || "Root");
+      if (files.length > MAX_FOUND || folders.length > MAX_FOUND) rows.push(el("p", { class: "nothing muted" }, `Only the first ${MAX_FOUND} are shown. Type more to find the rest.`));
+    } else {
+      walk(null, 0);
+      if ((childFiles.has(null) || stick.root) && wanted(root)) {
+        folderRow("root", root, 0);
+        if (view.open.has("root")) for (const file of filesOf(null)) fileRow(file, 1);
+      }
+    }
+    const empty = library.folders.length + library.files.length === 0 ? "Your library is empty. Upload some files first."
+      : find ? "Nothing found." : "Nothing chosen yet.";
+    list.replaceChildren(...(rows.length ? rows : [el("p", { class: "nothing muted" }, empty)]));
+  };
+
+  const search = el("input", {
+    type: "search", value: view.find, placeholder: "Search files and folders", "aria-label": "Search files and folders", data: { key: "find" },
+    oninput: () => {
+      view.find = search.value;
+      draw();
+    },
+  });
+  const tab = (text, onlyChosen) => el("button", {
+    type: "button", "aria-pressed": String(view.onlyChosen === onlyChosen), data: { key: `only-${onlyChosen}` },
+    onclick: () => {
+      view.onlyChosen = onlyChosen;
+      render();
+    },
+  }, text);
+  if (!stick.mirror) draw();
+
+  return el("div", { class: "stack" },
+    el("div", { class: "row" },
+      el("div", { class: "crumbs" }, el("a", { href: "#sticks" }, "Sticks"), el("span", { "aria-hidden": "true" }, "/"), el("strong", {}, stick.name)),
       el("span", { class: "spacer" }),
-      button("Close", () => dialog.close())));
+      el("div", { class: "total" },
+        el("strong", {}, `${count(stick.fileCount, "file")}, ${formatBytes(stick.fileBytes)}`),
+        stick.totalBytes !== null && el("div", { class: "small muted" }, `The stick holds ${formatBytes(stick.totalBytes)}`))),
+    stickWarnings(stick),
+    el("div", { class: "card contents" },
+      el("div", {}, el("strong", {}, "Mirror the whole server"),
+        el("p", { class: "small muted" }, "Put all files and folders on this stick, and everything you add later.")),
+      mirrorSwitch(stick)),
+    ...(stick.mirror ? [el("p", { class: "empty muted" },
+      "Everything on the server goes on this stick. Turn off the mirror to choose files again. Your old choice is kept.")] : [
+      el("div", { class: "finder" }, search, el("div", { class: "tabs", role: "group", "aria-label": "Show" }, tab("All", false), tab("On this stick", true))),
+      list,
+      el("p", { class: "small muted" }, "If you choose a folder, new files in it are added too. Root is for files that are not in a folder."),
+    ]));
 }
 
 // Start
@@ -903,18 +1127,28 @@ async function start() {
   await refresh();
 }
 
+/** Check if the sticks page can be refreshed without disturbing the user. */
+function canRefresh() {
+  const { page, stick } = currentPage();
+  return signedIn && !document.hidden && page === "sticks" && !stick && !document.querySelector("dialog, #view form");
+}
+
 // Refresh the sticks page every 5 seconds.
 setInterval(async () => {
-  if (!signedIn || document.hidden || currentPage().page !== "sticks" || document.querySelector("dialog")) return;
+  if (!canRefresh()) return;
   try {
+    const before = sticks;
     const latest = await api("GET", "/api/sticks");
-    // Only render if something changed, because rendering loses the focus.
-    const shown = (list) => JSON.stringify(list, (key, value) => (key === "lastSeenAt" ? undefined : value));
-    const changed = shown(latest) !== shown(sticks);
+    // Skip this one if something else changed in the meantime.
+    if (!canRefresh() || sticks !== before) return;
     sticks = latest;
-    if (!changed) return;
-    if (currentPage().page === "sticks" && !document.querySelector("dialog")) render();
+    // Only render if the text changed, because rendering loses the focus.
+    const shown = latest.map((stick) => JSON.stringify([stick, stickState(stick).text, stick.syncedAt && ago(stick.syncedAt), stick.lastSeenAt && ago(stick.lastSeenAt)],
+      (key, value) => (key === "lastSeenAt" || key === "syncedAt" ? undefined : value))).join();
+    if (shown !== lastShown) render();
+    lastShown = shown;
   } catch { /* try again next time */ }
 }, 5000);
+let lastShown = "";
 
 start().catch((error) => $("view").replaceChildren(el("p", { class: "error" }, error.message)));
