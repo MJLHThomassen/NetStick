@@ -1,0 +1,191 @@
+// "Station" (STA) is the Wi-Fi name for a device that connects to a network, like this stick.
+#include "network_wifi.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <esp_event.h>
+#include <esp_log.h>
+#include <esp_netif.h>
+#include <esp_wifi.h>
+#include <sdkconfig.h>
+
+#include "network.h"
+#include "network_internal.h"
+#include "network_names.h"
+#include "settings.h"
+
+#define NO_ERROR 0
+
+static const char* TAG = "network_wifi";
+
+static esp_netif_t* s_interface;
+static bool s_is_saved;
+static volatile bool s_is_paused;
+static volatile uint8_t s_last_error = NO_ERROR; // a WIFI_REASON_ number from ESP-IDF
+
+// ---- Events. ESP-IDF calls these functions when something happens with the Wi-Fi.
+
+static void handle_started(void* argument, esp_event_base_t base, int32_t id, void* data)
+{
+    if (s_is_saved)
+    {
+        network_wifi_connect();
+    }
+}
+
+static void handle_disconnected(void* argument, esp_event_base_t base, int32_t id, void* data)
+{
+    const wifi_event_sta_disconnected_t* event = data;
+    ESP_LOGW(TAG, "disconnected, reason %d", event->reason);
+
+    // These two come after the real reason, so ignore them.
+    if (event->reason != WIFI_REASON_CONNECTION_FAIL && event->reason != WIFI_REASON_ASSOC_LEAVE)
+    {
+        s_last_error = event->reason;
+    }
+
+    network_handle_disconnected();
+
+    // Connecting disturbs the setup network. While that is open, network_watch.c does it less often.
+    bool is_setup_open = network_get_state() == NETWORK_STATE_SETUP;
+    if (s_is_saved && !s_is_paused && !is_setup_open)
+    {
+        network_wifi_connect();
+    }
+}
+
+static void handle_got_ip(void* argument, esp_event_base_t base, int32_t id, void* data)
+{
+    const ip_event_got_ip_t* event = data;
+    ESP_LOGI(
+        TAG,
+        "online, http://%s.local or http://" IPSTR,
+        network_names_get_hostname(),
+        IP2STR(&event->ip_info.ip)
+    );
+
+    s_last_error = NO_ERROR;
+    network_handle_connected();
+}
+
+static void register_events(void)
+{
+    ESP_ERROR_CHECK(
+        esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_START, handle_started, NULL)
+    );
+    ESP_ERROR_CHECK(esp_event_handler_register(
+        WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, handle_disconnected, NULL
+    ));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, handle_got_ip, NULL));
+}
+
+// ---- Start
+
+/**
+ * @brief Give the saved name and password to ESP-IDF.
+ */
+static void load_saved_network(void)
+{
+    char name[SETTINGS_WIFI_NAME_SIZE];
+    char password[SETTINGS_WIFI_PASSWORD_SIZE];
+
+    s_is_saved = settings_read(SETTINGS_KEY_WIFI_NAME, name, sizeof(name));
+    if (!s_is_saved)
+    {
+        return;
+    }
+
+    settings_read(SETTINGS_KEY_WIFI_PASSWORD, password, sizeof(password));
+
+    // The longest name and password fill the whole field, without a '\0' at the end.
+    wifi_config_t config = {0};
+    memcpy(config.sta.ssid, name, strlen(name));
+    memcpy(config.sta.password, password, strlen(password));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &config));
+}
+
+void network_wifi_start(void)
+{
+    s_interface = esp_netif_create_default_wifi_sta();
+    esp_netif_set_hostname(s_interface, network_names_get_hostname());
+
+    wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&config));
+    ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM)); // we save the network ourselves
+    register_events();
+
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    load_saved_network();
+    ESP_ERROR_CHECK(esp_wifi_start());
+    network_wifi_limit_power();
+}
+
+// ---- Use
+
+bool network_wifi_is_saved(void)
+{
+    return s_is_saved;
+}
+
+void network_wifi_connect(void)
+{
+    esp_wifi_connect();
+}
+
+void network_wifi_pause(void)
+{
+    s_is_paused = true;
+
+    if (s_is_saved)
+    {
+        esp_wifi_disconnect();
+    }
+}
+
+void network_wifi_resume(void)
+{
+    s_is_paused = false;
+}
+
+void network_wifi_limit_power(void)
+{
+    esp_wifi_set_max_tx_power(CONFIG_NETSTICK_WIFI_POWER);
+}
+
+const char* network_wifi_get_error(void)
+{
+    switch (s_last_error)
+    {
+        case NO_ERROR:
+            return NULL;
+
+        case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_MIC_FAILURE:
+        case WIFI_REASON_AUTH_FAIL:
+            return "The Wi-Fi password is probably wrong.";
+
+        case WIFI_REASON_NO_AP_FOUND:
+            return "The Wi-Fi network was not found. It has to be a 2.4 GHz network.";
+
+        case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
+        case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+            return "The stick doesn't support the security of this Wi-Fi network. "
+                   "Use WPA2 or WPA3.";
+
+        default:
+            return "The stick can't connect to the Wi-Fi network.";
+    }
+}
+
+void network_wifi_get_ip(char* ip, size_t size)
+{
+    esp_netif_ip_info_t info;
+
+    if (esp_netif_get_ip_info(s_interface, &info) == ESP_OK)
+    {
+        snprintf(ip, size, IPSTR, IP2STR(&info.ip));
+    }
+}

@@ -9,9 +9,9 @@ Upload files to your server and choose which sticks they go to. The sticks downl
 | Part | State |
 | --- | --- |
 | Server and dashboard | Works, tested with a simulated stick |
-| Stick firmware (ESP32-S3) | Not started yet |
+| [Stick firmware](firmware/README.md) (ESP32-S3) | First version, not tested on a real board yet |
 
-There is no firmware yet, but you can try the server with a [simulated stick](#simulated-stick).
+See [firmware](firmware/README.md) to put it on a board. You can also try the server with a [simulated stick](#simulated-stick).
 
 ## Features
 
@@ -116,6 +116,7 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 | `server/src` | Server code |
 | `server/public` | Dashboard. Add support for other file types in `previews.js` |
 | `server/tools/sim-stick.ts` | Simulated stick |
+| `firmware` | Stick firmware, see [its README](firmware/README.md) |
 | `docs/sync-protocol.md` | Protocol between the sticks and the server |
 
 ## Licence

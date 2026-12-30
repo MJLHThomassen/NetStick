@@ -1,0 +1,62 @@
+#ifndef SETTINGS_H
+#define SETTINGS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+// The settings are saved as text in the chip's own flash, not on the drive.
+// Every setting has a key (its name) and a size (the longest text, plus 1 for the '\0' at the end).
+
+#define SETTINGS_KEY_WIFI_NAME     "ssid"
+#define SETTINGS_KEY_WIFI_PASSWORD "pass"
+#define SETTINGS_KEY_SERVER        "server"
+#define SETTINGS_KEY_TOKEN         "token"
+#define SETTINGS_KEY_STICK_NAME    "name"
+#define SETTINGS_KEY_NEW_SERVER    "new_server" // to pair with, not paired yet
+#define SETTINGS_KEY_NEW_CODE      "new_code"   // the pairing code for new_server
+#define SETTINGS_KEY_FORMATTED     "formatted"  // exists if the internal flash was formatted
+
+#define SETTINGS_WIFI_NAME_SIZE     33
+#define SETTINGS_WIFI_PASSWORD_SIZE 65
+#define SETTINGS_SERVER_SIZE        201
+#define SETTINGS_TOKEN_SIZE         129
+#define SETTINGS_STICK_NAME_SIZE    129
+#define SETTINGS_CODE_SIZE          21
+#define SETTINGS_FORMATTED_SIZE     4
+
+/**
+ * @brief Open the settings. Call this before the other functions.
+ */
+void settings_start(void);
+
+/**
+ * @brief Read a setting.
+ *
+ * @param[in] key One of the SETTINGS_KEY_ names
+ * @param[out] value Gets the text, or an empty text if the setting doesn't exist
+ * @param[in] size Size of value
+ *
+ * @return true if the setting exists
+ */
+bool settings_read(const char* key, char* value, size_t size);
+
+/**
+ * @brief Save a setting. An empty text removes it.
+ *
+ * @param[in] key One of the SETTINGS_KEY_ names
+ * @param[in] value The text to save
+ *
+ * @return true if it was saved
+ */
+bool settings_save(const char* key, const char* value);
+
+/**
+ * @brief Remove a setting.
+ *
+ * @param[in] key One of the SETTINGS_KEY_ names
+ *
+ * @return true if the setting doesn't exist anymore
+ */
+bool settings_remove(const char* key);
+
+#endif // SETTINGS_H

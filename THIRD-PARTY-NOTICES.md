@@ -2,7 +2,7 @@
 
 ## Embroidery Connect
 
-The embroidery file readers and drawing code in `server/public/designs.js` come from [Embroidery Connect](https://github.com/deantonious/embroidery-connect).
+The embroidery file readers and drawing code in `server/public/designs.js` come from [Embroidery Connect](https://github.com/deantonious/embroidery-connect). Parts of the stick firmware are based on it too: the components `storage`, `drive`, `usb_drive` and `network` in `firmware/components/`.
 
 ```text
 MIT License

@@ -1,0 +1,34 @@
+idf_component_register(
+    SRCS
+        "sync.c"
+        "sync_download.c"
+        "sync_error.c"
+        "sync_file.c"
+        "sync_list.c"
+        "sync_manifest.c"
+        "sync_own_files.c"
+        "sync_own_files_writer.c"
+        "sync_pairing.c"
+        "sync_path.c"
+        "sync_poll.c"
+        "sync_recovery.c"
+        "sync_remove.c"
+        "sync_report.c"
+        "sync_retry.c"
+        "sync_state.c"
+        "sync_update.c"
+
+    INCLUDE_DIRS
+        "include"
+
+    PRIV_REQUIRES
+        cjson
+        esp_app_format
+        esp_timer
+        mbedtls
+        network
+        server_client
+        settings
+        storage
+        usb_drive
+)

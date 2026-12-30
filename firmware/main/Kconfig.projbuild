@@ -1,0 +1,107 @@
+menu "NetStick"
+
+choice NETSTICK_BOARD
+    prompt "Board"
+    default NETSTICK_BOARD_GENERIC
+
+config NETSTICK_BOARD_T_DONGLE_S3
+    bool "LilyGO T-Dongle-S3"
+config NETSTICK_BOARD_S3_ZERO
+    bool "Waveshare ESP32-S3-Zero"
+config NETSTICK_BOARD_GENERIC
+    bool "Other ESP32-S3 board"
+endchoice
+
+config NETSTICK_BOARD_NAME
+    string "Board name shown in the dashboard"
+    default "T-Dongle-S3" if NETSTICK_BOARD_T_DONGLE_S3
+    default "ESP32-S3-Zero" if NETSTICK_BOARD_S3_ZERO
+    default "ESP32-S3"
+
+choice NETSTICK_LED
+    prompt "Status light"
+    default NETSTICK_LED_APA102 if NETSTICK_BOARD_T_DONGLE_S3
+    default NETSTICK_LED_WS2812 if NETSTICK_BOARD_S3_ZERO
+    default NETSTICK_LED_NONE
+
+config NETSTICK_LED_NONE
+    bool "None"
+config NETSTICK_LED_WS2812
+    bool "WS2812"
+config NETSTICK_LED_APA102
+    bool "APA102"
+endchoice
+
+config NETSTICK_LED_GPIO
+    int "Status light data pin"
+    depends on !NETSTICK_LED_NONE
+    range 0 48
+    default 40 if NETSTICK_BOARD_T_DONGLE_S3
+    default 21 if NETSTICK_BOARD_S3_ZERO
+    default 48
+
+config NETSTICK_LED_CLK_GPIO
+    int "Status light clock pin"
+    depends on NETSTICK_LED_APA102
+    range 0 48
+    default 39
+
+config NETSTICK_SD
+    bool "The board has an SD card slot"
+    default y if NETSTICK_BOARD_T_DONGLE_S3
+    default n
+
+config NETSTICK_SD_CLK
+    int "SD card CLK pin"
+    depends on NETSTICK_SD
+    range 0 48
+    default 12
+config NETSTICK_SD_CMD
+    int "SD card CMD pin (MOSI)"
+    depends on NETSTICK_SD
+    range 0 48
+    default 16
+config NETSTICK_SD_D0
+    int "SD card D0 pin (MISO)"
+    depends on NETSTICK_SD
+    range 0 48
+    default 14
+
+config NETSTICK_SD_4BIT
+    bool "D1, D2 and D3 of the SD card are connected"
+    depends on NETSTICK_SD
+    default y if NETSTICK_BOARD_T_DONGLE_S3
+    default n
+
+config NETSTICK_SD_D1
+    int "SD card D1 pin"
+    depends on NETSTICK_SD_4BIT
+    range 0 48
+    default 17
+config NETSTICK_SD_D2
+    int "SD card D2 pin"
+    depends on NETSTICK_SD_4BIT
+    range 0 48
+    default 21
+config NETSTICK_SD_D3
+    int "SD card D3 pin"
+    depends on NETSTICK_SD_4BIT
+    range 0 48
+    default 18
+
+config NETSTICK_IDLE_SECONDS
+    int "Seconds without USB traffic before the drive is updated"
+    default 10
+    range 1 600
+    help
+        The machine can't read the drive during an update. The stick waits until the
+        machine has not used the drive for this long.
+
+config NETSTICK_WIFI_POWER
+    int "Maximum Wi-Fi power in steps of 0.25 dBm"
+    default 60
+    range 8 84
+    help
+        USB ports on machines can be weak. Lower this if the stick restarts by itself.
+
+endmenu
