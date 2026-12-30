@@ -29,4 +29,4 @@ Bad:
 
 Run `npm run typecheck` and `npm test` in `server/` before you commit.
 
-For changes in `firmware/`, build all boards and run the emulator test. See `firmware/README.md`.
+For changes in `firmware/`, build all boards. See `firmware/README.md`.

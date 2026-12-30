@@ -6,10 +6,12 @@
 //   +<sha256> <path>       this file was synced
 //   -<path>                this file was removed
 //   *<sha256> <path>       this file is about to get its real name
+//   ~<short path>          this file or folder is about to be removed
 //   =<etag> <revision>     everything above is up to date with the server
 // The ETag only counts if it is on the last line. A line that is not complete is ignored.
 #include "sync.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <inttypes.h>
 #include <stdarg.h>
@@ -27,8 +29,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
-#include "mbedtls/sha256.h"
 #include "net.h"
+#include "psa/crypto.h"
 #include "sdkconfig.h"
 #include "settings.h"
 #include "storage.h"
@@ -183,17 +185,15 @@ static bool file_matches(const char *full, const file_t *want)
         return false;
     }
     setvbuf(file, NULL, _IONBF, 0);
-    mbedtls_sha256_context sha;
-    mbedtls_sha256_init(&sha);
-    mbedtls_sha256_starts(&sha, 0);
+    psa_hash_operation_t sha = PSA_HASH_OPERATION_INIT;
+    bool ok = psa_crypto_init() == PSA_SUCCESS && psa_hash_setup(&sha, PSA_ALG_SHA_256) == PSA_SUCCESS;
     size_t size;
-    while ((size = fread(buffer, 1, BUFFER_SIZE, file)) > 0) {
-        mbedtls_sha256_update(&sha, buffer, size);
+    while (ok && (size = fread(buffer, 1, BUFFER_SIZE, file)) > 0) {
+        ok = psa_hash_update(&sha, buffer, size) == PSA_SUCCESS;
     }
-    bool ok = !ferror(file);
-    uint8_t digest[32];
-    mbedtls_sha256_finish(&sha, digest);
-    mbedtls_sha256_free(&sha);
+    uint8_t digest[32] = {0};
+    ok = ok && !ferror(file) && psa_hash_finish(&sha, digest, sizeof digest, &size) == PSA_SUCCESS;
+    psa_hash_abort(&sha);
     fclose(file);
     free(buffer);
 
@@ -376,6 +376,10 @@ void sync_init(void)
     read_list_end(LIST, last);
     if (last[0] == '*' && strlen(last) > SHA_CHARS + 2 && path_ok(last + SHA_CHARS + 2)) {
         finish_rename(last + 1);
+    } else if (last[0] == '~') {
+        char full[FULL_SIZE + 16];
+        snprintf(full, sizeof full, STORAGE_MOUNT "/%.*s", (int)(sizeof full - sizeof STORAGE_MOUNT - 1), last + 1);
+        unlink(full);
     }
     free(last);
     unlink(PART);
@@ -525,11 +529,35 @@ static bool save_list(const char *etag, const char *revision)
 
 // ---- Update the drive
 
+/**
+ * Remove a file or an empty folder.
+ * FAT can store a long name in two places. A power cut can remove the first part only, and then a
+ * file with a short name like "TULIP~1.PES" stays behind. So write down the short name first.
+ * @return true if it doesn't exist anymore
+ */
+static bool remove_path(const char *full)
+{
+    char name[16];
+    if (storage_short_name(full, name, sizeof name)) {
+        const char *path = full + sizeof STORAGE_MOUNT;
+        const char *slash = strrchr(path, '/');
+        if (!add_line("~%.*s%s\n", slash ? (int)(slash + 1 - path) : 0, path, name)) {
+            return false;
+        }
+    }
+    return unlink(full) == 0 || errno == ENOENT;
+}
+
 static void remove_empty_folders(char *full)
 {
     for (char *slash = strrchr(full, '/'); slash > full + strlen(STORAGE_MOUNT); slash = strrchr(full, '/')) {
         *slash = '\0';
-        if (rmdir(full) != 0) {
+        DIR *folder = opendir(full);
+        bool empty = folder && !readdir(folder);
+        if (folder) {
+            closedir(folder);
+        }
+        if (!empty || !remove_path(full)) {
             break;
         }
     }
@@ -561,10 +589,13 @@ static bool remove_old(const synced_t *files, size_t count, const uint64_t *want
         }
         char full[FULL_SIZE];
         full_path(full, path);
-        if ((unlink(full) != 0 && errno != ENOENT) || !add_line("-%s\n", path)) {
+        if (!remove_path(full)) {
             return false;
         }
         remove_empty_folders(full);
+        if (!add_line("-%s\n", path)) {
+            return false;
+        }
         ++*removed;
     }
     return true;
@@ -646,8 +677,7 @@ static result_t update_file(const file_t *file, const synced_t *synced, char *er
     storage_space(&total, &room);
     const uint64_t needed = (uint64_t)file->size + 64 * 1024; // some extra for folders and the lists
     if (room < needed && exists && room + (uint64_t)info.st_size >= needed) {
-        unlink(full);
-        exists = false;
+        exists = !remove_path(full);
         storage_space(&total, &room);
     }
     if (room < needed) {
@@ -664,10 +694,15 @@ static result_t update_file(const file_t *file, const synced_t *synced, char *er
         mkdir(full, 0777);
         *slash = '/';
     }
+    if (exists && !remove_path(full)) {
+        unlink(PART);
+        snprintf(error, error_size, "The stick can't replace %s", file->path);
+        return FILE_PROBLEM;
+    }
     if (!add_line("*%s %s\n", file->sha, file->path)) {
         return FILE_STOP;
     }
-    if ((exists && unlink(full) != 0) || rename(PART, full) != 0) {
+    if (rename(PART, full) != 0) {
         ESP_LOGE(TAG, "can't rename to %s: %s", full, strerror(errno));
         unlink(PART);
         snprintf(error, error_size, "The stick can't save %s", file->path);
@@ -916,7 +951,12 @@ static void sync_once(void)
         return;
     }
     if (status == 401) {
-        set_state(SYNC_REMOVED, "The server doesn't know this stick anymore. Pair it again.");
+        // Keep asking, because the user can undo this in the dashboard.
+        if (s_state != SYNC_REMOVED) {
+            set_state(SYNC_REMOVED, "The server doesn't know this stick anymore. Pair it again.");
+        }
+        s_failed_revision[0] = '\0';
+        s_report_due = true;
         return;
     }
     if (status != 200) {
@@ -980,9 +1020,7 @@ static void sync_task(void *arg)
                 }
                 wait = 60;
             } else {
-                if (s_state != SYNC_REMOVED) {
-                    sync_once();
-                }
+                sync_once();
                 wait = s_poll_seconds;
             }
         } else {

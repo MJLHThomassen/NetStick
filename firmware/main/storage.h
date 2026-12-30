@@ -1,5 +1,6 @@
 #pragma once
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define STORAGE_MOUNT "/store"
@@ -43,6 +44,12 @@ void storage_space(uint64_t *total, uint64_t *free);
 
 /** Hide a file in the top folder. Only works while the stick has the drive. */
 void storage_hide(const char *name);
+
+/**
+ * Get the short name that FAT keeps for a file or folder with a long name, like "TULIP~1.PES".
+ * @return false if there is no short name
+ */
+bool storage_short_name(const char *path, char *name, size_t size);
 
 /**
  * Remove a file that points to the same data as another file, without losing the data.

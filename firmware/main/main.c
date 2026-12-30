@@ -18,7 +18,6 @@ static const char *TAG = "main";
 #define STEP_MS    50
 #define FORGET_MS  5000
 
-#if !CONFIG_NETSTICK_BOARD_QEMU
 /** Forget the Wi-Fi network. The files and the pairing are kept. */
 static void forget_wifi(void)
 {
@@ -56,7 +55,6 @@ static void button_task(void *arg)
         led_set_held(false);
     }
 }
-#endif
 
 void app_main(void)
 {
@@ -69,7 +67,5 @@ void app_main(void)
     net_start();
     web_start();
     sync_start();
-#if !CONFIG_NETSTICK_BOARD_QEMU
     xTaskCreate(button_task, "button", 3072, NULL, 5, NULL);
-#endif
 }

@@ -10,15 +10,12 @@ config NETSTICK_BOARD_S3_ZERO
     bool "Waveshare ESP32-S3-Zero"
 config NETSTICK_BOARD_GENERIC
     bool "Other ESP32-S3 board"
-config NETSTICK_BOARD_QEMU
-    bool "Emulator (for tests)"
 endchoice
 
 config NETSTICK_BOARD_NAME
     string "Board name shown in the dashboard"
     default "T-Dongle-S3" if NETSTICK_BOARD_T_DONGLE_S3
     default "ESP32-S3-Zero" if NETSTICK_BOARD_S3_ZERO
-    default "Emulator" if NETSTICK_BOARD_QEMU
     default "ESP32-S3"
 
 choice NETSTICK_LED

@@ -18,8 +18,8 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 #include "settings.h"
-#include "tinyusb.h"
 #include "tusb.h"
+#include "usb.h"
 #if CONFIG_NETSTICK_SD
 #include "diskio_sdmmc.h"
 #include "driver/sdmmc_host.h"
@@ -128,7 +128,8 @@ bool storage_init(void)
             return false;
         }
     }
-    ESP_ERROR_CHECK(esp_vfs_fat_register(STORAGE_MOUNT, s_drive, 5, &s_fs));
+    const esp_vfs_fat_conf_t config = {.base_path = STORAGE_MOUNT, .fat_drive = s_drive, .max_files = 5};
+    ESP_ERROR_CHECK(esp_vfs_fat_register(&config, &s_fs));
 
     FRESULT result = mount();
     if (!s_is_sd) {
@@ -158,11 +159,8 @@ void storage_start_usb(void)
     f_mount(NULL, s_drive, 0);
     s_last_io = esp_timer_get_time();
     s_taken = false;
-#if !CONFIG_NETSTICK_BOARD_QEMU
-    const tinyusb_config_t config = {0};
-    ESP_ERROR_CHECK(tinyusb_driver_install(&config));
+    usb_start();
     s_usb_started = true;
-#endif
 }
 
 bool storage_ok(void)
@@ -240,17 +238,36 @@ void storage_hide(const char *name)
     f_chmod(path, AM_HID, AM_HID);
 }
 
-/** Open a file with FatFs. The path starts with STORAGE_MOUNT. */
+/** Turn a path that starts with STORAGE_MOUNT into a path for FatFs. */
+static void fat_path(char *raw, size_t size, const char *path)
+{
+    snprintf(raw, size, "%s%s", s_drive, path + strlen(STORAGE_MOUNT));
+}
+
 static bool open_raw(FIL *file, const char *path, BYTE mode)
 {
     char raw[160];
-    snprintf(raw, sizeof raw, "%s%s", s_drive, path + strlen(STORAGE_MOUNT));
+    fat_path(raw, sizeof raw, path);
     return f_open(file, raw, mode) == FR_OK;
+}
+
+bool storage_short_name(const char *path, char *name, size_t size)
+{
+    char raw[160];
+    fat_path(raw, sizeof raw, path);
+    FILINFO *info = malloc(sizeof *info);
+    bool found = info && f_stat(raw, info) == FR_OK && info->altname[0];
+    if (found) {
+        strlcpy(name, info->altname, size);
+    }
+    free(info);
+    return found;
 }
 
 bool storage_remove_twin(const char *keep, const char *twin)
 {
-    FIL *file = malloc(sizeof *file);
+    // FatFs frees the buffer in here if it is not NULL, so it has to start with zeros.
+    FIL *file = calloc(1, sizeof *file);
     bool same = false;
     if (file && open_raw(file, keep, FA_READ)) {
         DWORD start = file->obj.sclust;
@@ -274,8 +291,7 @@ bool storage_remove_twin(const char *keep, const char *twin)
     return same;
 }
 
-// The functions below are called by TinyUSB when the machine uses the drive. They replace the ones
-// in esp_tinyusb, which can mount or unmount the drive while the stick is writing to it.
+// The functions below are called by TinyUSB when the machine uses the drive.
 
 static bool drive_ready(uint8_t lun)
 {

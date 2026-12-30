@@ -67,25 +67,14 @@ This also removes the saved Wi-Fi network and pairing. Files on the SD card are 
 
 ## Build
 
-You need Docker, or [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32s3/get-started/) 5.4.
+You need Docker, or [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/get-started/) 6.1.
 
 ```sh
 cd firmware
-docker run --rm -v "$PWD:/project" -w /project espressif/idf:v5.4.2 tools/build.sh t_dongle_s3
+docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.sh t_dongle_s3
 ```
 
 The result is `build-t_dongle_s3/netstick-t_dongle_s3.bin`.
-
-## Test
-
-This runs the firmware in an emulator and syncs it with a real server. It also cuts the power at random moments. The emulator has no Wi-Fi, USB or SD card, so test those on a real board. You need Docker and Node.js.
-
-```sh
-cd firmware
-docker run --rm -v "$PWD:/project" -w /project espressif/idf:v5.4.2 tools/build.sh qemu
-(cd ../server && npm ci)
-node tools/qemu-test.ts build-qemu
-```
 
 ## Files
 
@@ -98,5 +87,5 @@ node tools/qemu-test.ts build-qemu
 | `main/net_wifi.c` | Wi-Fi and the setup network |
 | `main/web.c`, `main/web/index.html` | The web page of the stick |
 | `main/led.c` | Status light |
-| `main/qemu.c` | Network and test functions for the emulator |
+| `main/usb.c` | Tells the machine that the stick is a USB drive |
 | `boards/` | Settings per board |

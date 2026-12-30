@@ -1,6 +1,6 @@
 dependencies:
-  idf: ">=5.4,<5.5"
-  espressif/esp_tinyusb: "~1.7.6"
-  espressif/tinyusb: "~0.18.0"
-  espressif/led_strip: "~2.5.5"
-  espressif/mdns: "~1.8.2"
+  idf: "~6.1.1"
+  espressif/tinyusb: "~0.21.0"
+  espressif/led_strip: "~3.1.1"
+  espressif/mdns: "~1.16.1"
+  espressif/cjson: "~1.7.19"
