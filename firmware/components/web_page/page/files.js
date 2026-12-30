@@ -122,7 +122,7 @@ function findConflict() {
 
 /** Let files be dropped on an element. */
 function dropTarget(element, folder) {
-  const allowed = (event) => canChange() && (dragged ? folderOf(dragged) !== folder : event.dataTransfer.types.includes("Files"));
+  const allowed = (event) => entries && canChange() && (dragged ? folderOf(dragged) !== folder : event.dataTransfer.types.includes("Files"));
   element.ondragover = (event) => {
     event.stopPropagation();
     if (!allowed(event)) return;
@@ -352,7 +352,13 @@ export function clearFiles() {
   [entries, version, selected, editing] = [null, null, "", ""];
 }
 
-listen(() => { if (top.isConnected) drawTop(); }, () => { version = null; });
+/** Get the files from the stick again after a change that failed. Nothing can be changed until then. */
+function reload() {
+  [entries, version, editing, menu] = [null, null, "", ""];
+  drawAll();
+}
+
+listen(() => { if (top.isConnected) drawTop(); }, () => { version = null; }, reload);
 phone.onchange = () => { if (entries) drawAll(); };
 dropTarget(list, "");
 document.addEventListener("click", (event) => {

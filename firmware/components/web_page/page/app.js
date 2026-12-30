@@ -32,8 +32,10 @@ async function showStatus(status) {
   tabs.hidden = !status.access || status.setup;
   for (const tab of tabs.children) tab.toggleAttribute("aria-current", tab.hash === "#" + name);
   if (name === "setup") showOnce(name, showSetup, status);
-  else if (name === "pairing") showOnce(name, showPairing, status);
-  else if (name === "locked") {
+  else if (name === "pairing") {
+    showOnce(name, showPairing, status);
+    if (await askAccess()) return refresh();
+  } else if (name === "locked") {
     showOnce(name, showLocked);
     clearFiles();
     if (await askAccess()) return refresh();

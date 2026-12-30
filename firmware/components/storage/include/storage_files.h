@@ -48,6 +48,17 @@ void storage_files_hide(const char* path);
 bool storage_files_get_short_name(const char* path, char* name, size_t size);
 
 /**
+ * @brief Check if a file or folder exists with exactly this path.
+ *
+ * FAT also finds a file with other capitals, or with its short name, like "TULIP~1.PES".
+ *
+ * @param[in] path Path of the file or folder
+ *
+ * @return false if it doesn't exist, or if a name in the path is written in another way
+ */
+bool storage_files_is_exact_path(const char* path);
+
+/**
  * @brief Remove a file if it has the same data as another file, without losing the data.
  *
  * A power cut during a rename can leave the old and the new name behind. Both names then point to

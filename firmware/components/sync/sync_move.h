@@ -8,12 +8,12 @@
 #define SYNC_MOVE_PATH_SIZE 264
 
 /**
- * @brief Move or rename a file or folder.
+ * @brief Move or rename a file. Use sync_move_folder() for a folder.
  *
  * If the power is cut while a file is moved, sync_recovery.c finishes it.
  *
  * @param[in] old_path The full path
- * @param[in] new_path The new full path. Nothing may exist there.
+ * @param[in] new_path The new full path. Nothing may exist there, also not with other capitals.
  *
  * @return true if it worked
  */

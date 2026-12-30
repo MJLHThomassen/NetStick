@@ -10,14 +10,16 @@ let heldTimer;
 let working = false;
 let onUpdate = () => {};
 let onDone = () => {};
+let onFail = () => {};
 
 /** What the queue is doing: the number of changes, why it waits, and the progress of an upload. */
 export const progress = { count: 0, waiting: "", part: 0 };
 
-/** Set the functions that are called when the progress changes, and when all changes are done. */
-export function listen(update, done) {
+/** Set the functions that are called when the progress changes, when all changes are done, and when a change failed. */
+export function listen(update, done, fail) {
   onUpdate = update;
   onDone = done;
+  onFail = fail;
 }
 
 /** @returns true if there are changes that the stick doesn't have yet */
@@ -55,6 +57,18 @@ export function change(text, run, undo) {
   });
 }
 
+/**
+ * Stop all changes after one that failed. They can be about a file that now has another name than the page thinks.
+ */
+function stopAll(text) {
+  const amount = queue.length - 1 + (held ? 1 : 0);
+  clearTimeout(heldTimer);
+  held = null;
+  queue.length = 0;
+  toast(amount ? text + " The changes after it are not made either." : text);
+  onFail();
+}
+
 /** Send a change right away. */
 export function changeNow(run) {
   sendHeld();
@@ -77,7 +91,7 @@ async function work() {
         await wait(TRY_AGAIN);
         continue;
       }
-      toast(error.message);
+      stopAll(error.message);
     }
     queue.shift();
     update({ waiting: "", part: 0 });

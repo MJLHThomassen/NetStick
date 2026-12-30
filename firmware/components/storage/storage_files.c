@@ -115,6 +115,71 @@ bool storage_files_get_short_name(const char* path, char* name, size_t size)
     return found;
 }
 
+/**
+ * @brief Check if a folder has a file or folder with exactly this name.
+ *
+ * f_stat() can't be used for this, because it gives back the name that you ask for.
+ *
+ * @param[in] folder_path Path for FatFs
+ * @param[in] name The name
+ * @param[out] info Memory to work with
+ */
+static bool has_exact_name(const char* folder_path, const char* name, FILINFO* info)
+{
+    FF_DIR folder;
+    if (f_opendir(&folder, folder_path) != FR_OK)
+    {
+        return false;
+    }
+
+    bool is_found = false;
+    while (!is_found && f_readdir(&folder, info) == FR_OK && info->fname[0] != '\0')
+    {
+        is_found = strcmp(info->fname, name) == 0;
+    }
+
+    f_closedir(&folder);
+    return is_found;
+}
+
+bool storage_files_is_exact_path(const char* path)
+{
+    char fat_path[STORAGE_FAT_PATH_SIZE];
+    storage_fat_convert_path(path, fat_path, sizeof(fat_path));
+
+    FILINFO* info = malloc(sizeof(*info));
+    if (info == NULL)
+    {
+        return false;
+    }
+
+    // Check the names between the slashes. The first slash is the one in "0:/".
+    char* slash = strchr(fat_path, '/');
+    bool is_exact = slash != NULL;
+    while (is_exact && slash != NULL)
+    {
+        const char* name = slash + 1;
+        char* next_slash = strchr(name, '/');
+        if (next_slash != NULL)
+        {
+            *next_slash = '\0'; // the end of this name
+        }
+
+        *slash = '\0'; // the end of the folder
+        is_exact = has_exact_name(fat_path, name, info);
+        *slash = '/';
+
+        if (next_slash != NULL)
+        {
+            *next_slash = '/';
+        }
+        slash = next_slash;
+    }
+
+    free(info);
+    return is_exact;
+}
+
 bool storage_files_remove_twin(const char* keep, const char* twin)
 {
     // FatFs frees the buffer in here if it is not NULL, so the memory has to start with zeros.

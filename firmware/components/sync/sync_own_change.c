@@ -10,6 +10,7 @@
 #include "sync.h"
 #include "sync_list.h"
 #include "sync_move.h"
+#include "sync_move_folder.h"
 #include "sync_own_files.h"
 #include "sync_path.h"
 #include "sync_remove.h"
@@ -59,7 +60,8 @@ static sync_own_change_result_t check_existing(const char* path, char* full_path
 
     get_full_path(path, full_path);
     struct stat info;
-    if (stat(full_path, &info) != 0)
+    // Another way to write the path could hide that the file is from the server.
+    if (!storage_files_is_exact_path(full_path) || stat(full_path, &info) != 0)
     {
         return SYNC_OWN_CHANGE_NOT_FOUND;
     }
@@ -75,6 +77,37 @@ static bool is_inside(const char* path, const char* folder)
 {
     size_t length = strlen(folder);
     return strncasecmp(path, folder, length) == 0 && path[length] == '/';
+}
+
+/**
+ * @brief Check if the folder of a new file or folder exists.
+ */
+static bool has_folder(const char* full_path)
+{
+    char folder[SYNC_MOVE_PATH_SIZE];
+    strlcpy(folder, full_path, sizeof(folder));
+    *strrchr(folder, '/') = '\0';
+
+    bool is_top = strcmp(folder, STORAGE_FOLDER) == 0;
+    return is_top || storage_files_is_exact_path(folder);
+}
+
+static bool move(const char* old_full_path, const char* new_full_path, bool is_folder)
+{
+    return is_folder ? sync_move_folder(old_full_path, new_full_path)
+                     : sync_move_path(old_full_path, new_full_path);
+}
+
+/**
+ * @brief Change only the capitals in a name.
+ *
+ * For the drive, the old and the new name are the same. So give it a free name in between.
+ */
+static bool change_capitals(const char* old_full_path, const char* new_full_path, bool is_folder)
+{
+    char free_path[SYNC_MOVE_PATH_SIZE];
+    return storage_path_find_free(old_full_path, free_path, sizeof(free_path)) &&
+           move(old_full_path, free_path, is_folder) && move(free_path, new_full_path, is_folder);
 }
 
 /**
@@ -98,6 +131,10 @@ sync_own_change_result_t sync_own_change_check_new(const char* path)
 
     char full_path[SYNC_MOVE_PATH_SIZE];
     get_full_path(path, full_path);
+    if (!has_folder(full_path))
+    {
+        return SYNC_OWN_CHANGE_NOT_FOUND;
+    }
 
     struct stat info;
     return stat(full_path, &info) == 0 ? SYNC_OWN_CHANGE_EXISTS : SYNC_OWN_CHANGE_OK;
@@ -154,7 +191,10 @@ sync_own_change_result_t sync_own_change_move(const char* old_path, const char* 
 
     char new_full_path[SYNC_MOVE_PATH_SIZE];
     get_full_path(new_path, new_full_path);
-    return finish_change(sync_move_path(old_full_path, new_full_path));
+    return finish_change(
+        is_same_name ? change_capitals(old_full_path, new_full_path, is_folder)
+                     : move(old_full_path, new_full_path, is_folder)
+    );
 }
 
 sync_own_change_result_t sync_own_change_remove(const char* path)

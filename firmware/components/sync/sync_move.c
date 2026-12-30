@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 #include <esp_log.h>
@@ -59,6 +60,11 @@ void sync_move_finish(const char* entry)
     int old_length = (int)(separator - entry);
     snprintf(old_path, sizeof(old_path), STORAGE_FOLDER "/%.*s", old_length, entry);
     snprintf(new_path, sizeof(new_path), STORAGE_FOLDER "/%s", separator + 1);
+
+    if (strcasecmp(old_path, new_path) == 0)
+    {
+        return; // for the drive this is one file, so there is nothing to remove
+    }
 
     // If both names have the same data, only the old name has to go.
     storage_files_remove_twin(new_path, old_path);

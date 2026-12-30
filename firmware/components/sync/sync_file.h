@@ -8,7 +8,7 @@
 #include "sync_path.h"
 
 // Room for a line in one of the stick's own files.
-#define SYNC_FILE_LINE_SIZE 512
+#define SYNC_FILE_LINE_SIZE 528 // a line can have two long paths, see sync_move.h
 
 // A SHA-256 is a checksum of the data in a file. It is written with 64 letters and digits.
 #define SYNC_FILE_SHA_LENGTH 64
