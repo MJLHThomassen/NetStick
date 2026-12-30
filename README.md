@@ -1,2 +1,122 @@
 # NetStick
+
 A USB stick over Wi-Fi. Self-hosted server and ESP32-S3 firmware for embroidery machines and anything else that reads a USB drive.
+
+Upload files to your server and choose which sticks they go to. The sticks download their files over Wi-Fi, and your machine sees a normal USB drive.
+
+## Status
+
+| Part | State |
+| --- | --- |
+| Server and dashboard | Works, tested with a simulated stick |
+| Stick firmware (ESP32-S3) | Not started yet |
+
+There is no firmware yet, but you can try the server with a [simulated stick](#simulated-stick).
+
+## Features
+
+- Upload any type of file and organise them in folders.
+- See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. Images and text files have previews too.
+- Use several sticks. A folder can be on one stick or on more.
+- Drag files and folders to move them.
+- Undo a delete. Deleted files are kept for 30 days.
+- Changes to your files are synced to the sticks automatically.
+- Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
+
+## Install
+
+You need Docker with Compose.
+
+### With Portainer
+
+1. Choose **Stacks**, then **Add stack**, and name it `netstick`.
+2. Choose **Repository** and enter `https://github.com/MJLHThomassen/NetStick`. Leave the compose path at `docker-compose.yml`. The reference is `refs/heads/main`.
+3. Choose **Deploy the stack**. The first time takes a few minutes to build.
+4. Open `http://<your server>:8080`.
+5. Enter the setup code from the container **Logs** and choose a password.
+
+### With the command line
+
+```sh
+git clone https://github.com/MJLHThomassen/NetStick
+cd NetStick
+docker compose up -d --build
+docker compose logs netstick    # shows the setup code
+```
+
+### Update
+
+In Portainer, open the stack and choose **Pull and redeploy**. On the command line:
+
+```sh
+git pull
+docker compose up -d
+```
+
+This builds the new version. Your files and sticks are kept.
+
+### Settings
+
+Set these as environment variables in Portainer, or in a `.env` file next to `docker-compose.yml`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NETSTICK_PUBLISH` | `8080` | Port on your server |
+| `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
+| `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
+
+### Use it over the internet
+
+Don't open port 8080 to the internet, because the connection is not encrypted. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
+
+### Backup
+
+All data is in the `netstick-data` volume. Stop the container before you copy it.
+
+### Reset your password
+
+Run this command and open the dashboard. You can find a new setup code in the logs. Your files and sticks are kept.
+
+```sh
+docker compose exec netstick node src/reset-password.ts
+```
+
+## File names
+
+USB sticks use the FAT file system, which has some rules for names. You can't use `\ / : * ? " < > |`, and `Rose.pes` and `rose.pes` count as the same name. Files can be at most 3 folders deep, with a path of up to 95 bytes. The dashboard shows which files can't be synced.
+
+## Development
+
+You need Node.js 22.18 or later. There is no build step.
+
+```sh
+cd server
+npm install
+npm run dev          # http://localhost:8080, data in server/data
+npm test
+npm run typecheck
+```
+
+### Simulated stick
+
+Click **Add stick** in the dashboard and use the code in this command:
+
+```sh
+cd server
+npm run sim -- http://localhost:8080 ./data/sim ABCD-EFGH
+```
+
+The files are synced to `data/sim/drive`. You only need the code the first time.
+
+### Project structure
+
+| Path | Contents |
+| --- | --- |
+| `server/src` | Server code |
+| `server/public` | Dashboard. Add support for other file types in `previews.js` |
+| `server/tools/sim-stick.ts` | Simulated stick |
+| `docs/sync-protocol.md` | Protocol between the sticks and the server |
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The embroidery previews come from [Embroidery Connect](https://github.com/deantonious/embroidery-connect), see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
