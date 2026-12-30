@@ -31,7 +31,8 @@ export function showSetup(view, status) {
 export function showPairing(view, status) {
   const pairing = pairingFields(status.server);
   view.replaceChildren(h("section", { class: "card panel setup stack" }, h("h2", {}, "Connect to your server"),
-    h("p", { class: "small" }, CODE_HINT), makeForm(pairing.fields, () => savePairing(pairing.getPairing()))));
+    h("p", { class: "small" }, CODE_HINT), makeForm(pairing.fields, () => savePairing(pairing.getPairing())),
+    h("p", { class: "small" }, "You can also press the button on the stick to see its files without a server.")));
 }
 
 const STICK = `<svg width="300" height="130" viewBox="0 0 300 130" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="42" width="58" height="46" rx="3" fill="var(--soft)"/><path d="M32 54h12v8H32zM32 70h12v8H32z" stroke-width="2"/><rect x="74" y="26" width="206" height="78" rx="12" fill="var(--surface)"/><rect x="98" y="44" width="96" height="42" rx="4" fill="var(--soft)" stroke-width="2"/><circle cx="240" cy="65" r="24" fill="var(--selected)" stroke="none"/><circle cx="240" cy="65" r="13" fill="var(--accent)" stroke="none"/></svg>`;

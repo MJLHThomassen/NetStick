@@ -8,7 +8,7 @@ try { key = localStorage.getItem(KEY) || ""; } catch {}
 const sentKey = location.hash.match(/^#key=([0-9a-f]+)$/);
 if (sentKey) {
   history.replaceState(null, "", "/");
-  if (!key) saveKey(sentKey[1]);
+  saveKey(sentKey[1]);
 }
 
 /** Remember the key for the next visit. */
