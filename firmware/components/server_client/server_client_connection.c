@@ -1,0 +1,181 @@
+#include "server_client_connection.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+
+#include <esp_crt_bundle.h>
+#include <esp_http_client.h>
+
+#include "settings.h"
+
+#define TIMEOUT_MS          20000
+#define RECEIVE_BUFFER_SIZE 2048
+#define SEND_BUFFER_SIZE    1024
+#define PATH_SIZE           128
+#define ETAG_SIZE           96
+
+static esp_http_client_handle_t s_client; // NULL if there is no connection
+static char s_address[SETTINGS_SERVER_SIZE];
+static char s_token[SETTINGS_TOKEN_SIZE];
+static char s_etag[ETAG_SIZE];
+
+/**
+ * @brief Remember the ETag. ESP-IDF calls this for every header of the answer.
+ */
+static esp_err_t handle_event(esp_http_client_event_t* event)
+{
+    if (event->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(event->header_key, "ETag") == 0)
+    {
+        strlcpy(s_etag, event->header_value, sizeof(s_etag));
+    }
+
+    return ESP_OK;
+}
+
+/**
+ * @brief Set the address of the next request. Uses the same connection if there is one.
+ */
+static bool set_url(const char* path)
+{
+    char url[SETTINGS_SERVER_SIZE + PATH_SIZE];
+    snprintf(url, sizeof(url), "%s%s", s_address, path);
+
+    if (s_client != NULL)
+    {
+        return esp_http_client_set_url(s_client, url) == ESP_OK;
+    }
+
+    const esp_http_client_config_t config = {
+        .url = url,
+        .timeout_ms = TIMEOUT_MS,
+        .event_handler = handle_event,
+        .crt_bundle_attach = esp_crt_bundle_attach, // to check the certificate of an HTTPS server
+        .buffer_size = RECEIVE_BUFFER_SIZE,
+        .buffer_size_tx = SEND_BUFFER_SIZE,
+        .keep_alive_enable = true,
+    };
+    s_client = esp_http_client_init(&config);
+    return s_client != NULL;
+}
+
+static void set_headers(const server_client_request_t* request)
+{
+    if (s_token[0] != '\0')
+    {
+        char bearer[sizeof("Bearer ") + SETTINGS_TOKEN_SIZE];
+        snprintf(bearer, sizeof(bearer), "Bearer %s", s_token);
+        esp_http_client_set_header(s_client, "Authorization", bearer);
+    }
+
+    if (request->header_name != NULL)
+    {
+        esp_http_client_set_header(s_client, request->header_name, request->header_value);
+    }
+}
+
+/**
+ * @brief Choose GET or POST, and tell the server what kind of data comes.
+ *
+ * @return The size of the body
+ */
+static int set_method(const server_client_request_t* request)
+{
+    if (request->json != NULL)
+    {
+        esp_http_client_set_method(s_client, HTTP_METHOD_POST);
+        esp_http_client_set_header(s_client, "Content-Type", "application/json");
+        return (int)strlen(request->json);
+    }
+
+    if (request->send != NULL)
+    {
+        esp_http_client_set_method(s_client, HTTP_METHOD_POST);
+        esp_http_client_set_header(s_client, "Content-Type", "application/x-ndjson");
+        return (int)request->send_size;
+    }
+
+    esp_http_client_set_method(s_client, HTTP_METHOD_GET);
+    esp_http_client_delete_header(s_client, "Content-Type");
+    return 0;
+}
+
+static bool send_body(const server_client_request_t* request)
+{
+    if (request->json != NULL)
+    {
+        return server_client_write(request->json, strlen(request->json));
+    }
+
+    if (request->send != NULL)
+    {
+        return request->send(request->argument);
+    }
+
+    return true;
+}
+
+void server_client_connection_set_server(const char* address, const char* token)
+{
+    server_client_connection_close();
+    strlcpy(s_address, address, sizeof(s_address));
+    strlcpy(s_token, token, sizeof(s_token));
+}
+
+bool server_client_connection_send(const server_client_request_t* request)
+{
+    if (!set_url(request->path))
+    {
+        return false;
+    }
+
+    set_headers(request);
+    int body_size = set_method(request);
+    s_etag[0] = '\0';
+
+    bool ok = esp_http_client_open(s_client, body_size) == ESP_OK && send_body(request) &&
+              esp_http_client_fetch_headers(s_client) >= 0 &&
+              server_client_connection_get_status() > 0;
+
+    // The next request uses the same connection, and must not get this header.
+    if (request->header_name != NULL)
+    {
+        esp_http_client_delete_header(s_client, request->header_name);
+    }
+
+    return ok;
+}
+
+int server_client_connection_read(char* data, size_t size)
+{
+    return esp_http_client_read(s_client, data, (int)size);
+}
+
+int server_client_connection_get_status(void)
+{
+    return esp_http_client_get_status_code(s_client);
+}
+
+bool server_client_connection_is_complete(void)
+{
+    return esp_http_client_is_complete_data_received(s_client);
+}
+
+void server_client_connection_close(void)
+{
+    if (s_client != NULL)
+    {
+        esp_http_client_cleanup(s_client);
+        s_client = NULL;
+    }
+}
+
+bool server_client_write(const char* data, size_t size)
+{
+    return esp_http_client_write(s_client, data, (int)size) == (int)size;
+}
+
+const char* server_client_get_etag(void)
+{
+    return s_etag;
+}

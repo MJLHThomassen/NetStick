@@ -79,14 +79,19 @@ The result is `build-t_dongle_s3/netstick-t_dongle_s3.bin`.
 
 ## Files
 
-| Path | Contents |
+Every part of the stick is a folder in `components/`. The files in its `include/` folder show what the part can do, so start reading there. `main/main.c` starts all parts.
+
+| Component | What it does |
 | --- | --- |
-| `main/storage.c` | The drive, and who can use it: the machine or the stick |
-| `main/flash_disk.c` | Internal flash as a disk that survives power cuts |
-| `main/sync.c` | Keeps the drive the same as the server, see [the protocol](../docs/sync-protocol.md) |
-| `main/client.c` | Requests to the server |
-| `main/net_wifi.c` | Wi-Fi and the setup network |
-| `main/web.c`, `main/web/index.html` | The web page of the stick |
-| `main/led.c` | Status light |
-| `main/usb.c` | Tells the machine that the stick is a USB drive |
-| `boards/` | Settings per board |
+| `settings` | Saves settings, like the Wi-Fi password and the server address |
+| `drive` | Reads and writes the SD card or the internal flash |
+| `usb_drive` | Shows the drive to the machine over USB |
+| `storage` | Files on the drive, and who can use the drive: the machine or the stick |
+| `network` | Wi-Fi and the setup network |
+| `server_client` | Sends requests to the server |
+| `sync` | Keeps the drive the same as the server, see [the protocol](../docs/sync-protocol.md) |
+| `web_page` | The web page of the stick |
+| `status_light` | The status light |
+| `button` | The button |
+
+`boards/` has the settings per board. [CODE-STYLE.md](CODE-STYLE.md) explains how we write the code.

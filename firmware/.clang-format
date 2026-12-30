@@ -1,0 +1,22 @@
+# Run tools/format.sh to format all C files.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+BreakBeforeBraces: Allman
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+IndentCaseLabels: true
+InsertBraces: true
+InsertNewlineAtEOF: true
+AlignConsecutiveMacros: Consecutive
+SpaceAfterCStyleCast: false
+Cpp11BracedListStyle: true
+SortIncludes: Never
+ReflowComments: false
+AlignAfterOpenBracket: BlockIndent
+BinPackArguments: false
+BinPackParameters: false
+PenaltyReturnTypeOnItsOwnLine: 1000

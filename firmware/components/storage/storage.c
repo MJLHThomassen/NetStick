@@ -1,0 +1,197 @@
+// Decides who can use the drive: the machine over USB, or the stick itself.
+// Based on Embroidery Connect, see THIRD-PARTY-NOTICES.md.
+#include "storage.h"
+
+#include <esp_log.h>
+#include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
+#include <sdkconfig.h>
+
+#include "drive.h"
+#include "settings.h"
+#include "storage_fat.h"
+#include "usb_drive.h"
+
+#define RECONNECT_DELAY_MS 1000
+#define RESTART_CHECK_MS   200
+#define IDLE_MS            (CONFIG_NETSTICK_IDLE_SECONDS * 1000)
+
+static const char* TAG = "storage";
+
+static bool s_is_ok;
+
+// Only one task can use the files at a time. Others wait until it is done.
+static SemaphoreHandle_t s_files_lock;
+
+/**
+ * @brief Mount the internal flash. Format it if this is the first start.
+ *
+ * Only flash that was never used is formatted. A drive that may have files on it is never formatted.
+ */
+static storage_fat_result_t mount_flash(void)
+{
+    char formatted[SETTINGS_FORMATTED_SIZE];
+    bool is_first_start = !settings_read(SETTINGS_KEY_FORMATTED, formatted, sizeof(formatted));
+
+    storage_fat_result_t result = storage_fat_mount();
+
+    if (result == STORAGE_FAT_NOT_FORMATTED && is_first_start)
+    {
+        ESP_LOGW(TAG, "first start, formatting the internal flash");
+        if (storage_fat_format())
+        {
+            result = storage_fat_mount();
+        }
+    }
+
+    if (result == STORAGE_FAT_OK && is_first_start)
+    {
+        settings_save(SETTINGS_KEY_FORMATTED, "yes");
+    }
+
+    return result;
+}
+
+static void lock_files(void)
+{
+    xSemaphoreTake(s_files_lock, portMAX_DELAY);
+}
+
+static void unlock_files(void)
+{
+    xSemaphoreGive(s_files_lock);
+}
+
+static bool open_files(void)
+{
+    if (!drive_open())
+    {
+        return false;
+    }
+
+    storage_fat_start();
+    storage_fat_result_t result = drive_is_sd_card() ? storage_fat_mount() : mount_flash();
+    return result == STORAGE_FAT_OK;
+}
+
+bool storage_start(void)
+{
+    s_files_lock = xSemaphoreCreateMutex();
+    ESP_ERROR_CHECK(s_files_lock != NULL ? ESP_OK : ESP_ERR_NO_MEM);
+
+    s_is_ok = open_files();
+    if (!s_is_ok)
+    {
+        drive_set_owner(DRIVE_USER_MACHINE); // the stick can't do anything with it
+    }
+
+    ESP_LOGI(
+        TAG,
+        "%s, %lu sectors, %s",
+        drive_get_name(),
+        (unsigned long)drive_get_sector_count(),
+        s_is_ok ? "ok" : "unreadable"
+    );
+    return s_is_ok;
+}
+
+void storage_show_to_machine(void)
+{
+    if (!s_is_ok)
+    {
+        return;
+    }
+
+    storage_fat_unmount();
+    usb_drive_insert();
+    drive_set_owner(DRIVE_USER_MACHINE);
+    usb_drive_start();
+}
+
+bool storage_is_ok(void)
+{
+    return s_is_ok;
+}
+
+bool storage_is_taken(void)
+{
+    return drive_get_owner() == DRIVE_USER_STICK;
+}
+
+bool storage_take(void)
+{
+    if (!s_is_ok)
+    {
+        return false;
+    }
+
+    lock_files();
+    drive_set_owner(DRIVE_USER_STICK);
+
+    if (storage_fat_mount() != STORAGE_FAT_OK)
+    {
+        drive_set_owner(DRIVE_USER_MACHINE);
+        unlock_files();
+        return false;
+    }
+
+    return true;
+}
+
+void storage_give(bool changed)
+{
+    storage_fat_unmount();
+
+    bool reconnect = changed && usb_drive_is_connected();
+    if (reconnect)
+    {
+        usb_drive_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(RECONNECT_DELAY_MS));
+    }
+
+    usb_drive_insert();
+    drive_set_owner(DRIVE_USER_MACHINE);
+
+    if (reconnect)
+    {
+        usb_drive_connect();
+    }
+
+    unlock_files();
+}
+
+bool storage_borrow(void)
+{
+    if (!s_is_ok || usb_drive_get_ms_since_write() < IDLE_MS)
+    {
+        return false;
+    }
+
+    lock_files();
+
+    if (storage_fat_mount() != STORAGE_FAT_OK)
+    {
+        unlock_files();
+        return false;
+    }
+
+    return true;
+}
+
+void storage_return(void)
+{
+    storage_fat_unmount();
+    unlock_files();
+}
+
+void storage_restart_when_safe(void)
+{
+    while (storage_is_taken())
+    {
+        vTaskDelay(pdMS_TO_TICKS(RESTART_CHECK_MS));
+    }
+
+    esp_restart();
+}

@@ -29,4 +29,4 @@ Bad:
 
 Run `npm run typecheck` and `npm test` in `server/` before you commit.
 
-For changes in `firmware/`, build all boards. See `firmware/README.md`.
+For changes in `firmware/`, follow `firmware/CODE-STYLE.md`, run `firmware/tools/format.sh` and build all boards. See `firmware/README.md`.
