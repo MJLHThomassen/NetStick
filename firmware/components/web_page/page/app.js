@@ -2,8 +2,9 @@
 import { askAccess, getStatus } from "./api.js";
 import { h, toast } from "./dom.js";
 import { clearFiles, updateFiles } from "./files.js";
+import { isRestarting } from "./restart.js";
 import { updateSettings } from "./settings.js";
-import { isSaved, showLocked, showPairing, showSetup } from "./setup.js";
+import { showLocked, showPairing, showSetup } from "./setup.js";
 
 const REFRESH_TIME = 2000;
 const view = document.getElementById("view");
@@ -44,7 +45,7 @@ async function showStatus(status) {
 }
 
 async function refresh() {
-  if (isSaved()) return;
+  if (isRestarting()) return;
   try {
     await showStatus(await getStatus());
     if (isGone) toast("The stick is back.");

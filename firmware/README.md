@@ -40,7 +40,7 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 - You can upload, rename, move and delete your own files. Files from the server can only be changed in the dashboard.
 - A change waits 6 seconds, so you can undo it. If the machine is using the drive, it waits until the machine is done. Keep the page open until then.
 - After a change, the drive disconnects from the machine and connects again.
-- You can change the Wi-Fi network and the server under **Settings**.
+- You can change the Wi-Fi network and the server under **Settings**. You can also give the stick another name for its address there, like `http://sewing-room.local`.
 
 ## How it works
 

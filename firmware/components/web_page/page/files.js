@@ -209,17 +209,25 @@ function uploadButton(text, folder, look) {
     h("input", { type: "file", multiple: true, "aria-label": text, onchange: (event) => { upload([...event.target.files], folder); event.target.value = ""; } }));
 }
 
+/** Open a file or folder with a click anywhere on its row, but not on its other buttons. */
+function openOnClick(row, open) {
+  row.onclick = (event) => {
+    if (event.target.closest(".buttons, .upload, form, .preview")) return;
+    menu = "";
+    open();
+    drawFiles();
+  };
+}
+
 function folderRow(folder, depth, isOpen, amount) {
   const row = h("div", {}, h("div", { class: "item" }, editing === folder.path ? renameForm(folder.path) : [
-    h("button", {
-      type: "button", class: "open", "aria-expanded": String(isOpen),
-      onclick: () => { openFolders[isOpen ? "delete" : "add"](folder.path); drawFiles(); },
-    }, h("span", { class: "folder row" }, icon(isOpen ? "down" : "right", 16), icon("folder", 26)),
+    h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, h("span", { class: "folder row" }, icon(isOpen ? "down" : "right", 16), icon("folder", 26)),
       h("span", {}, h("span", {}, folder.name), h("span", { class: "small" }, amount === 1 ? "1 file" : amount + " files"))),
     canChange() && [folder.own && makeButtons(folder, false), uploadButton("Upload to " + folder.name, folder.path, "icon")],
   ]));
   row.style.setProperty("--depth", depth);
   dropTarget(row, folder.path);
+  openOnClick(row, () => openFolders[isOpen ? "delete" : "add"](folder.path));
   return row;
 }
 
@@ -229,14 +237,12 @@ function fileRow(file, depth) {
   const note = isWaiting ? h("span", { class: "small waiting" }, formatSize(file.size) + " · Not saved yet")
     : h("span", { class: file.own ? "small mine" : "small" }, `${formatSize(file.size)} · ${file.own ? "Only on this stick" : "From the server"}`);
   const row = h("div", { class: isOpen ? "selected" : "" }, h("div", { class: "item" }, editing === file.path ? renameForm(file.path) : [
-    h("button", {
-      type: "button", class: "open", "aria-expanded": String(isOpen),
-      onclick: () => { selected = isOpen && phone.matches ? "" : file.path; menu = ""; drawFiles(); },
-    }, isWaiting ? h("span", { class: "thumb" }, icon("upload")) : thumbnail(file), h("span", {}, h("span", {}, file.name), note)),
+    h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, isWaiting ? h("span", { class: "thumb" }, icon("upload")) : thumbnail(file), h("span", {}, h("span", {}, file.name), note)),
     changeable && !phone.matches && makeButtons(file, true),
   ]));
   row.style.setProperty("--depth", depth);
   dropTarget(row, folderOf(file.path));
+  openOnClick(row, () => { selected = isOpen && phone.matches ? "" : file.path; });
   if (changeable && !phone.matches && editing !== file.path) makeDraggable(row, file);
   if (isOpen && phone.matches) row.append(getDetails(file, changeable));
   return row;

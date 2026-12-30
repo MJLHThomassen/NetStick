@@ -184,9 +184,9 @@ export function showDetails(file, server, buttons) {
     extra,
     h("div", { class: "row" },
       h("button", { type: "button", onclick: () => download(file) }, "Download"),
-      !file.own && server && h("a", { class: "button", href: server }, "Open the dashboard"),
+      !file.own && server && h("a", { class: "button", href: server }, "Open the server"),
       buttons),
     h("p", { class: "small" }, `${formatSize(file.size)}. `, file.own
       ? "This file is only on this stick. The server never changes it."
-      : "This file comes from the server. You can rename, move or delete it in the dashboard.")));
+      : "This file comes from the server. You can rename, move or delete it on the server.")));
 }

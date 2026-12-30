@@ -32,6 +32,7 @@ extern const char s_designs_js[] asm("_binary_designs_js_start");
 extern const char s_dom_js[] asm("_binary_dom_js_start");
 extern const char s_files_js[] asm("_binary_files_js_start");
 extern const char s_preview_js[] asm("_binary_preview_js_start");
+extern const char s_restart_js[] asm("_binary_restart_js_start");
 extern const char s_settings_js[] asm("_binary_settings_js_start");
 extern const char s_setup_js[] asm("_binary_setup_js_start");
 extern const char s_tree_js[] asm("_binary_tree_js_start");
@@ -47,6 +48,7 @@ static const asset_t s_assets[] = {
     {"/dom.js", TYPE_JS, s_dom_js},
     {"/files.js", TYPE_JS, s_files_js},
     {"/preview.js", TYPE_JS, s_preview_js},
+    {"/restart.js", TYPE_JS, s_restart_js},
     {"/settings.js", TYPE_JS, s_settings_js},
     {"/setup.js", TYPE_JS, s_setup_js},
     {"/tree.js", TYPE_JS, s_tree_js},

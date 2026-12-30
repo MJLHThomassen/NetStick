@@ -88,6 +88,16 @@ const char* network_get_hostname(void)
     return network_names_get_hostname();
 }
 
+const char* network_set_hostname(const char* hostname)
+{
+    return network_names_save_hostname(hostname);
+}
+
+const char* network_get_setup_name(void)
+{
+    return network_names_get_setup_name();
+}
+
 void network_get_ip(char* ip, size_t size)
 {
     ip[0] = '\0';
