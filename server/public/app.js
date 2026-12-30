@@ -205,7 +205,7 @@ function confirmDialog(title, text, action, work) {
 
 function showSignIn(setupNeeded) {
   signedIn = false;
-  $("tabs").hidden = $("account").hidden = true;
+  $("tabs").hidden = $("account").hidden = $("version").hidden = true;
   const problem = el("p", { class: "error", role: "alert" });
   const code = el("input", { autocomplete: "off", placeholder: "ABCD-EFGH", required: true });
   const password = el("input", {
@@ -1167,7 +1167,8 @@ async function start() {
   const session = await api("GET", "/api/session");
   if (!session.signedIn) return showSignIn(session.setupNeeded);
   signedIn = true;
-  $("tabs").hidden = $("account").hidden = false;
+  $("version").textContent = `NetStick ${session.version}`;
+  $("tabs").hidden = $("account").hidden = $("version").hidden = false;
   await refresh();
 }
 

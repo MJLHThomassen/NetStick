@@ -1,4 +1,4 @@
-import { createReadStream } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import cookie from "@fastify/cookie";
@@ -13,6 +13,7 @@ import { type OwnFile, Sticks } from "./sticks.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = "netstick_session";
+const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
 
 declare module "fastify" {
@@ -151,10 +152,10 @@ export async function buildApp(
       return { ok: true };
     };
 
-    web.get("/api/session", async (request) => ({
-      setupNeeded: auth.setupNeeded(),
-      signedIn: auth.sessionValid(request.cookies[SESSION_COOKIE]),
-    }));
+    web.get("/api/session", async (request) => {
+      const signedIn = auth.sessionValid(request.cookies[SESSION_COOKIE]);
+      return { setupNeeded: auth.setupNeeded(), signedIn, ...(signedIn && { version: VERSION }) };
+    });
 
     web.post("/api/setup", async (request, reply) => {
       loginFailures.check(request.ip);
