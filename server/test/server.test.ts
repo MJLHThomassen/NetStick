@@ -1,0 +1,303 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { buildApp } from "../src/app.ts";
+import { SimStick } from "../tools/sim-stick.ts";
+
+const PASSWORD = "correct horse battery";
+const cleanups: (() => Promise<unknown> | void)[] = [];
+after(async () => {
+  for (const cleanup of cleanups.reverse()) await cleanup();
+});
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "netstick-"));
+  cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+async function startServer(options: { signIn?: boolean; maxUploadBytes?: number } = {}) {
+  const dataDir = tempDir();
+  let setupCode = "";
+  const app = await buildApp(
+    { port: 0, host: "127.0.0.1", dataDir, maxUploadBytes: options.maxUploadBytes ?? 1 << 20, trustProxyHops: 0, pollSeconds: 30 },
+    { announceSetupCode: (code) => (setupCode = code) },
+  );
+  cleanups.push(() => app.close());
+  const url = await app.listen({ port: 0, host: "127.0.0.1" });
+  let cookie = "";
+
+  async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+    const raw = Buffer.isBuffer(body);
+    const response = await fetch(url + path, {
+      method,
+      headers: {
+        "x-netstick": "1",
+        cookie,
+        ...(body === undefined ? {} : { "content-type": raw ? "application/octet-stream" : "application/json" }),
+        ...headers,
+      },
+      body: body === undefined ? undefined : raw ? new Uint8Array(body) : JSON.stringify(body),
+    });
+    const set = response.headers.get("set-cookie");
+    if (set) cookie = set.split(";")[0]!;
+    const text = await response.text();
+    let json: any = null;
+    try {
+      json = JSON.parse(text);
+    } catch {}
+    return { status: response.status, json, text, headers: response.headers };
+  }
+
+  if (options.signIn !== false) {
+    await call("GET", "/api/session");
+    assert.equal((await call("POST", "/api/setup", { code: setupCode, password: PASSWORD })).status, 200);
+  }
+  const folder = async (name: string, parentId: number | null = null): Promise<number> => {
+    const answer = await call("POST", "/api/folders", { name, parentId });
+    assert.equal(answer.status, 201, answer.text);
+    return answer.json.id;
+  };
+  const upload = (name: string, text: string, folderId: number | null = null, replace = false) =>
+    call("POST", `/api/files?folder=${folderId ?? ""}&name=${encodeURIComponent(name)}${replace ? "&replace=1" : ""}`, Buffer.from(text));
+  const pairedStick = async (name: string, capacity?: number) => {
+    const { json } = await call("POST", "/api/sticks", { name });
+    const sim = new SimStick(url, tempDir(), capacity);
+    assert.equal(await sim.pair(json.pairCode), name);
+    return { id: json.stick.id as number, sim };
+  };
+  const blobs = () => readdirSync(join(dataDir, "files"), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length;
+  return { url, call, folder, upload, pairedStick, blobs, dataDir, setupCode: () => setupCode };
+}
+
+const drive = (sim: SimStick): string[] =>
+  readdirSync(sim.drive, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(sim.drive.length + 1))
+    .sort();
+
+test("setup needs the code from the log, and only works once", async () => {
+  const s = await startServer({ signIn: false });
+  assert.deepEqual((await s.call("GET", "/api/session")).json, { setupNeeded: true, signedIn: false });
+  assert.equal((await s.call("POST", "/api/setup", { code: "WRONGONE", password: PASSWORD })).status, 403);
+  assert.equal((await s.call("POST", "/api/setup", { code: s.setupCode(), password: "short" })).status, 400);
+  assert.equal((await s.call("POST", "/api/setup", { code: s.setupCode().toLowerCase(), password: PASSWORD })).status, 200);
+  assert.deepEqual((await s.call("GET", "/api/session")).json, { setupNeeded: false, signedIn: true });
+  assert.equal((await s.call("POST", "/api/setup", { code: s.setupCode(), password: PASSWORD })).status, 409);
+});
+
+test("everything but the open routes needs a session", async () => {
+  const s = await startServer();
+  await s.call("POST", "/api/logout");
+  for (const [method, path] of [
+    ["GET", "/api/library"], ["POST", "/api/folders"], ["PATCH", "/api/folders/1"], ["DELETE", "/api/folders/1"],
+    ["POST", "/api/files?name=a"], ["GET", "/api/files/1/content"], ["PATCH", "/api/files/1"], ["DELETE", "/api/files/1"],
+    ["GET", "/api/sticks"], ["POST", "/api/sticks"], ["PATCH", "/api/sticks/1"], ["DELETE", "/api/sticks/1"],
+    ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
+    ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"],
+  ] as const) {
+    assert.equal((await s.call(method, path)).status, 401, `${method} ${path}`);
+  }
+  assert.equal((await s.call("POST", "/api/login", { password: PASSWORD })).status, 200);
+  assert.equal((await s.call("GET", "/api/library")).status, 200);
+});
+
+test("another website can't act for a signed-in person", async () => {
+  const s = await startServer();
+  assert.equal((await s.call("POST", "/api/folders", { name: "x" }, { "x-netstick": "" })).status, 403);
+});
+
+test("guessing the password is slowed down", async () => {
+  const s = await startServer();
+  for (let i = 0; i < 10; i++) assert.equal((await s.call("POST", "/api/login", { password: "nope" })).status, 401);
+  assert.equal((await s.call("POST", "/api/login", { password: PASSWORD })).status, 429);
+});
+
+test("changing the password signs out other browsers", async () => {
+  const s = await startServer();
+  const before = await s.call("POST", "/api/login", { password: PASSWORD });
+  const oldCookie = before.headers.get("set-cookie")!.split(";")[0]!;
+  assert.equal((await s.call("POST", "/api/password", { current: "no", password: "another long one" })).status, 403);
+  assert.equal((await s.call("POST", "/api/password", { current: PASSWORD, password: "another long one" })).status, 200);
+  assert.equal((await s.call("GET", "/api/library")).status, 200);
+  assert.equal((await s.call("GET", "/api/library", undefined, { cookie: oldCookie })).status, 401);
+});
+
+test("names follow the rules of a USB drive", async () => {
+  const s = await startServer();
+  for (const name of ["", "  ", "a/b", "..", ".", "con", "NUL.txt", "a:b", "end.", "x".repeat(96), "tab\tname"]) {
+    assert.equal((await s.call("POST", "/api/folders", { name })).status, 400, JSON.stringify(name));
+  }
+  await s.folder("Roses");
+  assert.equal((await s.call("POST", "/api/folders", { name: "ROSES" })).status, 409);
+  assert.equal((await s.upload("roses", "a file with a folder's name")).status, 409);
+});
+
+test("uploads: keep, replace, limit, empty, and share identical contents", async () => {
+  const s = await startServer({ maxUploadBytes: 1000 });
+  const first = await s.upload("rose.pes", "one");
+  assert.equal(first.status, 201);
+  assert.equal((await s.upload("Rose.PES", "two")).status, 409);
+  const replaced = await s.upload("Rose.PES", "two", null, true);
+  assert.equal(replaced.json.id, first.json.id);
+  assert.equal((await s.call("GET", `/api/files/${first.json.id}/content`)).text, "two");
+  assert.equal(s.blobs(), 1, "the replaced contents are gone");
+  assert.equal((await s.upload("big.pes", "x".repeat(1001))).status, 413);
+  assert.equal((await s.upload("empty.txt", "")).status, 201);
+
+  const copy = await s.upload("copy.pes", "two");
+  assert.equal(s.blobs(), 2);
+  await s.call("DELETE", `/api/files/${first.json.id}`);
+  assert.equal((await s.call("GET", `/api/files/${copy.json.id}/content`)).text, "two", "still used by the copy");
+  await s.call("DELETE", `/api/files/${copy.json.id}`);
+  assert.equal(s.blobs(), 1);
+  assert.deepEqual(readdirSync(join(s.dataDir, "incoming")), []);
+});
+
+test("folders can't be moved into themselves, and deleting one deletes its contents", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  const b = await s.folder("b", a);
+  await s.upload("deep.pes", "deep", b);
+  assert.equal((await s.call("PATCH", `/api/folders/${a}`, { parentId: b })).status, 400);
+  assert.equal((await s.call("PATCH", `/api/folders/${a}`, { parentId: a })).status, 400);
+  assert.equal((await s.call("PATCH", `/api/folders/${b}`, { parentId: null, name: "B2" })).json.name, "B2");
+  assert.equal((await s.call("PATCH", `/api/folders/${b}`, { parentId: a })).status, 200);
+  assert.equal((await s.call("DELETE", `/api/folders/${a}`)).status, 204);
+  assert.deepEqual((await s.call("GET", "/api/library")).json.files, []);
+  assert.equal(s.blobs(), 0);
+});
+
+test("sticks get shared and separate folders, and follow changes", async () => {
+  const s = await startServer();
+  const shared = await s.folder("Shared");
+  const own = await s.folder("Only one");
+  await s.upload("rose.pes", "rose", shared);
+  const tulip = (await s.upload("tulip.pes", "tulip", own)).json;
+  const loose = (await s.upload("loose.txt", "loose")).json;
+  const one = await s.pairedStick("One");
+  const two = await s.pairedStick("Two");
+  await s.call("PUT", `/api/sticks/${one.id}/folders/${shared}`);
+  await s.call("PUT", `/api/sticks/${two.id}/folders/${shared}`);
+  await s.call("PUT", `/api/sticks/${one.id}/folders/${own}`);
+  await s.call("PUT", `/api/sticks/${two.id}/files/${loose.id}`);
+  assert.equal((await s.call("GET", "/api/sticks")).json[0].upToDate, false);
+
+  await one.sim.sync();
+  await two.sim.sync();
+  assert.deepEqual(drive(one.sim), ["Only one/tulip.pes", "Shared/rose.pes"]);
+  assert.deepEqual(drive(two.sim), ["Shared/rose.pes", "loose.txt"]);
+  assert.equal(await one.sim.sync(), null, "nothing new the second time");
+  const [stick] = (await s.call("GET", "/api/sticks")).json;
+  assert.equal(stick.upToDate, true);
+  assert.equal(stick.online, true);
+  assert.equal(stick.fileCount, 2);
+
+  // Replace, rename, unassign.
+  await s.upload("rose.pes", "a better rose", shared, true);
+  await s.call("PATCH", `/api/files/${tulip.id}`, { name: "tulips.pes" });
+  await one.sim.sync();
+  assert.deepEqual(drive(one.sim), ["Only one/tulips.pes", "Shared/rose.pes"]);
+  assert.equal(readFileSync(join(one.sim.drive, "Shared/rose.pes"), "utf8"), "a better rose");
+  await s.call("DELETE", `/api/sticks/${one.id}/folders/${shared}`);
+  await one.sim.sync();
+  assert.deepEqual(drive(one.sim), ["Only one/tulips.pes"]);
+  assert.equal(existsSync(join(one.sim.drive, "Shared")), false, "the empty folder is gone too");
+});
+
+test("a stick can't fetch files that aren't assigned to it", async () => {
+  const s = await startServer();
+  const file = (await s.upload("secret.pes", "secret")).json;
+  const { json } = await s.call("POST", "/api/sticks", { name: "One" });
+  const token = (await s.call("POST", "/api/device/pair", { code: json.pairCode })).json.token;
+  const headers = { authorization: `Bearer ${token}` };
+  assert.equal((await s.call("GET", `/api/device/files/${file.sha256}`, undefined, headers)).status, 404);
+  await s.call("PUT", `/api/sticks/${json.stick.id}/files/${file.id}`);
+  assert.equal((await s.call("GET", `/api/device/files/${file.sha256}`, undefined, headers)).text, "secret");
+  const rest = await s.call("GET", `/api/device/files/${file.sha256}`, undefined, { ...headers, range: "bytes=2-" });
+  assert.deepEqual([rest.status, rest.text, rest.headers.get("content-range")], [206, "cret", "bytes 2-5/6"]);
+  assert.equal((await s.call("GET", `/api/device/files/${file.sha256}`, undefined, { ...headers, range: "bytes=6-" })).status, 416);
+  await s.call("DELETE", `/api/sticks/${json.stick.id}`);
+  assert.equal((await s.call("GET", "/api/device/manifest", undefined, headers)).status, 401);
+});
+
+test("a pairing code works once, and pairing again retires the old stick", async () => {
+  const s = await startServer();
+  const { json } = await s.call("POST", "/api/sticks", { name: "One" });
+  const first = await s.call("POST", "/api/device/pair", { code: json.pairCode });
+  assert.equal(first.status, 200);
+  assert.equal((await s.call("POST", "/api/device/pair", { code: json.pairCode })).status, 403);
+  const old = { authorization: `Bearer ${first.json.token}` };
+  const again = await s.call("POST", `/api/sticks/${json.stick.id}/pair-code`);
+  assert.equal((await s.call("GET", "/api/device/manifest", undefined, old)).status, 200, "works until the new code is used");
+  assert.equal((await s.call("POST", "/api/device/pair", { code: again.json.pairCode })).status, 200);
+  assert.equal((await s.call("GET", "/api/device/manifest", undefined, old)).status, 401);
+});
+
+test("same names are numbered, a base folder is used, and what can't fit is reported", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  const b = await s.folder("b");
+  const roses1 = await s.folder("Roses", a);
+  const roses2 = await s.folder("roses", b);
+  await s.upload("1.jef", "1", roses1);
+  await s.upload("2.jef", "2", roses2);
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/folders/${roses1}`);
+  await s.call("PUT", `/api/sticks/${id}/folders/${roses2}`);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["Roses/1.jef", "roses-2/2.jef"]);
+
+  assert.equal((await s.call("PATCH", `/api/sticks/${id}`, { basePath: "a/b/c/d" })).status, 400);
+  assert.equal((await s.call("PATCH", `/api/sticks/${id}`, { basePath: "/EMB/Embf/" })).json.basePath, "EMB/Embf");
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["EMB/Embf/Roses/1.jef", "EMB/Embf/roses-2/2.jef"]);
+
+  // One more level goes past the 3 folders a stick can show.
+  const deep = await s.folder("Deep", roses1);
+  await s.upload("3.jef", "3", deep);
+  const stick = (await s.call("GET", "/api/sticks")).json[0];
+  assert.deepEqual(stick.skipped.map((item: any) => item.path), ["EMB/Embf/Roses/Deep/3.jef"]);
+  assert.equal(stick.fileCount, 2);
+});
+
+test("an assigned folder inside an assigned folder isn't sent twice", async () => {
+  const s = await startServer();
+  const top = await s.folder("Top");
+  const inner = await s.folder("Inner", top);
+  const file = (await s.upload("x.pes", "x", inner)).json;
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/folders/${inner}`);
+  await s.call("PUT", `/api/sticks/${id}/files/${file.id}`);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["Inner/x.pes"]);
+  await s.call("PUT", `/api/sticks/${id}/folders/${top}`);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["Top/Inner/x.pes"]);
+});
+
+test("a stick keeps files it didn't get from the server, and reports problems", async () => {
+  const s = await startServer();
+  const file = (await s.upload("rose.pes", "from the server")).json;
+  const { id, sim } = await s.pairedStick("One", 1000);
+  writeFileSync(join(sim.drive, "rose.pes"), "made by hand");
+  await s.call("PUT", `/api/sticks/${id}/files/${file.id}`);
+  await assert.rejects(sim.sync(), /wasn't put there/);
+  assert.equal(readFileSync(join(sim.drive, "rose.pes"), "utf8"), "made by hand");
+  let stick = (await s.call("GET", "/api/sticks")).json[0];
+  assert.match(stick.error, /wasn't put there/);
+  assert.equal(stick.upToDate, false);
+
+  await s.call("PATCH", `/api/files/${file.id}`, { name: "rose2.pes" });
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["rose.pes", "rose2.pes"]);
+  stick = (await s.call("GET", "/api/sticks")).json[0];
+  assert.equal(stick.error, null);
+  assert.equal(stick.upToDate, true);
+
+  const big = (await s.upload("big.pes", "x".repeat(2000))).json;
+  await s.call("PUT", `/api/sticks/${id}/files/${big.id}`);
+  await assert.rejects(sim.sync(), /Not enough room/);
+});

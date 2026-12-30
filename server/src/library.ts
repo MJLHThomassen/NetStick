@@ -1,0 +1,209 @@
+import { createHash, randomUUID } from "node:crypto";
+import { createWriteStream, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { open, rm } from "node:fs/promises";
+import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { transaction } from "./db.ts";
+import { HttpError } from "./errors.ts";
+import { cleanName, nameKey } from "./names.ts";
+
+export interface Folder {
+  id: number;
+  parentId: number | null;
+  name: string;
+}
+
+export interface LibraryFile {
+  id: number;
+  folderId: number | null;
+  name: string;
+  size: number;
+  sha256: string;
+  updatedAt: number;
+}
+
+const FILE_COLUMNS = 'id, folder_id AS "folderId", name, size, sha256, updated_at AS "updatedAt"';
+const FOLDER_COLUMNS = 'id, parent_id AS "parentId", name';
+
+/**
+ * The file library. Folders and names live in the database; contents are stored once per
+ * distinct content, under their SHA-256, so renaming and moving never touch the disk.
+ */
+export class Library {
+  #db: DatabaseSync;
+  #blobDir: string;
+  #tempDir: string;
+
+  constructor(db: DatabaseSync, dataDir: string) {
+    this.#db = db;
+    this.#blobDir = join(dataDir, "files");
+    this.#tempDir = join(dataDir, "incoming");
+    mkdirSync(this.#blobDir, { recursive: true });
+    mkdirSync(this.#tempDir, { recursive: true });
+    // Leftovers of uploads that a restart cut off.
+    for (const name of readdirSync(this.#tempDir)) rmSync(join(this.#tempDir, name), { force: true });
+  }
+
+  folders(): Folder[] {
+    return this.#db.prepare(`SELECT ${FOLDER_COLUMNS} FROM folders ORDER BY id`).all() as unknown as Folder[];
+  }
+
+  files(): LibraryFile[] {
+    return this.#db.prepare(`SELECT ${FILE_COLUMNS} FROM files ORDER BY id`).all() as unknown as LibraryFile[];
+  }
+
+  folder(id: number): Folder {
+    const row = this.#db.prepare(`SELECT ${FOLDER_COLUMNS} FROM folders WHERE id = ?`).get(id);
+    if (!row) throw new HttpError(404, "That folder no longer exists.");
+    return row as unknown as Folder;
+  }
+
+  file(id: number): LibraryFile {
+    const row = this.#db.prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE id = ?`).get(id);
+    if (!row) throw new HttpError(404, "That file no longer exists.");
+    return row as unknown as LibraryFile;
+  }
+
+  blobPath(sha256: string): string {
+    return join(this.#blobDir, sha256.slice(0, 2), sha256);
+  }
+
+  createFolder(parentId: number | null, rawName: unknown): Folder {
+    const name = cleanName(rawName);
+    if (parentId !== null) this.folder(parentId);
+    this.#checkFree(parentId, name, {});
+    const { lastInsertRowid } = this.#db
+      .prepare("INSERT INTO folders (parent_id, name, name_key) VALUES (?, ?, ?)")
+      .run(parentId, name, nameKey(name));
+    return this.folder(Number(lastInsertRowid));
+  }
+
+  updateFolder(id: number, change: { name?: unknown; parentId?: number | null }): Folder {
+    const folder = this.folder(id);
+    const name = change.name === undefined ? folder.name : cleanName(change.name);
+    const parentId = change.parentId === undefined ? folder.parentId : change.parentId;
+    for (let up = parentId; up !== null; up = this.folder(up).parentId) {
+      if (up === id) throw new HttpError(400, "A folder can't be moved into itself.");
+    }
+    this.#checkFree(parentId, name, { folderId: id });
+    this.#db
+      .prepare("UPDATE folders SET parent_id = ?, name = ?, name_key = ? WHERE id = ?")
+      .run(parentId, name, nameKey(name), id);
+    return this.folder(id);
+  }
+
+  deleteFolder(id: number): void {
+    this.folder(id);
+    const inside = this.#db
+      .prepare(
+        `WITH RECURSIVE tree(id) AS (
+           SELECT ? UNION ALL SELECT folders.id FROM folders JOIN tree ON folders.parent_id = tree.id)
+         SELECT DISTINCT sha256 FROM files WHERE folder_id IN tree`,
+      )
+      .all(id);
+    this.#db.prepare("DELETE FROM folders WHERE id = ?").run(id);
+    for (const row of inside) this.#dropBlobIfUnused(String(row.sha256));
+  }
+
+  updateFile(id: number, change: { name?: unknown; folderId?: number | null }): LibraryFile {
+    const file = this.file(id);
+    const name = change.name === undefined ? file.name : cleanName(change.name);
+    const folderId = change.folderId === undefined ? file.folderId : change.folderId;
+    if (folderId !== null) this.folder(folderId);
+    this.#checkFree(folderId, name, { fileId: id });
+    this.#db
+      .prepare("UPDATE files SET folder_id = ?, name = ?, name_key = ? WHERE id = ?")
+      .run(folderId, name, nameKey(name), id);
+    return this.file(id);
+  }
+
+  deleteFile(id: number): void {
+    const { sha256 } = this.file(id);
+    this.#db.prepare("DELETE FROM files WHERE id = ?").run(id);
+    this.#dropBlobIfUnused(sha256);
+  }
+
+  /** Receives a file completely before anything in the library changes. */
+  async addFile(
+    source: Readable,
+    options: { folderId: number | null; name: unknown; replace: boolean; maxBytes: number; expectedBytes?: number },
+  ): Promise<LibraryFile> {
+    const name = cleanName(options.name);
+    this.#checkUploadTarget(options.folderId, name, options.replace);
+
+    const temp = join(this.#tempDir, randomUUID());
+    const hash = createHash("sha256");
+    let size = 0;
+    const meter = new Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        size += chunk.length;
+        if (size > options.maxBytes) {
+          done(new HttpError(413, `That file is over the limit of ${Math.floor(options.maxBytes / 1048576)} MB.`));
+          return;
+        }
+        hash.update(chunk);
+        done(null, chunk);
+      },
+    });
+    try {
+      await pipeline(source, meter, createWriteStream(temp, { flags: "wx" }));
+      if (options.expectedBytes !== undefined && size !== options.expectedBytes) {
+        throw new HttpError(400, "The upload was cut off. Try again.");
+      }
+      // The database must never point at contents that a power cut could still lose.
+      const handle = await open(temp, "r+");
+      await handle.sync().finally(() => handle.close());
+
+      // From here on nothing awaits, so no other request can get in between.
+      const old = this.#checkUploadTarget(options.folderId, name, options.replace);
+      const sha256 = hash.digest("hex");
+      mkdirSync(join(this.#blobDir, sha256.slice(0, 2)), { recursive: true });
+      renameSync(temp, this.blobPath(sha256));
+      const id = transaction(this.#db, () => {
+        if (old) {
+          this.#db
+            .prepare("UPDATE files SET name = ?, size = ?, sha256 = ?, updated_at = ? WHERE id = ?")
+            .run(name, size, sha256, Date.now(), old.id);
+          return old.id;
+        }
+        const { lastInsertRowid } = this.#db
+          .prepare("INSERT INTO files (folder_id, name, name_key, size, sha256, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+          .run(options.folderId, name, nameKey(name), size, sha256, Date.now());
+        return Number(lastInsertRowid);
+      });
+      if (old) this.#dropBlobIfUnused(old.sha256);
+      return this.file(id);
+    } finally {
+      await rm(temp, { force: true });
+    }
+  }
+
+  /** Returns the file that this upload would replace, if any. */
+  #checkUploadTarget(folderId: number | null, name: string, replace: boolean): LibraryFile | null {
+    if (folderId !== null) this.folder(folderId);
+    const row = this.#db
+      .prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE ifnull(folder_id, 0) = ? AND name_key = ?`)
+      .get(folderId ?? 0, nameKey(name)) as unknown as LibraryFile | undefined;
+    this.#checkFree(folderId, name, replace && row ? { fileId: row.id } : {});
+    return row ?? null;
+  }
+
+  #checkFree(parentId: number | null, name: string, except: { fileId?: number; folderId?: number }): void {
+    const taken = this.#db
+      .prepare(
+        `SELECT 1 FROM folders WHERE ifnull(parent_id, 0) = :parent AND name_key = :key AND id <> :folder
+         UNION ALL
+         SELECT 1 FROM files WHERE ifnull(folder_id, 0) = :parent AND name_key = :key AND id <> :file`,
+      )
+      .get({ parent: parentId ?? 0, key: nameKey(name), folder: except.folderId ?? 0, file: except.fileId ?? 0 });
+    if (taken) throw new HttpError(409, `"${name}" already exists there.`);
+  }
+
+  #dropBlobIfUnused(sha256: string): void {
+    if (!this.#db.prepare("SELECT 1 FROM files WHERE sha256 = ?").get(sha256)) {
+      rmSync(this.blobPath(sha256), { force: true });
+    }
+  }
+}
