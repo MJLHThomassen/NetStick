@@ -3,8 +3,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { cleanCode, newCode, newToken, sha256, showCode } from "./auth.ts";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import type { Folder, Library, LibraryFile } from "./library.ts";
+import type { Library } from "./library.ts";
 import { cleanBasePath, cleanName, nameKey, pathProblem } from "./names.ts";
+import type { Folder, LibraryFile, OwnFile, Progress, Selection, Stick } from "./types.ts";
 
 const PAIR_MS = 15 * 60 * 1000;
 
@@ -13,6 +14,7 @@ interface StickRow {
   name: string;
   base_path: string;
   root: number;
+  root_left_out: number;
   mirror: number;
   pair_expires_at: number | null;
   token_hash: string | null;
@@ -29,12 +31,6 @@ interface StickRow {
   own_at: number | null;
 }
 
-/** A file on a stick that NetStick didn't put there. */
-export interface OwnFile {
-  path: string;
-  size: number;
-}
-
 export interface ManifestFile {
   path: string;
   size: number;
@@ -49,21 +45,36 @@ export interface Manifest {
   skipped: { path: string; reason: string }[];
 }
 
-/**
- * What is on a stick. `root` stands for all files that are not in a folder.
- * With `mirror` everything is on the stick, and the rest is kept for when it is turned off.
- */
-interface Assigned {
+/** What is on a stick. With `mirror` that is everything except `leftOut`. */
+interface Assigned extends Selection {
   mirror: boolean;
-  root: boolean;
-  folderIds: number[];
-  fileIds: number[];
+  leftOut: Selection;
 }
+
+/** The choice of a stick, or what it leaves out of the mirror. */
+type List = "chosen" | "leftOut";
+const TABLE_END = { chosen: "", leftOut: "_left_out" };
+const ROOT_COLUMN = { chosen: "root", leftOut: "root_left_out" };
+
+/** What a stick is downloading. */
+interface Downloads {
+  files: number | null;
+  bytes: number | null;
+  path: string | null;
+  at: number;
+  /** The files that were sent, by path. */
+  downloads: Map<string, { bytes: number; complete: boolean }>;
+}
+
+// Hide the progress if we hear nothing from the stick for this long.
+const PROGRESS_MS = 60 * 1000;
 
 export class Sticks {
   #db: DatabaseSync;
   #library: Library;
   #pollSeconds: number;
+  /** Downloads that are going on, by stick id. */
+  #progress = new Map<number, Downloads>();
 
   constructor(db: DatabaseSync, library: Library, pollSeconds: number) {
     this.#db = db;
@@ -77,43 +88,44 @@ export class Sticks {
     return row as unknown as StickRow;
   }
 
-  #assigned(row: StickRow): Assigned {
-    return {
-      mirror: row.mirror === 1,
-      root: row.root === 1,
-      folderIds: this.#db
-        .prepare("SELECT id FROM stick_folders JOIN folders ON id = folder_id WHERE stick_id = ? AND trash_id IS NULL ORDER BY id")
+  #selection(row: StickRow, list: List): Selection {
+    const ids = (kind: "folder" | "file") =>
+      this.#db
+        .prepare(
+          `SELECT id FROM stick_${kind}s${TABLE_END[list]} JOIN ${kind}s ON id = ${kind}_id
+           WHERE stick_id = ? AND trash_id IS NULL ORDER BY id`,
+        )
         .all(row.id)
-        .map((item) => Number(item.id)),
-      fileIds: this.#db
-        .prepare("SELECT id FROM stick_files JOIN files ON id = file_id WHERE stick_id = ? AND trash_id IS NULL ORDER BY id")
-        .all(row.id)
-        .map((item) => Number(item.id)),
-    };
+        .map((item) => Number(item.id));
+    return { root: (list === "chosen" ? row.root : row.root_left_out) === 1, folderIds: ids("folder"), fileIds: ids("file") };
   }
 
-  list() {
+  #assigned(row: StickRow): Assigned {
+    return { ...this.#selection(row, "chosen"), mirror: row.mirror === 1, leftOut: this.#selection(row, "leftOut") };
+  }
+
+  list(): Stick[] {
     const library = { folders: this.#library.folders(), files: this.#library.files() };
     const rows = this.#db.prepare("SELECT * FROM sticks WHERE deleted_at IS NULL ORDER BY id").all() as unknown as StickRow[];
     return rows.map((row) => this.#describe(row, library));
   }
 
-  get(id: number) {
+  get(id: number): Stick {
     return this.#describe(this.#row(id), { folders: this.#library.folders(), files: this.#library.files() });
   }
 
-  #describe(row: StickRow, library: { folders: Folder[]; files: LibraryFile[] }) {
+  #describe(row: StickRow, library: { folders: Folder[]; files: LibraryFile[] }): Stick {
     const assigned = this.#assigned(row);
+    const progress = this.#progressOf(row.id);
     const manifest = buildManifest(row.base_path, assigned, library);
     return {
       id: row.id,
       name: row.name,
       basePath: row.base_path,
       paired: row.token_hash !== null,
-      /** True while the last pairing code can still be used. */
       pairing: row.pair_expires_at !== null && row.pair_expires_at > Date.now(),
       // Allow two missed syncs, because Wi-Fi can drop out.
-      online: row.last_seen_at !== null && Date.now() - row.last_seen_at < this.#pollSeconds * 3000,
+      online: progress !== null || (row.last_seen_at !== null && Date.now() - row.last_seen_at < this.#pollSeconds * 3000),
       board: row.board,
       firmware: row.firmware,
       lastSeenAt: row.last_seen_at,
@@ -122,12 +134,12 @@ export class Sticks {
       totalBytes: row.total_bytes,
       freeBytes: row.free_bytes,
       error: row.error,
+      progress,
       ...assigned,
       fileCount: manifest.files.length,
       fileBytes: manifest.files.reduce((sum, file) => sum + file.size, 0),
       skipped: manifest.skipped,
-      /** Files on the stick that NetStick didn't put there, or null if the stick never sent them. */
-      ownFiles: row.own_at === null ? null : { count: row.own_count, at: row.own_at },
+      ownFiles: row.own_at === null ? null : { count: row.own_count ?? 0, at: row.own_at },
     };
   }
 
@@ -165,34 +177,34 @@ export class Sticks {
     this.#db.prepare("DELETE FROM sticks WHERE deleted_at < ?").run(before);
   }
 
-  assign(id: number, kind: "folder" | "file", itemId: number, on: boolean) {
-    this.#row(id);
+  /** Put a file or folder on a stick, or take it off. On a mirroring stick this changes what is left out. */
+  assign(id: number, kind: "folder" | "file", itemId: number, on: boolean): Stick {
+    const mirror = this.#row(id).mirror === 1;
     if (kind === "folder") this.#library.folder(itemId);
     else this.#library.file(itemId);
+    const table = `stick_${kind}s${TABLE_END[mirror ? "leftOut" : "chosen"]}`;
     this.#db
       .prepare(
-        on
-          ? `INSERT OR IGNORE INTO stick_${kind}s (stick_id, ${kind}_id) VALUES (?, ?)`
-          : `DELETE FROM stick_${kind}s WHERE stick_id = ? AND ${kind}_id = ?`,
+        on !== mirror
+          ? `INSERT OR IGNORE INTO ${table} (stick_id, ${kind}_id) VALUES (?, ?)`
+          : `DELETE FROM ${table} WHERE stick_id = ? AND ${kind}_id = ?`,
       )
       .run(id, itemId);
     return this.get(id);
   }
 
-  /** Replace everything that was chosen for a stick. Items that are in the trash stay chosen. */
-  choose(id: number, contents: { root: boolean; folderIds: number[]; fileIds: number[] }) {
+  /** Replace the choice of a stick, or what it leaves out. Items that are in the trash stay in the list. */
+  choose(id: number, list: List, contents: Selection): Stick {
     this.#row(id);
     transaction(this.#db, () => {
-      this.#db.prepare("UPDATE sticks SET root = ? WHERE id = ?").run(contents.root ? 1 : 0, id);
+      this.#db.prepare(`UPDATE sticks SET ${ROOT_COLUMN[list]} = ? WHERE id = ?`).run(contents.root ? 1 : 0, id);
       for (const [kind, ids] of [["folder", contents.folderIds], ["file", contents.fileIds]] as const) {
+        const table = `stick_${kind}s${TABLE_END[list]}`;
         this.#db
-          .prepare(
-            `DELETE FROM stick_${kind}s WHERE stick_id = ?
-             AND ${kind}_id IN (SELECT id FROM ${kind}s WHERE trash_id IS NULL)`,
-          )
+          .prepare(`DELETE FROM ${table} WHERE stick_id = ? AND ${kind}_id IN (SELECT id FROM ${kind}s WHERE trash_id IS NULL)`)
           .run(id);
         const add = this.#db.prepare(
-          `INSERT OR IGNORE INTO stick_${kind}s (stick_id, ${kind}_id) SELECT ?, id FROM ${kind}s WHERE id = ? AND trash_id IS NULL`,
+          `INSERT OR IGNORE INTO ${table} (stick_id, ${kind}_id) SELECT ?, id FROM ${kind}s WHERE id = ? AND trash_id IS NULL`,
         );
         for (const itemId of ids) add.run(id, itemId);
       }
@@ -200,10 +212,10 @@ export class Sticks {
     return this.get(id);
   }
 
-  /** Choose if the files that are not in a folder go on this stick. */
-  assignRoot(id: number, on: boolean) {
-    this.#row(id);
-    this.#db.prepare("UPDATE sticks SET root = ? WHERE id = ?").run(on ? 1 : 0, id);
+  /** Put the files that are not in a folder on this stick, or take them off. */
+  assignRoot(id: number, on: boolean): Stick {
+    const mirror = this.#row(id).mirror === 1;
+    this.#db.prepare(`UPDATE sticks SET ${ROOT_COLUMN[mirror ? "leftOut" : "chosen"]} = ? WHERE id = ?`).run(on !== mirror ? 1 : 0, id);
     return this.get(id);
   }
 
@@ -228,6 +240,7 @@ export class Sticks {
       .get(sha256(cleanCode(code)), Date.now());
     if (!row) return null;
     const token = newToken();
+    this.#progress.delete(Number(row.id));
     this.#db
       .prepare(
         `UPDATE sticks SET token_hash = ?, pair_code_hash = NULL, pair_expires_at = NULL, board = ?, firmware = ?,
@@ -271,10 +284,54 @@ export class Sticks {
     return buildManifest(row.base_path, this.#assigned(row), library);
   }
 
+  /** Get the progress of a stick, or null if it isn't downloading. */
+  #progressOf(id: number): Progress | null {
+    const found = this.#progress.get(id);
+    if (!found || Date.now() - found.at > PROGRESS_MS) return null;
+    const downloads = [...found.downloads.values()];
+    const bytesDone = downloads.reduce((sum, download) => sum + download.bytes, 0);
+    const filesDone = downloads.filter((download) => download.complete).length;
+    return {
+      files: found.files,
+      bytes: found.bytes,
+      filesDone: Math.min(filesDone, found.files ?? Infinity),
+      bytesDone: Math.min(bytesDone, found.bytes ?? Infinity),
+      path: found.path,
+    };
+  }
+
+  /** Remember how much a stick is going to download. */
+  startProgress(id: number, files: number | null, bytes: number | null): void {
+    this.#progress.set(id, { files, bytes, path: null, at: Date.now(), downloads: new Map() });
+  }
+
+  /**
+   * Follow the download of one file, from the byte where it starts. A new download of the same file replaces the old one.
+   * @returns Functions to call for each part that is sent, and when the file is complete
+   */
+  followDownload(id: number, path: string, start: number): { sent: (bytes: number) => void; complete: () => void } {
+    if (!this.#progressOf(id)) this.startProgress(id, null, null);
+    const progress = this.#progress.get(id)!;
+    const download = { bytes: start, complete: false };
+    progress.downloads.set(path, download);
+    progress.path = path;
+    progress.at = Date.now();
+    return {
+      sent(bytes) {
+        download.bytes += bytes;
+        progress.at = Date.now();
+      },
+      complete() {
+        download.complete = true;
+      },
+    };
+  }
+
   report(
     id: number,
     status: { revision: string | null; totalBytes: number | null; freeBytes: number | null; error: string | null; firmware: string | null },
   ): void {
+    this.#progress.delete(id);
     this.#db
       .prepare("UPDATE sticks SET total_bytes = ?, free_bytes = ?, error = ?, firmware = ifnull(?, firmware) WHERE id = ?")
       .run(status.totalBytes, status.freeBytes, status.error, status.firmware, id);
@@ -293,19 +350,22 @@ export function buildManifest(
   library: { folders: Folder[]; files: LibraryFile[] },
 ): Manifest {
   const folders = new Map(library.folders.map((folder) => [folder.id, folder]));
-  const chosenFolders = new Set(assigned.folderIds);
-  const chosenFiles = new Set(assigned.fileIds);
-  const start = { path: basePath ? `${basePath}/` : "", chosen: assigned.mirror };
+  const { mirror } = assigned;
+  // The mirror starts with everything and takes these off. Otherwise we start with nothing and add these.
+  const list = mirror ? assigned.leftOut : assigned;
+  const listedFolders = new Set(list.folderIds);
+  const listedFiles = new Set(list.fileIds);
+  const start = { path: basePath ? `${basePath}/` : "", listed: false };
 
   const known = new Map<number, typeof start>();
-  /** Get the path of a folder, and if it is on the stick itself or through a parent. */
+  /** Get the path of a folder, and if the folder or a parent is in the list. */
   const place = (folderId: number | null): typeof start => {
     const folder = folderId === null ? undefined : folders.get(folderId);
     if (!folder) return start;
     let found = known.get(folder.id);
     if (!found) {
       const parent = place(folder.parentId);
-      found = { path: `${parent.path}${folder.name}/`, chosen: parent.chosen || chosenFolders.has(folder.id) };
+      found = { path: `${parent.path}${folder.name}/`, listed: parent.listed || listedFolders.has(folder.id) };
       known.set(folder.id, found);
     }
     return found;
@@ -315,7 +375,8 @@ export function buildManifest(
   const skipped: Manifest["skipped"] = [];
   for (const file of library.files) {
     const folder = place(file.folderId);
-    if (!folder.chosen && !chosenFiles.has(file.id) && !(assigned.root && file.folderId === null)) continue;
+    const listed = folder.listed || listedFiles.has(file.id) || (list.root && file.folderId === null);
+    if (listed === mirror) continue;
     const path = folder.path + file.name;
     const reason = pathProblem(path);
     if (reason) skipped.push({ path, reason });

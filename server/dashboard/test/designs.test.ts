@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-// @ts-expect-error This is a JavaScript file without types.
-import { embroidery } from "../public/designs.js";
+import { embroidery } from "../src/lib/designs.ts";
 
 const facts = async (name: string, bytes: number[] | Buffer) => {
   const preview = await embroidery.open(name, new Blob([new Uint8Array(bytes)]));
-  return preview && Object.fromEntries(preview.facts);
+  return preview && Object.fromEntries(preview.facts ?? []);
 };
 
 test("read an EXP file", async () => {

@@ -106,6 +106,8 @@ export class SimStick {
         this.#remove(path);
         removed.push(path);
       }
+      const missing = [...wanted.values()].filter((file) => this.#state.files[file.path] !== file.sha256 || !existsSync(join(this.drive, file.path)));
+      if (missing.length > 0) await this.#sendProgress(missing).catch(() => {});
       for (const file of wanted.values()) {
         const target = join(this.drive, file.path);
         if (this.#state.files[file.path] === file.sha256 && existsSync(target)) continue;
@@ -130,6 +132,15 @@ export class SimStick {
     this.#state.etag = response.headers.get("etag");
     this.#save();
     return { added, removed };
+  }
+
+  /** Tell the server how much there is to download. */
+  async #sendProgress(files: { size: number }[]): Promise<void> {
+    await this.#fetch("/api/device/progress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ files: files.length, bytes: files.reduce((sum, file) => sum + file.size, 0) }),
+    });
   }
 
   async #download(file: { size: number; sha256: string }, target: string): Promise<void> {

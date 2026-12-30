@@ -8,30 +8,7 @@ import { pipeline } from "node:stream/promises";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { cleanName, nameKey, numberedName } from "./names.ts";
-
-export interface Folder {
-  id: number;
-  parentId: number | null;
-  name: string;
-}
-
-export interface LibraryFile {
-  id: number;
-  folderId: number | null;
-  name: string;
-  size: number;
-  sha256: string;
-  updatedAt: number;
-}
-
-export interface TrashItem {
-  id: number;
-  kind: "folder" | "file";
-  name: string;
-  deletedAt: number;
-  fileCount: number;
-  bytes: number;
-}
+import type { Folder, LibraryFile, TrashItem } from "./types.ts";
 
 const FILE_COLUMNS = 'id, folder_id AS "folderId", name, size, sha256, updated_at AS "updatedAt"';
 const FOLDER_COLUMNS = 'id, parent_id AS "parentId", name';

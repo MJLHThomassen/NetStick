@@ -1,6 +1,6 @@
-import { createReadStream, readFileSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
@@ -9,12 +9,14 @@ import type { Config } from "./config.ts";
 import { openDatabase } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { Library } from "./library.ts";
-import { type OwnFile, Sticks } from "./sticks.ts";
+import { Sticks } from "./sticks.ts";
+import type { OwnFile, Selection } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = "netstick_session";
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
-const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
+/** The built dashboard. */
+const DASHBOARD_DIR = fileURLToPath(new URL("../dist", import.meta.url));
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -50,6 +52,12 @@ function idList(value: unknown): number[] {
   if (Array.isArray(value) && value.every((id) => Number.isSafeInteger(id))) return value;
   throw new HttpError(400, "The list of files is not valid.");
 }
+
+const selectionFrom = ({ root, folderIds, fileIds }: Fields): Selection => ({
+  root: root === true,
+  folderIds: idList(folderIds),
+  fileIds: idList(fileIds),
+});
 
 /** Read the list of own files that a stick sends, with one JSON object per line. */
 function ownFilesFrom(text: unknown): { files: OwnFile[]; more: number } {
@@ -121,7 +129,17 @@ export async function buildApp(
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Not found." }));
 
-  await app.register(fastifyStatic, { root: PUBLIC_DIR, cacheControl: false });
+  // The tests don't need the dashboard, so it doesn't have to be built.
+  if (existsSync(DASHBOARD_DIR)) {
+    await app.register(fastifyStatic, {
+      root: DASHBOARD_DIR,
+      cacheControl: false,
+      setHeaders(reply, path) {
+        // The names of the assets change with each build. The page itself has to be checked for a new version.
+        reply.header("Cache-Control", /[\\/]assets[\\/]/.test(path) ? "public, max-age=31536000, immutable" : "no-cache");
+      },
+    });
+  }
   app.get("/api/health", async () => ({ ok: true }));
 
   // Dashboard
@@ -270,10 +288,12 @@ export async function buildApp(
       signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id", async (request) =>
         sticks.update(idFrom(request.params.id), body(request)),
       );
-      signedIn.put<{ Params: { id: string } }>("/api/sticks/:id/contents", { bodyLimit: 1024 * 1024 }, async (request) => {
-        const { root, folderIds, fileIds } = body(request);
-        return sticks.choose(idFrom(request.params.id), { root: root === true, folderIds: idList(folderIds), fileIds: idList(fileIds) });
-      });
+      signedIn.put<{ Params: { id: string } }>("/api/sticks/:id/contents", { bodyLimit: 1024 * 1024 }, async (request) =>
+        sticks.choose(idFrom(request.params.id), "chosen", selectionFrom(body(request))),
+      );
+      signedIn.put<{ Params: { id: string } }>("/api/sticks/:id/left-out", { bodyLimit: 1024 * 1024 }, async (request) =>
+        sticks.choose(idFrom(request.params.id), "leftOut", selectionFrom(body(request))),
+      );
       signedIn.get<{ Params: { id: string } }>("/api/sticks/:id/own-files", async (request) =>
         sticks.ownFiles(idFrom(request.params.id)),
       );
@@ -342,18 +362,32 @@ export async function buildApp(
       if (!file) throw new HttpError(404, "This file isn't assigned to this stick.");
       reply.header("Accept-Ranges", "bytes");
       const from = /^bytes=(\d+)-$/.exec(request.headers.range ?? "")?.[1];
-      if (from === undefined) return sendFile(reply, file.sha256, file.size);
-      const start = Number(from);
-      if (start >= file.size) {
+      const start = Number(from ?? 0);
+      if (from !== undefined && start >= file.size) {
         reply.header("Content-Range", `bytes */${file.size}`);
         throw new HttpError(416, "The range is past the end of the file.");
       }
+      const download = sticks.followDownload(request.stickId, file.path, start);
+      const counter = new Transform({
+        transform(part: Buffer, _encoding, done) {
+          download.sent(part.length);
+          done(null, part);
+        },
+      });
+      reply.raw.once("finish", download.complete);
+      if (from !== undefined) reply.code(206).header("Content-Range", `bytes ${start}-${file.size - 1}/${file.size}`);
+      const content = createReadStream(library.blobPath(file.sha256), { start });
+      content.on("error", (error) => counter.destroy(error));
       return reply
-        .code(206)
-        .header("Content-Range", `bytes ${start}-${file.size - 1}/${file.size}`)
         .header("Content-Length", file.size - start)
         .type("application/octet-stream")
-        .send(createReadStream(library.blobPath(file.sha256), { start }));
+        .send(content.pipe(counter));
+    });
+
+    device.post("/api/device/progress", async (request, reply) => {
+      const { files, bytes } = body(request);
+      sticks.startProgress(request.stickId, byteCount(files), byteCount(bytes));
+      return reply.code(204).send();
     });
 
     device.post("/api/device/own-files", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
