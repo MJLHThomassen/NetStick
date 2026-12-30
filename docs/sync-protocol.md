@@ -58,9 +58,9 @@ The dashboard also shows the files on the stick that NetStick didn't put there. 
 {"files":2,"more":0}
 ```
 
-- Leave out files that you synced, your own files (`netstick.*`), names that start with a dot, and `System Volume Information`.
+- Leave out files that you synced, your own files (`netstick.*`), names that start with a dot, and hidden or system files and folders. Ignore capitals when you compare paths.
 - Send at most 2000 files and 1 MB. Put the number of files you left out in `more`.
 - If there are no files, only send the last line.
 - Send the list after starting, after pairing, and after each sync if it changed. Also send it if the sync failed.
 
-The response is `204`. You get a `400` if the list is incomplete, and the server keeps the old list. An older server answers `404`, which you can ignore.
+The response is `204`. If the list is incomplete or the connection is lost, the server keeps the old list. You get a `400` for an incomplete list. An older server answers `404`, which you can ignore.
