@@ -34,6 +34,16 @@ The list has one JSON object per line, so a stick with little memory can read it
 
 ## 3. Update the files
 
+First tell the server how much you are going to download, with `POST /api/device/progress`:
+
+```json
+{"files": 12, "bytes": 523000}
+```
+
+Only count what you are going to download, so not the files that are blocked by the user's own files. The server uses this to show the progress on the dashboard. It counts the downloads itself, so you don't have to send anything else. Skip this if there is nothing to download. The response is `204`. If it fails, continue with the sync. An older server answers `404`.
+
+Then update the drive:
+
 1. Delete synced files that are not in the list anymore. **Never delete the user's own files.** Keep a list of the files you synced to know the difference.
 2. Download new and changed files with `GET /api/device/files/<sha256>`. Use `Range: bytes=<start>-` to resume a download.
 3. Download to a temporary file. Check the size and SHA-256, then rename it.
@@ -48,7 +58,7 @@ The user can also change a synced file on the machine. Before you replace or del
 {"revision": "5f0c...", "totalBytes": 31000000, "freeBytes": 29000000, "error": null, "firmware": "1.0.0"}
 ```
 
-Send the `revision` when the sync is complete. If it failed, send `"revision": null` and an `error` message to show on the dashboard. The response is `204`.
+Send this after every sync. It also ends the progress on the dashboard. Send the `revision` when the sync is complete. If it failed, send `"revision": null` and an `error` message to show on the dashboard. The response is `204`.
 
 ## 5. Send the user's own files: `POST /api/device/own-files`
 

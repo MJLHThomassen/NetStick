@@ -9,6 +9,18 @@
 // Coordinates are in 0.1 mm. A "block" is one thread colour; a "line" is a run of stitches
 // without a jump in between.
 
+import type { PreviewAddon } from "./previews.ts";
+
+interface Block {
+  color: string;
+  lines: number[][];
+}
+
+interface Design {
+  blocks: Block[];
+  stitches: number;
+}
+
 /** The 64 thread colors of the Brother PEC palette, by index. */
 const PEC_PALETTE = (
   "000000 1a0a94 0f75ff 00934c babdfe ec0000 e4995a cc48ab fdc4fa dd84cd " +
@@ -25,29 +37,27 @@ const DEFAULT_COLORS = "1f4fbf d62828 2a9d4b f2b705 7b2cbf ef6c00 00a6a6 e91e63 
 
 /** Collects stitches into color blocks and lines while a reader walks a file. */
 class DesignBuilder {
-  constructor() {
-    this.design = { blocks: [], stitches: 0 };
-    this.block = null;
-    this.line = null;
-    this.x = 0;
-    this.y = 0;
-  }
+  design: Design = { blocks: [], stitches: 0 };
+  block: Block | null = null;
+  line: number[] | null = null;
+  x = 0;
+  y = 0;
 
-  newColor(hex) {
+  newColor(hex = DEFAULT_COLORS[0]!): void {
     this.block = { color: "#" + hex, lines: [] };
     this.design.blocks.push(this.block);
     this.line = null;
   }
 
   /** Moves by (dx, dy). A jump moves without sewing and ends the current line. */
-  move(dx, dy, isJump) {
-    if (!this.block) this.newColor(DEFAULT_COLORS[0]);
+  move(dx: number, dy: number, isJump = false): void {
+    if (!this.block) this.newColor();
     if (isJump) {
       this.line = null;
     } else {
       if (!this.line) {
         this.line = [this.x, this.y];
-        this.block.lines.push(this.line);
+        this.block!.lines.push(this.line);
       }
       this.line.push(this.x + dx, this.y + dy);
       this.design.stitches++;
@@ -58,17 +68,17 @@ class DesignBuilder {
 }
 
 /** Reads a byte as a signed number (-128..127). */
-const signedByte = (value) => (value > 127 ? value - 256 : value);
+const signedByte = (value: number): number => (value > 127 ? value - 256 : value);
 
 /**
  * Brother PEC stitch data. PES files contain a PEC section, so this reads both.
  * `start` is where the PEC section begins in the file.
  */
-function readPec(bytes, start) {
+function readPec(bytes: Uint8Array, start: number): Design {
   const builder = new DesignBuilder();
-  const colorCount = bytes[start + 48] + 1;
-  const colors = [];
-  for (let i = 0; i < colorCount; i++) colors.push(PEC_PALETTE[bytes[start + 49 + i] % 65]);
+  const colorCount = bytes[start + 48]! + 1;
+  const colors: (string | undefined)[] = [];
+  for (let i = 0; i < colorCount; i++) colors.push(PEC_PALETTE[bytes[start + 49 + i]! % 65]);
   let colorIndex = 0;
   builder.newColor(colors[0]);
 
@@ -76,8 +86,8 @@ function readPec(bytes, start) {
   // by the top bit). Flag bits 0x30 on a long coordinate mark a jump or trim.
   let i = start + 532;
   while (i + 1 < bytes.length) {
-    let a = bytes[i++];
-    let b = bytes[i++];
+    let a = bytes[i++]!;
+    let b = bytes[i++]!;
     if (a === 0xff && b === 0x00) break; // end of design
     if (a === 0xfe && b === 0xb0) {      // color change
       i++;
@@ -86,18 +96,18 @@ function readPec(bytes, start) {
       continue;
     }
 
-    let flags = 0, dx, dy;
+    let flags = 0, dx: number, dy: number;
     if (a & 0x80) {
       flags |= a & 0x30;
       dx = ((a & 0x0f) << 8) | b;
       if (dx & 0x800) dx -= 0x1000;
-      b = bytes[i++];
+      b = bytes[i++]!;
     } else {
       dx = a > 63 ? a - 128 : a;
     }
     if (b & 0x80) {
       flags |= b & 0x30;
-      dy = ((b & 0x0f) << 8) | bytes[i++];
+      dy = ((b & 0x0f) << 8) | bytes[i++]!;
       if (dy & 0x800) dy -= 0x1000;
     } else {
       dy = b > 63 ? b - 128 : b;
@@ -108,10 +118,10 @@ function readPec(bytes, start) {
 }
 
 /** Janome JEF. Thread colors are stand-ins: the Janome palette isn't included. */
-function readJef(bytes, view) {
+function readJef(bytes: Uint8Array, view: DataView): Design {
   const builder = new DesignBuilder();
   const colorCount = view.getUint32(24, true);
-  const colors = [];
+  const colors: (string | undefined)[] = [];
   for (let i = 0; i < colorCount; i++) {
     colors.push(DEFAULT_COLORS[view.getUint32(116 + 4 * i, true) % DEFAULT_COLORS.length]);
   }
@@ -120,16 +130,16 @@ function readJef(bytes, view) {
 
   let i = view.getUint32(0, true); // offset of the stitch data
   while (i + 1 < bytes.length) {
-    const a = bytes[i++];
-    const b = bytes[i++];
+    const a = bytes[i++]!;
+    const b = bytes[i++]!;
     if (a !== 0x80) {
       builder.move(signedByte(a), -signedByte(b));
       continue;
     }
     // 0x80 starts a command: 0x10 end, 0x01 color change, anything else a jump.
     if (b === 0x10) break;
-    const dx = signedByte(bytes[i++]);
-    const dy = -signedByte(bytes[i++]);
+    const dx = signedByte(bytes[i++]!);
+    const dy = -signedByte(bytes[i++]!);
     if (b === 0x01) {
       colorIndex++;
       builder.newColor(colors[colorIndex % colorCount] || DEFAULT_COLORS[colorIndex % DEFAULT_COLORS.length]);
@@ -141,22 +151,22 @@ function readJef(bytes, view) {
 }
 
 /** Melco EXP. Stores no colors. */
-function readExp(bytes) {
+function readExp(bytes: Uint8Array): Design {
   const builder = new DesignBuilder();
   let colorIndex = 0;
   builder.newColor(DEFAULT_COLORS[0]);
 
   let i = 0;
   while (i + 1 < bytes.length) {
-    const a = bytes[i++];
-    const b = bytes[i++];
+    const a = bytes[i++]!;
+    const b = bytes[i++]!;
     if (a !== 0x80) {
       builder.move(signedByte(a), -signedByte(b));
       continue;
     }
     // 0x80 starts a command: bit 0 set is a color change, otherwise a jump.
-    const dx = signedByte(bytes[i++]);
-    const dy = -signedByte(bytes[i++]);
+    const dx = signedByte(bytes[i++]!);
+    const dy = -signedByte(bytes[i++]!);
     if (b & 0x01) {
       colorIndex++;
       builder.newColor(DEFAULT_COLORS[colorIndex % DEFAULT_COLORS.length]);
@@ -168,20 +178,20 @@ function readExp(bytes) {
 }
 
 /** Tajima DST. Stores no colors. Each stitch is 3 bytes in balanced ternary. */
-function readDst(bytes) {
+function readDst(bytes: Uint8Array): Design {
   const builder = new DesignBuilder();
   let colorIndex = 0;
   builder.newColor(DEFAULT_COLORS[0]);
 
   // [bit, value] pairs for byte 1 and byte 2 of a record.
-  const X1 = [[0x01, 1], [0x02, -1], [0x04, 9], [0x08, -9]];
-  const Y1 = [[0x80, 1], [0x40, -1], [0x20, 9], [0x10, -9]];
-  const X2 = [[0x01, 3], [0x02, -3], [0x04, 27], [0x08, -27]];
-  const Y2 = [[0x80, 3], [0x40, -3], [0x20, 27], [0x10, -27]];
-  const sum = (byte, table) => table.reduce((total, [bit, value]) => (byte & bit ? total + value : total), 0);
+  const X1: [number, number][] = [[0x01, 1], [0x02, -1], [0x04, 9], [0x08, -9]];
+  const Y1: [number, number][] = [[0x80, 1], [0x40, -1], [0x20, 9], [0x10, -9]];
+  const X2: [number, number][] = [[0x01, 3], [0x02, -3], [0x04, 27], [0x08, -27]];
+  const Y2: [number, number][] = [[0x80, 3], [0x40, -3], [0x20, 27], [0x10, -27]];
+  const sum = (byte: number, table: [bit: number, value: number][]): number => table.reduce((total, [bit, value]) => (byte & bit ? total + value : total), 0);
 
   for (let i = 512; i + 2 < bytes.length; i += 3) { // stitch data starts after a 512-byte header
-    const [a, b, c] = [bytes[i], bytes[i + 1], bytes[i + 2]];
+    const [a, b, c] = [bytes[i]!, bytes[i + 1]!, bytes[i + 2]!];
     if ((c & 0xf3) === 0xf3) break;                                  // end of design
     if ((c & 0xc3) === 0xc3) {                                       // color change
       colorIndex++;
@@ -202,14 +212,14 @@ function readDst(bytes) {
 const DESIGN_EXTENSION = /\.(pes|pec|jef|dst|exp)$/i;
 
 /** Reads a design file. Returns null for other files or ones that can't be read. */
-function readDesign(name, buffer) {
+function readDesign(name: string, buffer: ArrayBuffer): Design | null {
   const match = name.match(DESIGN_EXTENSION);
   if (!match) return null;
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
   try {
-    let design;
-    switch (match[1].toLowerCase()) {
+    let design: Design;
+    switch (match[1]!.toLowerCase()) {
       case "pes": design = readPec(bytes, view.getUint32(8, true)); break;
       case "pec": design = readPec(bytes, 8); break;
       case "jef": design = readJef(bytes, view); break;
@@ -218,22 +228,22 @@ function readDesign(name, buffer) {
     }
     design.blocks = design.blocks.filter((block) => block.lines.length > 0);
     return design.stitches > 0 ? design : null;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
 
 
 /** Get the position and size of a design in 0.1 mm. */
-function measure(design) {
+function measure(design: Design): { minX: number; minY: number; width: number; height: number } {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const block of design.blocks) {
     for (const line of block.lines) {
       for (let i = 0; i < line.length; i += 2) {
-        minX = Math.min(minX, line[i]);
-        maxX = Math.max(maxX, line[i]);
-        minY = Math.min(minY, line[i + 1]);
-        maxY = Math.max(maxY, line[i + 1]);
+        minX = Math.min(minX, line[i]!);
+        maxX = Math.max(maxX, line[i]!);
+        minY = Math.min(minY, line[i + 1]!);
+        maxY = Math.max(maxY, line[i + 1]!);
       }
     }
   }
@@ -241,8 +251,8 @@ function measure(design) {
 }
 
 /** Draw a design in the center of a canvas. */
-function drawDesign(canvas, design) {
-  const ctx = canvas.getContext("2d");
+function drawDesign(canvas: HTMLCanvasElement, design: Design): void {
+  const ctx = canvas.getContext("2d")!;
   const W = canvas.width, H = canvas.height;
   const { minX, minY, width, height } = measure(design);
   const scale = Math.min((W * 0.9) / (width || 1), (H * 0.9) / (height || 1));
@@ -255,15 +265,15 @@ function drawDesign(canvas, design) {
     ctx.strokeStyle = block.color;
     ctx.beginPath();
     for (const line of block.lines) {
-      ctx.moveTo(line[0] * scale + offsetX, line[1] * scale + offsetY);
-      for (let i = 2; i < line.length; i += 2) ctx.lineTo(line[i] * scale + offsetX, line[i + 1] * scale + offsetY);
+      ctx.moveTo(line[0]! * scale + offsetX, line[1]! * scale + offsetY);
+      for (let i = 2; i < line.length; i += 2) ctx.lineTo(line[i]! * scale + offsetX, line[i + 1]! * scale + offsetY);
     }
     ctx.stroke();
   }
 }
 
-/** Preview add-on for embroidery files, see previews.js. */
-export const embroidery = {
+/** Preview add-on for embroidery files, see previews.ts. */
+export const embroidery: PreviewAddon = {
   matches: (name) => DESIGN_EXTENSION.test(name),
   async open(name, blob) {
     const design = readDesign(name, await blob.arrayBuffer());
