@@ -10,7 +10,7 @@ const MAX_THUMB_SIZE = 1024 * 1024;
 const STITCHES_PER_MINUTE = 700;
 
 const cache = new Map();
-const boxes = new Map(); // thumbnails that are already drawn
+const boxes = new Map(); // the thumbnail that was drawn last, for every path
 let loading = Promise.resolve(); // the stick reads one file at a time
 
 /** Read a file. It can still have its old name on the stick, if the user just moved it. */
@@ -23,8 +23,14 @@ async function read(file) {
   }
 }
 
-/** @returns A text that changes when the contents of the file change */
-const getKey = (file) => [file.oldPath || file.path, file.size, file.version].join("/");
+/** @returns The path that the file has on the stick now */
+const getPath = (file) => file.oldPath || file.path;
+
+/** @returns A text that changes when the contents of the file can be different */
+const getKey = (file) => [getPath(file), file.size, file.version].join("/");
+
+/** @returns The text for a file without a thumbnail, like "PES" */
+const getType = (file) => (file.name.includes(".") ? file.name.split(".").pop().toUpperCase().slice(0, 4) : "");
 
 /** Get the contents of a file. Keeps the last files in memory. */
 function load(file) {
@@ -50,7 +56,7 @@ const thumbs = new IntersectionObserver((entries) => {
   for (const { isIntersecting, target } of entries) {
     if (!isIntersecting) continue;
     thumbs.unobserve(target);
-    drawThumb(target).catch(() => {}); // the box keeps the file type then
+    drawThumb(target).catch(() => target.replaceChildren(getType(target.file)));
   }
 }, { rootMargin: "200px" });
 
@@ -60,22 +66,22 @@ async function drawThumb(box) {
   const canvas = h("canvas", { width: 88, height: 88 });
   if (DESIGN_EXTENSION.test(file.name)) {
     const design = readDesign(file.name, await blob.arrayBuffer());
-    if (!design) return;
+    if (!design) throw new Error("not a design");
     drawDesign(canvas, design);
   } else {
     await drawPicture(canvas, blob);
   }
   box.replaceChildren(canvas);
-  boxes.set(getKey(file), box);
+  boxes.set(getPath(file), box);
   if (boxes.size > 500) boxes.delete(boxes.keys().next().value);
 }
 
 /** @returns A small picture of the file. It loads when it comes into view. */
 export function thumbnail(file) {
-  const drawn = boxes.get(getKey(file));
-  if (drawn) return drawn;
-  const type = file.name.includes(".") ? file.name.split(".").pop().toUpperCase().slice(0, 4) : "";
-  const box = h("span", { class: "thumb" }, type);
+  // Keep the old picture until the new one is drawn.
+  const drawn = boxes.get(getPath(file));
+  if (drawn && getKey(drawn.file) === getKey(file)) return drawn;
+  const box = drawn || h("span", { class: "thumb" }, getType(file));
   if (file.size <= MAX_THUMB_SIZE && (DESIGN_EXTENSION.test(file.name) || PICTURE.test(file.name))) {
     box.file = file;
     thumbs.observe(box);

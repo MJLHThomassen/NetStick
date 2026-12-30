@@ -13,6 +13,7 @@
 #include "usb_drive.h"
 #include "web_page_drive.h"
 #include "web_page_json.h"
+#include "web_page_version.h"
 
 #define BUFFER_SIZE   2048
 #define END_LINE_SIZE 32
@@ -78,8 +79,12 @@ static cJSON* make_entry_json(const list_writer_t* writer, const storage_list_en
     uint32_t server_version = 0;
     bool is_from_server = sync_synced_has_file(writer->synced, entry->path, &server_version);
 
+    // For a file from the server, server_version changes when the stick writes it.
+    uint32_t drive_version =
+        is_from_server ? web_page_version_get_machine() : web_page_version_get_files();
+
     cJSON_AddNumberToObject(json, "size", entry->size);
-    cJSON_AddNumberToObject(json, "version", entry->changed ^ server_version);
+    cJSON_AddNumberToObject(json, "version", entry->changed ^ server_version ^ drive_version);
     cJSON_AddBoolToObject(json, "own", !is_from_server);
     return json;
 }

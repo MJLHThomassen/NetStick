@@ -2,7 +2,6 @@
 
 #include <cJSON.h>
 #include <esp_app_desc.h>
-#include <esp_random.h>
 #include <esp_timer.h>
 #include <sdkconfig.h>
 
@@ -17,24 +16,10 @@
 #include "web_page_access.h"
 #include "web_page_json.h"
 #include "web_page_pairing.h"
+#include "web_page_version.h"
 
 #define US_PER_SECOND 1000000LL
 #define IDLE_MS       (CONFIG_NETSTICK_IDLE_SECONDS * 1000)
-
-/**
- * @brief Get a number that changes when the files on the drive can be different.
- */
-static uint32_t get_files_version(void)
-{
-    // Start with a random number, so that the number is also different after a restart.
-    static uint32_t s_start;
-    if (s_start == 0)
-    {
-        s_start = (esp_random() >> 1) | 1;
-    }
-
-    return s_start + storage_get_change_count() + usb_drive_get_write_count();
-}
 
 /**
  * @brief Get the name of a state for the web page. page/cards.js uses the same names.
@@ -140,7 +125,7 @@ static void add_drive(cJSON* json)
     cJSON_AddBoolToObject(json, "machine", usb_drive_is_connected());
     cJSON_AddBoolToObject(json, "driveInUse", usb_drive_get_idle_ms() < IDLE_MS);
     cJSON_AddBoolToObject(json, "driveAway", storage_is_ok() && storage_is_taken());
-    cJSON_AddNumberToObject(json, "filesVersion", get_files_version());
+    cJSON_AddNumberToObject(json, "filesVersion", web_page_version_get_files());
 
     uint64_t total_bytes;
     uint64_t free_bytes;

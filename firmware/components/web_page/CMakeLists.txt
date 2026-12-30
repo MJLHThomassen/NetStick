@@ -14,6 +14,7 @@ idf_component_register(
         "web_page_setup.c"
         "web_page_status.c"
         "web_page_url.c"
+        "web_page_version.c"
 
     INCLUDE_DIRS
         "include"
