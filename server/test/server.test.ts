@@ -101,6 +101,7 @@ test("private routes need a session", async () => {
     ["GET", "/api/sticks"], ["POST", "/api/sticks"], ["PATCH", "/api/sticks/1"], ["DELETE", "/api/sticks/1"],
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
+    ["PUT", "/api/sticks/1/contents"], ["POST", "/api/sticks/1/restore"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
     ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"],
   ] as const) {
@@ -244,7 +245,8 @@ test("a database from the first version is upgraded", () => {
   const db = openDatabase(dir);
   db.exec(`DROP INDEX folder_names; DROP INDEX file_names; DROP INDEX folder_trash; DROP INDEX file_trash;
     ALTER TABLE folders DROP COLUMN trash_id; ALTER TABLE files DROP COLUMN trash_id; DROP TABLE trash;
-    ALTER TABLE sticks DROP COLUMN root; PRAGMA user_version = 1;
+    ALTER TABLE sticks DROP COLUMN root;
+    ALTER TABLE sticks DROP COLUMN mirror; ALTER TABLE sticks DROP COLUMN deleted_at; PRAGMA user_version = 1;
     CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key);
     CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key);
     INSERT INTO folders (name, name_key) VALUES ('Roses', 'roses');
@@ -272,7 +274,7 @@ test("sync the files in the root", async () => {
   await s.call("PATCH", `/api/files/${loose.id}`, { folderId: a });
   assert.equal((await s.call("DELETE", `/api/sticks/${id}/root`)).json.root, false);
   await sim.sync();
-  assert.deepEqual(drive(sim), ["loose.pes"], "chosen by itself");
+  assert.deepEqual(drive(sim), ["a/loose.pes"], "chosen by itself");
 });
 
 test("sync shared and separate folders", async () => {
@@ -340,7 +342,7 @@ test("pairing codes work once and replace the old pairing", async () => {
   assert.equal((await s.call("GET", "/api/device/manifest", undefined, old)).status, 401);
 });
 
-test("duplicate names, base folder and skipped files", async () => {
+test("folders on the stick, base folder and skipped files", async () => {
   const s = await startServer();
   const a = await s.folder("a");
   const b = await s.folder("b");
@@ -352,19 +354,81 @@ test("duplicate names, base folder and skipped files", async () => {
   await s.call("PUT", `/api/sticks/${id}/folders/${roses1}`);
   await s.call("PUT", `/api/sticks/${id}/folders/${roses2}`);
   await sim.sync();
-  assert.deepEqual(drive(sim), ["Roses/1.jef", "roses-2/2.jef"]);
+  assert.deepEqual(drive(sim), ["a/Roses/1.jef", "b/roses/2.jef"]);
 
   assert.equal((await s.call("PATCH", `/api/sticks/${id}`, { basePath: "a/b/c/d" })).status, 400);
   assert.equal((await s.call("PATCH", `/api/sticks/${id}`, { basePath: "/EMB/Embf/" })).json.basePath, "EMB/Embf");
   await sim.sync();
-  assert.deepEqual(drive(sim), ["EMB/Embf/Roses/1.jef", "EMB/Embf/roses-2/2.jef"]);
+  assert.deepEqual(drive(sim), [], "more than 3 folders deep");
+  assert.equal((await s.call("PATCH", `/api/sticks/${id}`, { basePath: "EMB" })).json.basePath, "EMB");
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["EMB/a/Roses/1.jef", "EMB/b/roses/2.jef"]);
 
   // This is 4 folders deep, the maximum is 3.
   const deep = await s.folder("Deep", roses1);
   await s.upload("3.jef", "3", deep);
   const stick = (await s.call("GET", "/api/sticks")).json[0];
-  assert.deepEqual(stick.skipped.map((item: any) => item.path), ["EMB/Embf/Roses/Deep/3.jef"]);
+  assert.deepEqual(stick.skipped.map((item: any) => item.path), ["EMB/a/Roses/Deep/3.jef"]);
   assert.equal(stick.fileCount, 2);
+});
+
+test("mirror the whole server", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  const b = await s.folder("b", a);
+  await s.upload("loose.pes", "loose");
+  const chosen = (await s.upload("deep.pes", "deep", b)).json;
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/files/${chosen.id}`);
+  const stick = (await s.call("PATCH", `/api/sticks/${id}`, { mirror: true })).json;
+  assert.deepEqual([stick.mirror, stick.fileCount, stick.fileIds], [true, 2, [chosen.id]]);
+  await s.upload("later.pes", "later", a);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["a/b/deep.pes", "a/later.pes", "loose.pes"]);
+  await s.call("PATCH", `/api/sticks/${id}`, { mirror: false });
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["a/b/deep.pes"], "the old choice is back");
+});
+
+test("choose everything for a stick in one go", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  const b = await s.folder("b");
+  const gone = await s.folder("gone");
+  const one = (await s.upload("1.pes", "1", a)).json;
+  await s.upload("2.pes", "2", a);
+  await s.upload("3.pes", "3", b);
+  await s.upload("4.pes", "4", gone);
+  const { id, sim } = await s.pairedStick("One");
+  const choose = (body: unknown) => s.call("PUT", `/api/sticks/${id}/contents`, body);
+  assert.equal((await choose({ root: false, folderIds: [a, gone], fileIds: [] })).json.fileCount, 3);
+  const { trashId } = (await s.call("DELETE", `/api/folders/${gone}`)).json;
+  const { json } = await choose({ root: true, folderIds: [b, 999], fileIds: [one.id] });
+  assert.deepEqual([json.root, json.folderIds, json.fileIds], [true, [b], [one.id]]);
+  await s.call("POST", `/api/trash/${trashId}/restore`);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["a/1.pes", "b/3.pes", "gone/4.pes"], "a restored folder is still chosen");
+  assert.equal((await choose({ root: true, folderIds: "all", fileIds: [] })).status, 400);
+});
+
+test("undo removing a stick", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  await s.upload("1.pes", "1", a);
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/folders/${a}`);
+  await s.call("DELETE", `/api/sticks/${id}`);
+  assert.deepEqual((await s.call("GET", "/api/sticks")).json, []);
+  await assert.rejects(sim.sync(), /401/);
+  assert.equal((await s.call("POST", `/api/sticks/${id}/restore`)).json.name, "One");
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["a/1.pes"]);
+
+  await s.call("DELETE", `/api/sticks/${id}`);
+  const db = openDatabase(s.dataDir);
+  new Sticks(db, new Library(db, s.dataDir), 30).emptyTrash(Date.now() + 1);
+  db.close();
+  assert.equal((await s.call("POST", `/api/sticks/${id}/restore`)).status, 404);
 });
 
 test("skip names that the stick uses itself", async () => {
@@ -389,7 +453,7 @@ test("nested assigned folders are synced once", async () => {
   await s.call("PUT", `/api/sticks/${id}/folders/${inner}`);
   await s.call("PUT", `/api/sticks/${id}/files/${file.id}`);
   await sim.sync();
-  assert.deepEqual(drive(sim), ["Inner/x.pes"]);
+  assert.deepEqual(drive(sim), ["Top/Inner/x.pes"]);
   await s.call("PUT", `/api/sticks/${id}/folders/${top}`);
   await sim.sync();
   assert.deepEqual(drive(sim), ["Top/Inner/x.pes"]);
