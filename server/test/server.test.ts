@@ -367,6 +367,19 @@ test("duplicate names, base folder and skipped files", async () => {
   assert.equal(stick.fileCount, 2);
 });
 
+test("skip names that the stick uses itself", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  for (const name of ["NETSTICK.DAT", "netstick.pes", "netstick-logo.pes", "Device-Info.txt"]) await s.upload(name, name);
+  await s.upload("netstick.lst", "inside", a);
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/root`);
+  await s.call("PUT", `/api/sticks/${id}/folders/${a}`);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["a/netstick.lst", "netstick-logo.pes"]);
+  assert.equal((await s.call("GET", "/api/sticks")).json[0].skipped.length, 3);
+});
+
 test("nested assigned folders are synced once", async () => {
   const s = await startServer();
   const top = await s.folder("Top");

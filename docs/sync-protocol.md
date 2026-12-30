@@ -28,6 +28,7 @@ The list has one JSON object per line, so a stick with little memory can read it
 
 - `files` is the number of lines that follow. If you receive fewer lines, ignore the whole list. Otherwise you would delete files that are still assigned.
 - `path` uses `/`, has at most 3 folders and 95 bytes, and is a valid FAT name. No two paths differ only in capitals.
+- A path never starts with `netstick.`, in any mix of capitals. The stick can use those names at the top of the drive for its own files.
 - Send the `ETag` back as `If-None-Match`. You get a `304` if nothing changed. Only save the `ETag` when the sync is complete.
 - Sync again after `pollSeconds`.
 
