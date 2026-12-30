@@ -35,7 +35,7 @@ export class FailureLimiter {
   check(address: string): void {
     const entry = this.#failures.get(address);
     if (entry && entry.until > Date.now() && entry.count >= this.#max) {
-      throw new HttpError(429, "Too many wrong attempts. Try again in 15 minutes.");
+      throw new HttpError(429, "Too many failed attempts. Try again in 15 minutes.");
     }
   }
 
@@ -81,7 +81,7 @@ export class Auth {
 
   async setup(code: unknown, password: unknown): Promise<void> {
     if (!this.setupNeeded()) throw new HttpError(409, "NetStick is already set up.");
-    if (cleanCode(code) !== this.#setupCode) throw new HttpError(403, "That setup code isn't right.");
+    if (cleanCode(code) !== this.#setupCode) throw new HttpError(403, "Wrong setup code.");
     const hash = await hashPassword(password);
     // Check again, someone else can finish the setup while the password is hashed.
     if (!this.setupNeeded()) throw new HttpError(409, "NetStick is already set up.");
@@ -133,7 +133,7 @@ export function forgetPassword(db: DatabaseSync): void {
 
 async function hashPassword(password: unknown): Promise<string> {
   if (typeof password !== "string" || password.length < 10 || password.length > 1000) {
-    throw new HttpError(400, "Choose a password of at least 10 characters.");
+    throw new HttpError(400, "The password must be at least 10 characters.");
   }
   const salt = randomBytes(16);
   return `${salt.toString("hex")}:${(await scryptAsync(password, salt, 32)).toString("hex")}`;

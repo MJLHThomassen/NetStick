@@ -69,7 +69,7 @@ export function openDatabase(dataDir: string): DatabaseSync {
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   const { user_version: version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
   if (version > MIGRATIONS.length) {
-    throw new Error("This data was written by a newer NetStick. Update the server instead of going back.");
+    throw new Error("The database is from a newer version of NetStick. Update the server.");
   }
   for (let v = version; v < MIGRATIONS.length; v++) {
     transaction(db, () => db.exec(`${MIGRATIONS[v]}; PRAGMA user_version = ${v + 1};`));

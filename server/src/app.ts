@@ -24,7 +24,7 @@ type Fields = Record<string, unknown>;
 
 function idFrom(value: unknown): number {
   const id = typeof value === "string" ? Number(value) : value;
-  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "That id isn't valid.");
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "Invalid id.");
   return id;
 }
 
@@ -79,9 +79,9 @@ export async function buildApp(
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     if (error instanceof HttpError) return reply.code(error.status).send({ error: error.message });
     if (error.statusCode && error.statusCode < 500) return reply.code(error.statusCode).send({ error: error.message });
-    if (request.raw.destroyed) return reply.code(400).send({ error: "The connection was cut off." });
+    if (request.raw.destroyed) return reply.code(400).send({ error: "The connection was lost." });
     request.log.error(error);
-    return reply.code(500).send({ error: "Something went wrong on the server. Its log has the details." });
+    return reply.code(500).send({ error: "Something went wrong. Check the server logs for details." });
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Not found." }));
 
@@ -100,7 +100,7 @@ export async function buildApp(
     // Other websites can't send this header, so this prevents cross-site requests (CSRF).
     web.addHook("onRequest", async (request) => {
       if (request.method !== "GET" && request.headers["x-netstick"] !== "1") {
-        throw new HttpError(403, "This request didn't come from the dashboard.");
+        throw new HttpError(403, "Missing X-NetStick header.");
       }
     });
 
@@ -136,7 +136,7 @@ export async function buildApp(
       loginFailures.check(request.ip);
       if (!(await auth.checkPassword(body(request).password))) {
         loginFailures.fail(request.ip);
-        throw new HttpError(401, "That password isn't right.");
+        throw new HttpError(401, "Wrong password.");
       }
       loginFailures.succeed(request.ip);
       return signIn(request, reply);
@@ -144,7 +144,7 @@ export async function buildApp(
 
     await web.register(async (signedIn) => {
       signedIn.addHook("onRequest", async (request) => {
-        if (!auth.sessionValid(request.cookies[SESSION_COOKIE])) throw new HttpError(401, "Sign in first.");
+        if (!auth.sessionValid(request.cookies[SESSION_COOKIE])) throw new HttpError(401, "You are not signed in.");
       });
 
       signedIn.post("/api/logout", async (request, reply) => {
@@ -157,7 +157,7 @@ export async function buildApp(
         loginFailures.check(request.ip);
         if (!(await auth.checkPassword(body(request).current))) {
           loginFailures.fail(request.ip);
-          throw new HttpError(403, "Your current password isn't right.");
+          throw new HttpError(403, "Your current password is wrong.");
         }
         await auth.changePassword(body(request).password);
         return signIn(request, reply);
@@ -190,7 +190,7 @@ export async function buildApp(
         { bodyLimit: config.maxUploadBytes },
         async (request, reply) => {
           if (request.headers["content-type"] !== "application/octet-stream") {
-            throw new HttpError(415, "Send the file as application/octet-stream.");
+            throw new HttpError(415, "The content type must be application/octet-stream.");
           }
           const { folder = "", name, replace } = request.query;
           const length = request.headers["content-length"];
@@ -254,7 +254,7 @@ export async function buildApp(
     });
     if (!paired) {
       pairFailures.fail(request.ip);
-      throw new HttpError(403, "That pairing code is wrong or has expired.");
+      throw new HttpError(403, "The pairing code is wrong or expired.");
     }
     return paired;
   });
@@ -286,7 +286,7 @@ export async function buildApp(
       const start = Number(from);
       if (start >= file.size) {
         reply.header("Content-Range", `bytes */${file.size}`);
-        throw new HttpError(416, "That range is past the end of the file.");
+        throw new HttpError(416, "The range is past the end of the file.");
       }
       return reply
         .code(206)

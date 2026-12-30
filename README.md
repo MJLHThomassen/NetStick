@@ -2,7 +2,7 @@
 
 A USB stick over Wi-Fi. Self-hosted server and ESP32-S3 firmware for embroidery machines and anything else that reads a USB drive.
 
-You put files in a library on your server and choose which sticks get them. Each stick copies its files to its own storage, and the machine sees an ordinary USB drive.
+Upload files to your server and choose which sticks they go to. The sticks download their files over Wi-Fi, and your machine sees a normal USB drive.
 
 ## Status
 
@@ -11,14 +11,15 @@ You put files in a library on your server and choose which sticks get them. Each
 | Server and dashboard | Works, tested with a simulated stick |
 | Stick firmware (ESP32-S3) | Not started yet |
 
-Until the firmware exists, you can try everything with the [simulated stick](#try-it-without-a-stick).
+There is no firmware yet, but you can try the server with a [simulated stick](#simulated-stick).
 
-## What the server does
+## Features
 
-- **File library** with folders, for any type of file. Embroidery designs (PES, PEC, JEF, DST, EXP) show a preview, size, stitch count and thread colours. Pictures and text files have previews too.
-- **Several sticks**, each with its own files. Give a folder to one stick, or share it between several.
-- **Follows changes.** Add, replace, rename or delete a file and every stick that has it follows.
-- **Works at home or in the cloud.** Sticks always connect to the server, never the other way round, so a stick behind a home router works with a server on the internet.
+- Upload any type of file and organise them in folders.
+- See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. Images and text files have previews too.
+- Use several sticks. A folder can be on one stick or on more.
+- Changes to your files are synced to the sticks automatically.
+- Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
 
 ## Install
 
@@ -28,9 +29,9 @@ You need Docker with Compose.
 
 1. Choose **Stacks**, then **Add stack**, and name it `netstick`.
 2. Choose **Repository** and enter `https://github.com/MJLHThomassen/NetStick`. Leave the compose path at `docker-compose.yml`. The reference is `refs/heads/main`.
-3. Choose **Deploy the stack**. The first time takes a few minutes, because it builds the image.
+3. Choose **Deploy the stack**. The first time takes a few minutes to build.
 4. Open `http://<your server>:8080`.
-5. Enter the setup code and choose a password. The code is in the container's **Logs**.
+5. Enter the setup code from the container **Logs** and choose a password.
 
 ### With the command line
 
@@ -43,35 +44,37 @@ docker compose logs netstick    # shows the setup code
 
 ### Settings
 
-Set these as environment variables of the stack, or in a `.env` file next to `docker-compose.yml`.
+Set these as environment variables in Portainer, or in a `.env` file next to `docker-compose.yml`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `NETSTICK_PUBLISH` | `8080` | Port on your server |
-| `NETSTICK_MAX_UPLOAD_MB` | `100` | Largest file you can upload |
+| `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 
-### On the internet
+### Use it over the internet
 
-Don't open port 8080 to the internet directly: your password and files would travel unencrypted. Put a reverse proxy with HTTPS in front, such as Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy must pass on the `X-Forwarded-For` and `X-Forwarded-Proto` headers and allow uploads as large as `NETSTICK_MAX_UPLOAD_MB`.
+Don't open port 8080 to the internet, because the connection is not encrypted. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
 
-### Backup and lost password
+### Backup
 
-Everything is in the `netstick-data` volume. Stop the container before you copy it.
+All data is in the `netstick-data` volume. Stop the container before you copy it.
 
-If you lose the password, run this and look in the log for a new setup code after you open the dashboard. Your files and sticks stay.
+### Reset your password
+
+Run this command and open the dashboard. You can find a new setup code in the logs. Your files and sticks are kept.
 
 ```sh
 docker compose exec netstick node src/reset-password.ts
 ```
 
-## Limits of a stick
+## File names
 
-Names follow the rules of a FAT drive, the file system that USB sticks use: no `\ / : * ? " < > |`, and capitals don't make a name different. A path on a stick has at most 3 folders and 95 bytes. The dashboard shows which files don't fit.
+USB sticks use the FAT file system, which has some rules for names. You can't use `\ / : * ? " < > |`, and `Rose.pes` and `rose.pes` count as the same name. Files can be at most 3 folders deep, with a path of up to 95 bytes. The dashboard shows which files can't be synced.
 
 ## Development
 
-The server needs Node.js 22.18 or later. It runs its TypeScript directly, so there is no build step.
+You need Node.js 22.18 or later. There is no build step.
 
 ```sh
 cd server
@@ -81,25 +84,25 @@ npm test
 npm run typecheck
 ```
 
-### Try it without a stick
+### Simulated stick
 
-Choose **Add stick** in the dashboard, then use the code it shows:
+Click **Add stick** in the dashboard and use the code in this command:
 
 ```sh
 cd server
 npm run sim -- http://localhost:8080 ./data/sim ABCD-EFGH
 ```
 
-The files appear in `data/sim/drive`. Leave out the code the next time you start it.
+The files are synced to `data/sim/drive`. You only need the code the first time.
 
-### Where things are
+### Project structure
 
-| Path | What it is |
+| Path | Contents |
 | --- | --- |
-| `server/src` | The server: `app.ts` has the routes, `library.ts` the files, `sticks.ts` what goes on each stick |
-| `server/public` | The dashboard. `previews.js` is where support for other file types goes |
-| `server/tools/sim-stick.ts` | The simulated stick |
-| `docs/sync-protocol.md` | How a stick and the server talk to each other |
+| `server/src` | Server code |
+| `server/public` | Dashboard. Add support for other file types in `previews.js` |
+| `server/tools/sim-stick.ts` | Simulated stick |
+| `docs/sync-protocol.md` | Protocol between the sticks and the server |
 
 ## Licence
 

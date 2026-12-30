@@ -176,7 +176,7 @@ function showSignIn(setupNeeded) {
   const form = el("form", { class: "card stack sign-in" },
     el("h2", {}, setupNeeded ? "Set up NetStick" : "Sign in"),
     setupNeeded && el("p", { class: "muted" },
-      "The setup code is in the server's log. In Portainer, open the NetStick container and choose Logs."),
+      "You can find the setup code in the container logs. In Portainer, open the netstick container and click Logs."),
     setupNeeded && el("label", { class: "field" }, "Setup code", code),
     el("label", { class: "field" }, setupNeeded ? "Choose a password (at least 10 characters)" : "Password", password),
     problem,
@@ -204,7 +204,7 @@ $("account").onclick = () => {
           { key: "password", label: "New password (at least 10 characters)", type: "password", autocomplete: "new-password", minLength: 10, required: true },
         ], "Change", async (values) => {
           await api("POST", "/api/password", values);
-          toast("Password changed. Other browsers are signed out.");
+          toast("Password changed. You are signed out on other devices.");
         });
       }),
       button("Sign out", async () => {
@@ -286,7 +286,7 @@ function libraryPage(folderId) {
     folders.length > 0 && el("div", { class: "grid folders" }, folders.map((item) => folderTile(item, () => go(item.id)))),
     files.length > 0 && el("div", { class: "grid" }, files.map(fileTile)),
     folders.length + files.length === 0 && el("div", { class: "empty muted" },
-      folder ? "This folder is empty. Drop files here, or choose Upload files." : "Your library is empty. Drop files here, or choose Upload files."));
+      folder ? "This folder is empty. Drop files here or click Upload files." : "Your library is empty. Drop files here or click Upload files."));
 
   page.ondragover = (event) => {
     if (!event.dataTransfer.types.includes("Files")) return;
@@ -300,7 +300,7 @@ function libraryPage(folderId) {
     // Skip folders, the browser gives them to us as empty files.
     const entries = [...event.dataTransfer.items].filter((item) => item.kind === "file")
       .map((item) => ({ file: item.getAsFile(), isFolder: item.webkitGetAsEntry?.()?.isDirectory }));
-    if (entries.some((entry) => entry.isFolder)) toast("Folders can't be dropped yet. Open the folder and drop its files.");
+    if (entries.some((entry) => entry.isFolder)) toast("You can't upload folders yet. Drop the files instead.");
     uploadAll(entries.filter((entry) => !entry.isFolder && entry.file).map((entry) => entry.file), folderId);
   };
   return page;
@@ -356,9 +356,9 @@ function fileTile(file) {
 
 /** Create checkboxes to choose the sticks for an item. */
 function stickChecks(kind, item) {
-  const section = el("section", { class: "part" }, el("h3", {}, "Put on sticks"));
+  const section = el("section", { class: "part" }, el("h3", {}, "Sticks"));
   if (!sticks.length) {
-    section.append(el("p", { class: "muted" }, "No sticks yet. Add one on the Sticks page."));
+    section.append(el("p", { class: "muted" }, "You have no sticks yet. Add one on the Sticks page."));
     return section;
   }
   const on = new Map(sticksWith(kind, item).map((entry) => [entry.stick.id, entry]));
@@ -373,7 +373,7 @@ function stickChecks(kind, item) {
       box.disabled = false;
     };
     return el("label", {}, box, el("span", {}, stick.name,
-      entry?.via && el("span", { class: "small muted" }, ` (through the folder ${entry.via.name})`)));
+      entry?.via && el("span", { class: "small muted" }, ` (in folder ${entry.via.name})`)));
   })));
   return section;
 }
@@ -400,7 +400,7 @@ function moveDialog(item, kind) {
 
 function itemButtons(kind, item, dialogOf) {
   const names = sticksWith(kind, item).map(({ stick }) => stick.name);
-  const gone = names.length ? ` It also disappears from ${names.join(", ")} at the next sync.` : "";
+  const gone = names.length ? ` It will also be removed from ${names.join(", ")}.` : "";
   return [
     button("Rename", () => {
       dialogOf().close();
@@ -413,7 +413,7 @@ function itemButtons(kind, item, dialogOf) {
     button("Delete", () => {
       dialogOf().close();
       confirmDialog(`Delete ${item.name}?`,
-        (kind === "folder" ? "The folder and everything in it is deleted from the library." : "The file is deleted from the library.") + gone + " This can't be undone.",
+        (kind === "folder" ? "This deletes the folder and everything in it." : "This deletes the file from your library.") + gone + " You can't undo this.",
         "Delete", async () => {
           await api("DELETE", `/api/${kind}s/${item.id}`);
           if (kind === "folder" && currentPage().folderId === item.id) {
@@ -490,7 +490,7 @@ function uploadOne(file, folderId, replace) {
     state.replaceChildren(problem, ...actions, button("Dismiss", () => row.remove(), "quiet"));
   };
   if (file.size > library.maxUploadBytes) {
-    finish(`Over the limit of ${formatBytes(library.maxUploadBytes)}`);
+    finish(`Too large, the maximum is ${formatBytes(library.maxUploadBytes)}`);
     return Promise.resolve(false);
   }
   return new Promise((resolve) => {
@@ -504,7 +504,7 @@ function uploadOne(file, folderId, replace) {
       bar.value = event.loaded / event.total;
       state.textContent = `${Math.round(bar.value * 100)}%`;
     };
-    request.onerror = () => { finish("The connection was cut off."); resolve(false); };
+    request.onerror = () => { finish("The connection was lost."); resolve(false); };
     request.onload = () => {
       if (request.status === 201) {
         row.remove();
@@ -542,17 +542,17 @@ function sticksPage() {
         }), "primary")),
     sticks.length
       ? el("div", { class: "sticks" }, sticks.map(stickCard))
-      : el("div", { class: "empty muted" }, "No sticks yet. Choose Add stick to connect your first one."));
+      : el("div", { class: "empty muted" }, "You have no sticks yet. Click Add stick to add one."));
 }
 
 function pairDialog(stick, pairCode) {
   const dialog = openDialog(`Pair ${stick.name}`,
-    el("p", {}, "Enter this server address and code on the stick:"),
+    el("p", {}, "Enter this address and code on the stick:"),
     el("p", {}, el("span", { class: "chip" }, location.origin)),
     /^(localhost|127\.|\[::1\])/.test(location.hostname) && el("p", { class: "small warn" },
-      "This address only works on this computer. On the stick, use the server's own network address instead."),
+      "This address only works on this computer. Use the IP address of your server on the stick."),
     el("div", { class: "code" }, pairCode),
-    el("p", { class: "small muted" }, "The code works once, for 15 minutes. You can always get a new one from the stick's options."),
+    el("p", { class: "small muted" }, "The code is valid for 15 minutes. You can get a new one under Options."),
     el("div", { class: "row" }, el("span", { class: "spacer" }), button("Done", () => dialog.close(), "primary")));
 }
 
@@ -560,7 +560,7 @@ function stickState(stick) {
   if (!stick.paired) return { text: "Not paired yet", cls: "muted" };
   if (stick.error) return { text: stick.error, cls: "error" };
   if (stick.upToDate) return { text: stick.online ? "Up to date" : `Up to date, last seen ${ago(stick.lastSeenAt)}`, cls: "muted" };
-  return { text: stick.online ? "Changes on their way" : `Has changes waiting, last seen ${ago(stick.lastSeenAt)}`, cls: "warn" };
+  return { text: stick.online ? "Syncing" : `Not synced, last seen ${ago(stick.lastSeenAt)}`, cls: "warn" };
 }
 
 function stickCard(stick) {
@@ -594,7 +594,7 @@ function stickCard(stick) {
             onclick: () => act(() => api("DELETE", `/api/sticks/${stick.id}/${kind}s/${item.id}`)),
           }, "Remove")))),
       stick.skipped.length > 0 && el("details", { class: "warn small" },
-        el("summary", {}, `${count(stick.skipped.length, "file")} can't go on this stick`),
+        el("summary", {}, `${count(stick.skipped.length, "file")} can't be synced`),
         el("ul", {}, stick.skipped.map(({ path, reason }) => el("li", {}, `${path}: ${reason}`))))));
 }
 
@@ -635,7 +635,7 @@ function contentsDialog(stick) {
   draw();
   const empty = library.folders.length + library.files.length === 0;
   const dialog = openDialog(`Files on ${stick.name}`,
-    el("p", { class: "muted small" }, empty ? "Your library is empty. Upload some files first." : "Tick a folder to keep everything in it on this stick, including files you add later."),
+    el("p", { class: "muted small" }, empty ? "Your library is empty. Upload some files first." : "If you select a folder, new files in it are synced too."),
     list,
     el("div", { class: "row" }, el("span", { class: "spacer" }), button("Done", () => dialog.close(), "primary")));
 }
@@ -652,7 +652,7 @@ function stickDialog(stick) {
         formDialog(`Edit ${stick.name}`, [
           { key: "name", label: "Name", value: stick.name, required: true, maxLength: 60 },
           { key: "basePath", label: "Folder on the stick", value: stick.basePath, placeholder: "Top of the drive",
-            hint: "Only needed when your machine looks in one particular folder, such as EMB/Embf on some Janome machines." },
+            hint: "Only needed if your machine reads files from a fixed folder, like EMB/Embf on some Janome machines." },
         ], "Save", async (values) => {
           await api("PATCH", `/api/sticks/${stick.id}`, values);
           await refresh();
@@ -670,7 +670,7 @@ function stickDialog(stick) {
       button("Remove", () => {
         dialog.close();
         confirmDialog(`Remove ${stick.name}?`,
-          "The stick stops syncing with this server. Files already on it stay there, and your library doesn't change.",
+          "The stick won't sync anymore. The files on it are not deleted.",
           "Remove", () => api("DELETE", `/api/sticks/${stick.id}`));
       }, "danger"),
       el("span", { class: "spacer" }),

@@ -1,24 +1,24 @@
 # Sync protocol, version 1
 
-How a stick keeps its files in step with the server. The stick starts every request, over HTTP or HTTPS. `server/tools/sim-stick.ts` is a complete example.
+This is how a stick syncs its files with the server. The stick sends all requests, over HTTP or HTTPS. See `server/tools/sim-stick.ts` for an example.
 
-After pairing, every request carries `Authorization: Bearer <token>`. A `401` means the stick was removed or paired again elsewhere: stop syncing, keep the files, and ask to be paired.
+After pairing, send `Authorization: Bearer <token>` with every request. If you get a `401`, the stick was removed or the token was replaced. Stop syncing, keep the files and ask the user to pair again.
 
-Errors have the form `{"error": "a sentence for a person"}`.
+Errors look like this: `{"error": "Message for the user"}`.
 
 ## 1. Pair: `POST /api/device/pair`
 
-The dashboard shows a code that works once, for 15 minutes. The person enters the server's address and the code on the stick.
+The dashboard shows a pairing code that is valid for 15 minutes and works once. The user enters the server address and the code on the stick.
 
 ```json
 {"code": "ABCD-EFGH", "board": "T-Dongle-S3", "firmware": "1.0.0"}
 ```
 
-The answer is `{"token": "...", "name": "Sewing room"}`. Store the token. `403` means a wrong or expired code, `429` too many wrong codes from this address (wait 15 minutes).
+The answer is `{"token": "...", "name": "Sewing room"}`. Store the token. You get a `403` if the code is wrong or expired, and a `429` after too many wrong codes. In that case, wait 15 minutes.
 
 ## 2. Get the file list: `GET /api/device/manifest`
 
-One JSON object per line, so a stick with little memory can read it line by line:
+The list has one JSON object per line, so a stick with little memory can read it line by line:
 
 ```json
 {"netstick":1,"revision":"5f0c...","files":2,"pollSeconds":30}
@@ -26,18 +26,18 @@ One JSON object per line, so a stick with little memory can read it line by line
 {"path":"notes.txt","size":27,"sha256":"c04a..."}
 ```
 
-- `files` is the number of lines that follow. If fewer arrive, the answer was cut off: ignore all of it. Otherwise missing files would look unassigned and be deleted.
+- `files` is the number of lines that follow. If you receive fewer lines, ignore the whole list. Otherwise you would delete files that are still assigned.
 - `path` uses `/`, has at most 3 folders and 95 bytes, and is a valid FAT name. No two paths differ only in capitals.
-- Send the `ETag` back as `If-None-Match`. `304` means nothing changed. Only keep an `ETag` after a sync that finished.
-- Ask again after `pollSeconds`.
+- Send the `ETag` back as `If-None-Match`. You get a `304` if nothing changed. Only save the `ETag` when the sync is complete.
+- Sync again after `pollSeconds`.
 
-## 3. Make the drive match
+## 3. Update the files
 
-1. Delete files that sync put there and that are no longer listed. **Never touch a file that sync didn't put there**, so keep a list of the ones it did.
-2. Download what is new or has another `sha256`: `GET /api/device/files/<sha256>`. `Range: bytes=<start>-` continues a broken download.
-3. Check the size and SHA-256 before the file takes its real name.
+1. Delete synced files that are not in the list anymore. **Never delete the user's own files.** Keep a list of the files you synced to know the difference.
+2. Download new and changed files with `GET /api/device/files/<sha256>`. Use `Range: bytes=<start>-` to resume a download.
+3. Download to a temporary file. Check the size and SHA-256, then rename it.
 
-If a file that sync didn't put there is in the way, leave it and report an error, unless its contents are already the same.
+If the user already has a different file with the same name, don't overwrite it. Report an error.
 
 ## 4. Report: `POST /api/device/status`
 
@@ -45,4 +45,4 @@ If a file that sync didn't put there is in the way, leave it and report an error
 {"revision": "5f0c...", "totalBytes": 31000000, "freeBytes": 29000000, "error": null, "firmware": "1.0.0"}
 ```
 
-Send `revision` only when the drive fully matches that list. When something went wrong, send `"revision": null` and an `error` sentence, which the dashboard shows. The answer is `204`.
+Send the `revision` when the sync is complete. If it failed, send `"revision": null` and an `error` message to show on the dashboard. The response is `204`.

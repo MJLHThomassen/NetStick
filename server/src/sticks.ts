@@ -49,7 +49,7 @@ export class Sticks {
 
   #row(id: number): StickRow {
     const row = this.#db.prepare("SELECT * FROM sticks WHERE id = ?").get(id);
-    if (!row) throw new HttpError(404, "That stick no longer exists.");
+    if (!row) throw new HttpError(404, "This stick doesn't exist anymore.");
     return row as unknown as StickRow;
   }
 

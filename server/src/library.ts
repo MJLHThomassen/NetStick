@@ -56,13 +56,13 @@ export class Library {
 
   folder(id: number): Folder {
     const row = this.#db.prepare(`SELECT ${FOLDER_COLUMNS} FROM folders WHERE id = ?`).get(id);
-    if (!row) throw new HttpError(404, "That folder no longer exists.");
+    if (!row) throw new HttpError(404, "This folder doesn't exist anymore.");
     return row as unknown as Folder;
   }
 
   file(id: number): LibraryFile {
     const row = this.#db.prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE id = ?`).get(id);
-    if (!row) throw new HttpError(404, "That file no longer exists.");
+    if (!row) throw new HttpError(404, "This file doesn't exist anymore.");
     return row as unknown as LibraryFile;
   }
 
@@ -140,7 +140,7 @@ export class Library {
       transform(chunk: Buffer, _encoding, done) {
         size += chunk.length;
         if (size > options.maxBytes) {
-          done(new HttpError(413, `That file is over the limit of ${Math.floor(options.maxBytes / 1048576)} MB.`));
+          done(new HttpError(413, `The file is too large. The maximum is ${Math.floor(options.maxBytes / 1048576)} MB.`));
           return;
         }
         hash.update(chunk);
@@ -150,7 +150,7 @@ export class Library {
     try {
       await pipeline(source, meter, createWriteStream(temp, { flags: "wx" }));
       if (options.expectedBytes !== undefined && size !== options.expectedBytes) {
-        throw new HttpError(400, "The upload was cut off. Try again.");
+        throw new HttpError(400, "The upload was interrupted. Try again.");
       }
       // Write to disk before updating the database, in case the power goes out.
       const handle = await open(temp, "r+");
@@ -201,7 +201,7 @@ export class Library {
          SELECT 1 FROM files WHERE ifnull(folder_id, 0) = :parent AND name_key = :key AND id <> :file`,
       )
       .get({ parent: parentId ?? 0, key: nameKey(name), folder: except.folderId ?? 0, file: except.fileId ?? 0 });
-    if (taken) throw new HttpError(409, `"${name}" already exists there.`);
+    if (taken) throw new HttpError(409, `"${name}" already exists in this folder.`);
   }
 
   #dropBlobIfUnused(sha256: string): void {

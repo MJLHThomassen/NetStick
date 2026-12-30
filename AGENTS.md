@@ -1,0 +1,30 @@
+# Instructions for coding agents
+
+## Writing style
+
+This applies to all text: comments, docs, dashboard text, error messages, commits and pull requests.
+
+- Write like a normal person. Use short sentences and easy words.
+- Avoid typical LLM phrasing.
+- Start a function comment with one simple sentence that says what the function does.
+- Use JSDoc, or the equivalent in other languages, to describe the return value.
+- Leave the comment out if the name already says enough.
+
+Good:
+
+```ts
+/**
+ * Sync the stick with the server.
+ * @returns Changes, or null if there are none
+ */
+```
+
+Bad:
+
+```ts
+/** One round: returns what changed, or null when the server had nothing new. */
+```
+
+## Checks
+
+Run `npm run typecheck` and `npm test` in `server/` before you commit.

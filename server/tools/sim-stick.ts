@@ -101,7 +101,7 @@ export class SimStick {
         if (existsSync(target) && !(file.path in this.#state.files)) {
           // The user put this file here. Don't overwrite it, unless it is the same file.
           if (statSync(target).isDirectory() || digest(readFileSync(target)) !== file.sha256) {
-            throw new Error(`${file.path} is already on the stick and wasn't put there by NetStick`);
+            throw new Error(`${file.path} is already on the stick and was not put there by NetStick`);
           }
         } else {
           if (this.#used() + file.size > this.capacity) throw new Error(`Not enough room for ${file.path}`);

@@ -16,16 +16,16 @@ const STICK_OWN_FILES = new Set(["device-info.txt", "system volume information"]
 export const nameKey = (name: string): string => name.normalize("NFC").toLowerCase();
 
 export function cleanName(input: unknown): string {
-  if (typeof input !== "string") throw new HttpError(400, "A name is needed.");
+  if (typeof input !== "string") throw new HttpError(400, "Enter a name.");
   const name = input.normalize("NFC").trim();
-  if (!name) throw new HttpError(400, "A name is needed.");
+  if (!name) throw new HttpError(400, "Enter a name.");
   if (FORBIDDEN.test(name)) {
     throw new HttpError(400, 'A name can\'t contain \\ / : * ? " < > | or control characters.');
   }
-  if (name.endsWith(".")) throw new HttpError(400, "A name can't end with a full stop.");
-  if (RESERVED.test(name)) throw new HttpError(400, `"${name}" is a name that USB drives don't allow.`);
+  if (name.endsWith(".")) throw new HttpError(400, "A name can't end with a dot.");
+  if (RESERVED.test(name)) throw new HttpError(400, `"${name}" is not allowed on USB drives.`);
   if (Buffer.byteLength(name) > MAX_PATH_BYTES) {
-    throw new HttpError(400, `That name is too long. The limit is ${MAX_PATH_BYTES} characters.`);
+    throw new HttpError(400, `The name is too long. The maximum is ${MAX_PATH_BYTES} characters.`);
   }
   return name;
 }
@@ -44,9 +44,9 @@ export function cleanBasePath(input: unknown): string {
  */
 export function pathProblem(path: string): string | null {
   const parts = path.split("/");
-  if (parts.length > MAX_PATH_PARTS) return "It is more than 3 folders deep.";
-  if (Buffer.byteLength(path) > MAX_PATH_BYTES) return `Its path is longer than ${MAX_PATH_BYTES} characters.`;
-  if (STICK_OWN_FILES.has(nameKey(parts[0]!))) return "The stick uses this name itself.";
+  if (parts.length > MAX_PATH_PARTS) return "More than 3 folders deep.";
+  if (Buffer.byteLength(path) > MAX_PATH_BYTES) return `Path is longer than ${MAX_PATH_BYTES} characters.`;
+  if (STICK_OWN_FILES.has(nameKey(parts[0]!))) return "This name is used by the stick itself.";
   return null;
 }
 
