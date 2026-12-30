@@ -23,7 +23,9 @@ You need the file `netstick-<board>.bin`. GitHub makes one for every change: ope
 3. Set the flash address to `0x0`, choose the `.bin` file and choose **Program**.
 4. Unplug the board and plug it in again.
 
-This also removes the saved Wi-Fi network and pairing. Files on the SD card are kept.
+The stick keeps its Wi-Fi network, pairing, name and files. Don't use **Erase Flash**, because that removes the settings.
+
+Updating from version 0.2 or older? Then you have to set up Wi-Fi and pair the stick one more time, because the settings have moved to another place.
 
 ## Set it up
 
@@ -46,10 +48,10 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 
 - The stick asks the server for changes every 30 seconds.
 - During an update the machine can't use the drive. The stick only starts when the machine has not used the drive for 10 seconds. Don't start an update while the machine is stitching from the drive.
-- After an update the stick disconnects and connects again, so the machine reads the new files. On some machines you have to open the USB menu again.
+- After an update the stick disconnects and connects again, so the machine reads the new files. You don't have to unplug it. On some machines you have to open the USB menu again.
 - The stick never changes or removes your own files by itself. If one has the same name as a file from the server, the page of the stick asks if you want to keep both or use the file from the server.
 - The stick sends the names and sizes of your own files to the server, so the dashboard can show them. It does this after an update, and 10 seconds after the machine saved something. The machine can keep reading the drive. Hidden files are left out.
-- If you delete a synced file on the machine, it comes back with the next change on the server.
+- If you delete a synced file on the machine, the stick puts it back within about a minute. To remove a file for good, delete it in the dashboard.
 - If you change a synced file on the machine, the stick keeps your version under a new name, like `Rose 2.pes`, before it copies a new version from the server. If your version has a different size, this also happens with the next change of another file.
 - The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
 - The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.
