@@ -28,3 +28,7 @@ Bad:
 ## Checks
 
 Run `npm run typecheck` and `npm test` in `server/` before you commit.
+
+## Version
+
+The dashboard shows the version from `server/package.json`, so people can see if an update worked. Raise it in every pull request that changes the server: `npm version minor --no-git-tag-version` for something new, `patch` for a fix.

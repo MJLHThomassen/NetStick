@@ -10,6 +10,7 @@ import { Library } from "../src/library.ts";
 import { Sticks } from "../src/sticks.ts";
 import { SimStick } from "../tools/sim-stick.ts";
 
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const PASSWORD = "correct horse battery";
 const cleanups: (() => Promise<unknown> | void)[] = [];
 after(async () => {
@@ -88,7 +89,7 @@ test("setup works once, with the setup code", async () => {
   assert.equal((await s.call("POST", "/api/setup", { code: "WRONGONE", password: PASSWORD })).status, 403);
   assert.equal((await s.call("POST", "/api/setup", { code: s.setupCode(), password: "short" })).status, 400);
   assert.equal((await s.call("POST", "/api/setup", { code: s.setupCode().toLowerCase(), password: PASSWORD })).status, 200);
-  assert.deepEqual((await s.call("GET", "/api/session")).json, { setupNeeded: false, signedIn: true });
+  assert.deepEqual((await s.call("GET", "/api/session")).json, { setupNeeded: false, signedIn: true, version });
   assert.equal((await s.call("POST", "/api/setup", { code: s.setupCode(), password: PASSWORD })).status, 409);
 });
 
