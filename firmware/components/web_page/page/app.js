@@ -1,0 +1,66 @@
+// Starts the page. It asks the stick for its status every 2 seconds and shows the right screen.
+import { askAccess, getStatus } from "./api.js";
+import { h, toast } from "./dom.js";
+import { clearFiles, updateFiles } from "./files.js";
+import { updateSettings } from "./settings.js";
+import { isSaved, showLocked, showPairing, showSetup } from "./setup.js";
+
+const REFRESH_TIME = 2000;
+const view = document.getElementById("view");
+const tabs = document.getElementById("tabs");
+let screen = "";
+let isGone = false;
+
+/** Show a screen that doesn't change, unless it is already there. */
+function showOnce(name, show, ...args) {
+  if (screen === name) return;
+  screen = name;
+  show(view, ...args);
+}
+
+/** @returns The name of the screen for this status */
+function chooseScreen(status) {
+  if (status.setup) return "setup";
+  if (!status.access) return status.mayPair && status.state === "not_paired" ? "pairing" : "locked";
+  return location.hash === "#settings" ? "settings" : "files";
+}
+
+async function showStatus(status) {
+  const name = chooseScreen(status);
+  document.title = document.getElementById("name").textContent = status.name || "NetStick";
+  tabs.hidden = !status.access || status.setup;
+  for (const tab of tabs.children) tab.toggleAttribute("aria-current", tab.hash === "#" + name);
+  if (name === "setup") showOnce(name, showSetup, status);
+  else if (name === "pairing") showOnce(name, showPairing, status);
+  else if (name === "locked") {
+    showOnce(name, showLocked);
+    clearFiles();
+    if (await askAccess()) return refresh();
+  } else {
+    screen = name;
+    if (name === "settings") updateSettings(view, status);
+    else await updateFiles(view, status);
+  }
+}
+
+async function refresh() {
+  if (isSaved()) return;
+  try {
+    await showStatus(await getStatus());
+    if (isGone) toast("The stick is back.");
+    isGone = false;
+  } catch (error) {
+    if (!(error instanceof TypeError)) console.error(error);
+    if (!screen) view.replaceChildren(h("p", { class: "message" }, "The stick doesn't answer. Check if it has power and if you are on the same network."));
+    else if (!isGone && error instanceof TypeError) toast("The stick doesn't answer.");
+    isGone = isGone || error instanceof TypeError;
+  }
+}
+
+async function run() {
+  await refresh();
+  setTimeout(run, REFRESH_TIME);
+}
+
+addEventListener("hashchange", refresh);
+run();

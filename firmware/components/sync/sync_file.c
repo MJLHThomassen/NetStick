@@ -89,7 +89,7 @@ static bool add_file_to_sha(FILE* file, uint8_t* buffer, psa_hash_operation_t* o
  *
  * @return true if it worked
  */
-static bool calculate_sha(FILE* file, uint8_t* buffer, char sha[SYNC_FILE_SHA_LENGTH + 1])
+static bool calculate_sha(FILE* file, uint8_t* buffer, char* sha)
 {
     psa_hash_operation_t operation = PSA_HASH_OPERATION_INIT;
     uint8_t bytes[SHA_BYTE_COUNT];
@@ -114,15 +114,8 @@ static bool calculate_sha(FILE* file, uint8_t* buffer, char sha[SYNC_FILE_SHA_LE
     return true;
 }
 
-bool sync_file_matches(const char* full_path, const sync_file_t* expected)
+bool sync_file_get_sha(const char* full_path, char* sha)
 {
-    struct stat info;
-    if (stat(full_path, &info) != 0 || !S_ISREG(info.st_mode) ||
-        (uint32_t)info.st_size != expected->size)
-    {
-        return false;
-    }
-
     FILE* file = fopen(full_path, "rb");
     if (file == NULL)
     {
@@ -137,10 +130,22 @@ bool sync_file_matches(const char* full_path, const sync_file_t* expected)
     }
 
     setvbuf(file, NULL, _IONBF, 0); // we have our own buffer
-    char sha[SYNC_FILE_SHA_LENGTH + 1];
-    bool ok = calculate_sha(file, buffer, sha) && strcmp(sha, expected->sha) == 0;
+    bool ok = calculate_sha(file, buffer, sha);
 
     free(buffer);
     fclose(file);
     return ok;
+}
+
+bool sync_file_matches(const char* full_path, const sync_file_t* expected)
+{
+    struct stat info;
+    if (stat(full_path, &info) != 0 || !S_ISREG(info.st_mode) ||
+        (uint32_t)info.st_size != expected->size)
+    {
+        return false;
+    }
+
+    char sha[SYNC_FILE_SHA_LENGTH + 1];
+    return sync_file_get_sha(full_path, sha) && strcmp(sha, expected->sha) == 0;
 }

@@ -16,6 +16,9 @@
 
 static const char* TAG = "storage_files";
 
+static uint64_t s_total_bytes;
+static uint64_t s_free_bytes;
+
 static bool open_fat_file(FIL* file, const char* path, BYTE mode)
 {
     char fat_path[STORAGE_FAT_PATH_SIZE];
@@ -73,6 +76,15 @@ void storage_files_get_space(uint64_t* total_bytes, uint64_t* free_bytes)
     *total_bytes = 0;
     *free_bytes = 0;
     esp_vfs_fat_info(STORAGE_FOLDER, total_bytes, free_bytes);
+
+    s_total_bytes = *total_bytes;
+    s_free_bytes = *free_bytes;
+}
+
+void storage_files_get_known_space(uint64_t* total_bytes, uint64_t* free_bytes)
+{
+    *total_bytes = s_total_bytes;
+    *free_bytes = s_free_bytes;
 }
 
 void storage_files_hide(const char* path)

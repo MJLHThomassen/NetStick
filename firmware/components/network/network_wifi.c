@@ -189,3 +189,9 @@ void network_wifi_get_ip(char* ip, size_t size)
         snprintf(ip, size, IPSTR, IP2STR(&info.ip));
     }
 }
+
+int network_wifi_get_signal_dbm(void)
+{
+    int signal_dbm;
+    return esp_wifi_sta_get_rssi(&signal_dbm) == ESP_OK ? signal_dbm : 0;
+}

@@ -55,4 +55,11 @@ const char* network_wifi_get_error(void);
  */
 void network_wifi_get_ip(char* ip, size_t size);
 
+/**
+ * @brief Get how strong the signal is.
+ *
+ * @return The strength in dBm, or 0 if it is not known
+ */
+int network_wifi_get_signal_dbm(void);
+
 #endif // NETWORK_WIFI_H

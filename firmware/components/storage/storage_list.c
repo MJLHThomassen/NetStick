@@ -45,20 +45,24 @@ static bool is_hidden(const FILINFO* entry, int depth)
 static bool list_folder(list_state_t* state, int depth);
 
 /**
- * @brief Pass a file to the callback, or list the files in a folder.
+ * @brief Pass a file or folder to the callback, and list the files in the folder.
  */
 static bool list_entry(list_state_t* state, int depth)
 {
-    bool is_folder = (state->entry.fattrib & AM_DIR) != 0;
+    const FILINFO* info = &state->entry;
+    const storage_list_entry_t entry = {
+        .path = state->path + strlen(storage_fat_get_prefix()) + 1, // skip the "0:/" at the start
+        .is_folder = (info->fattrib & AM_DIR) != 0,
+        .size = (uint32_t)info->fsize,
+        .changed = ((uint32_t)info->fdate << 16) | info->ftime,
+    };
 
-    if (is_folder)
+    if (!state->callback(state->argument, &entry))
     {
-        return depth >= MAX_DEPTH || list_folder(state, depth + 1);
+        return false;
     }
 
-    // Skip the "0:/" at the start.
-    const char* path = state->path + strlen(storage_fat_get_prefix()) + 1;
-    return state->callback(state->argument, path, (uint32_t)state->entry.fsize);
+    return !entry.is_folder || depth >= MAX_DEPTH || list_folder(state, depth + 1);
 }
 
 /**
@@ -106,7 +110,7 @@ static bool list_folder(list_state_t* state, int depth)
     return ok;
 }
 
-bool storage_list_files(storage_list_callback_t callback, void* argument)
+bool storage_list_run(const char* folder, storage_list_callback_t callback, void* argument)
 {
     list_state_t* state = malloc(sizeof(*state));
     if (state == NULL)
@@ -114,10 +118,14 @@ bool storage_list_files(storage_list_callback_t callback, void* argument)
         return false;
     }
 
-    strlcpy(state->path, storage_fat_get_prefix(), sizeof(state->path));
+    // The stick's own files are only hidden in the top folder.
+    bool is_top = folder[0] == '\0';
+    const char* slash = is_top ? "" : "/";
+    snprintf(state->path, sizeof(state->path), "%s%s%s", storage_fat_get_prefix(), slash, folder);
+
     state->callback = callback;
     state->argument = argument;
-    bool ok = list_folder(state, 0);
+    bool ok = list_folder(state, is_top ? 0 : 1);
 
     free(state);
     return ok;

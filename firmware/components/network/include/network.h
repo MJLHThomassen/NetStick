@@ -49,4 +49,11 @@ const char* network_get_hostname(void);
  */
 void network_get_ip(char* ip, size_t size);
 
+/**
+ * @brief Get how strong the Wi-Fi signal is.
+ *
+ * @return The strength in dBm, from about -90 (weak) to -30 (strong). 0 if the stick is offline.
+ */
+int network_get_signal_dbm(void);
+
 #endif // NETWORK_H

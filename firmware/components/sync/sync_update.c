@@ -9,9 +9,11 @@
 #include <esp_log.h>
 
 #include "storage_files.h"
+#include "sync_conflicts.h"
 #include "sync_download.h"
 #include "sync_list.h"
 #include "sync_manifest.h"
+#include "sync_move.h"
 #include "sync_path.h"
 #include "sync_remove.h"
 #include "sync_state.h"
@@ -40,6 +42,7 @@ static file_result_t adopt_file(const sync_file_t* file, const char* full_path, 
 {
     if (!sync_file_matches(full_path, file))
     {
+        sync_conflicts_add(file->path);
         sync_error_set(
             error, "%s is already on the stick and was not put there by NetStick", file->path
         );
@@ -146,6 +149,40 @@ static file_result_t move_download(
 }
 
 /**
+ * @brief Give the old version of a file another name if the user changed it.
+ *
+ * @param[in] file The new version
+ * @param[in] synced The old version in the list of synced files
+ * @param[in] full_path The full path
+ * @param[out] old_size Gets 0 if there is no old version with this name anymore
+ * @param[out] error Gets the reason if it doesn't work
+ *
+ * @return false if the user's changes would be lost
+ */
+static bool keep_user_changes(
+    const sync_file_t* file,
+    const sync_list_item_t* synced,
+    const char* full_path,
+    uint32_t* old_size,
+    sync_error_t* error
+)
+{
+    if (!sync_move_changed_file(full_path, synced->sha_hash))
+    {
+        sync_error_set(error, "The stick can't replace %s", file->path);
+        return false;
+    }
+
+    struct stat info;
+    if (stat(full_path, &info) != 0)
+    {
+        *old_size = 0;
+    }
+
+    return true;
+}
+
+/**
  * @brief Put one file on the drive, if it is not there yet.
  *
  * @param[in] file The file
@@ -171,6 +208,11 @@ static file_result_t update_file(
     if (exists && synced->sha_hash == sync_path_hash(file->sha) && old_size == file->size)
     {
         return FILE_RESULT_SAME;
+    }
+
+    if (exists && !keep_user_changes(file, synced, full_path, &old_size, error))
+    {
+        return FILE_RESULT_PROBLEM;
     }
 
     if (!make_room(file, full_path, old_size))
@@ -233,6 +275,8 @@ static sync_update_result_t update_files(
 
     for (int i = 0; i < file_count; i++)
     {
+        sync_state_set_progress(i, file_count);
+
         sync_error_t file_error;
         file_result_t result = update_next_file(manifest_file, list, &file_error);
 
@@ -300,6 +344,8 @@ static sync_update_result_t apply_manifest(
     const sync_manifest_t* manifest, const sync_list_t* list, sync_error_t* error
 )
 {
+    sync_conflicts_clear();
+
     // From now on the drive is different from the old version.
     sync_list_clear_version();
 

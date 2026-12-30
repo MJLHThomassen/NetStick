@@ -1,0 +1,91 @@
+// Requests to the stick.
+
+const KEY = "netstick-key";
+let key = "";
+try { key = localStorage.getItem(KEY) || ""; } catch {}
+
+/** An answer from the stick that is not OK. */
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message || "Something went wrong.");
+    this.status = status;
+  }
+  /** The drive can't be changed or read right now. */
+  get busy() { return this.status === 423 || this.status === 503; }
+  /** The stick doesn't know this phone or computer. */
+  get locked() { return this.status === 401; }
+}
+
+const headers = () => (key ? { Authorization: "Bearer " + key } : {});
+
+async function send(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: { ...headers(), ...options.headers } });
+  if (!response.ok) {
+    const answer = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, answer.error);
+  }
+  return response;
+}
+
+const post = async (path, body = {}) =>
+  (await send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+
+const filePath = (path) => "/api/file?path=" + encodeURIComponent(path);
+
+export const getStatus = async () => (await send("/api/status")).json();
+export const getNetworks = async () => (await send("/api/networks")).json();
+export const saveSetup = (body) => post("/api/setup", body);
+export const savePairing = (body) => post("/api/pair", body);
+export const syncNow = () => post("/api/sync");
+export const reconnectDrive = () => post("/api/reconnect");
+export const makeFolder = (path) => post("/api/folder", { path });
+export const movePath = (from, to) => post("/api/move", { from, to });
+export const deletePath = (path) => post("/api/delete", { path });
+export const readFile = async (path) => (await send(filePath(path))).blob();
+
+/**
+ * Ask for access. Works after a press on the button of the stick.
+ * @returns true if this phone or computer has access now
+ */
+export async function askAccess() {
+  try {
+    ({ key } = await post("/api/access"));
+  } catch (error) {
+    if (error.status === 403) return false;
+    throw error;
+  }
+  try { localStorage.setItem(KEY, key); } catch {}
+  return true;
+}
+
+/**
+ * Get all files and folders on the stick.
+ * @returns A list of { path, size, version, own } for files and { path, folder: true } for folders
+ */
+export async function getFiles() {
+  const lines = (await (await send("/api/files")).text()).split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  const end = lines.pop();
+  if (!end || end.count !== lines.length) throw new ApiError(503, "The list of files is not complete.");
+  return lines;
+}
+
+/** Send a file to the stick. */
+export async function uploadFile(path, file, onprogress) {
+  await post("/api/take"); // fails right away if the machine is using the drive
+  await new Promise((resolve, reject) => {
+    // fetch() can't show the progress of an upload.
+    const request = new XMLHttpRequest();
+    request.open("PUT", filePath(path));
+    for (const [name, value] of Object.entries(headers())) request.setRequestHeader(name, value);
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.upload.onprogress = (event) => onprogress(event.loaded / (event.total || 1));
+    request.onerror = () => reject(new TypeError("The stick doesn't answer."));
+    request.onload = () => {
+      if (request.status < 300) return resolve();
+      let message;
+      try { message = JSON.parse(request.responseText).error; } catch {}
+      reject(new ApiError(request.status, message));
+    };
+    request.send(file);
+  });
+}

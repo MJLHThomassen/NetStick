@@ -2,6 +2,7 @@
 #define STORAGE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 // The files on the drive. The stick can only change files after storage_take(). Then they are in
 // the folder STORAGE_FOLDER, and normal functions like fopen() and rename() work.
@@ -37,6 +38,21 @@ bool storage_is_ok(void);
  * @return true while the stick has the drive, and the machine can't use it
  */
 bool storage_is_taken(void);
+
+/**
+ * @brief Check if storage_take() and storage_borrow() have to wait.
+ *
+ * @return true if another task uses the files now
+ */
+bool storage_is_busy(void);
+
+/**
+ * @brief Get how often the stick changed the files. The changes of the machine are not in here, see
+ *        usb_drive_get_write_count().
+ *
+ * @return The number of times that the drive was given back with changes
+ */
+uint32_t storage_get_change_count(void);
 
 /**
  * @brief Take the drive away from the machine, to change files.

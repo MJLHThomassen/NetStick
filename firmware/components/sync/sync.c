@@ -9,6 +9,7 @@
 #include "server_client.h"
 #include "settings.h"
 #include "storage.h"
+#include "sync_conflicts.h"
 #include "sync_own_files.h"
 #include "sync_pairing.h"
 #include "sync_poll.h"
@@ -84,6 +85,7 @@ static void sync_task(void* argument)
 void sync_prepare(void)
 {
     sync_state_start();
+    sync_conflicts_start();
 
     if (storage_is_ok())
     {

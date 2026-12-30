@@ -53,6 +53,16 @@ bool sync_file_close(FILE* file);
 bool sync_file_read_line(FILE* file, char* line);
 
 /**
+ * @brief Calculate the SHA-256 of a file on the drive.
+ *
+ * @param[in] full_path The full path
+ * @param[out] sha Gets the SHA-256. Has room for SYNC_FILE_SHA_LENGTH + 1 bytes.
+ *
+ * @return true if it worked
+ */
+bool sync_file_get_sha(const char* full_path, char* sha);
+
+/**
  * @brief Check if a file on the drive has the right data.
  *
  * @param[in] full_path The full path

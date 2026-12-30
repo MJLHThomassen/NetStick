@@ -15,9 +15,10 @@
 //   -<path>              this file was removed
 //   *<sha> <path>        this file is about to get its real name
 //   ~<short path>        this file or folder is about to be removed
+//   ><old path>|<new path>   this file is about to be moved
 //   =<etag> <revision>   everything above is up to date with the server
 //
-// The lines with * and ~ help sync_recovery.c after a power cut. A line that is not complete is
+// The lines with *, ~ and > help sync_recovery.c after a power cut. A line that is not complete is
 // ignored.
 
 #define SYNC_LIST_ETAG_SIZE     96
@@ -123,6 +124,23 @@ bool sync_list_add_renaming(const char* sha, const char* path);
  * @return true if it was written
  */
 bool sync_list_add_removing(const char* short_path);
+
+/**
+ * @brief Write down that a file is about to be moved.
+ *
+ * @return true if it was written
+ */
+bool sync_list_add_moving(const char* old_path, const char* new_path);
+
+/**
+ * @brief Write the current version at the end of the list again.
+ *
+ * Call this after a change to the user's own files. Without the version in the last line, the stick
+ * checks all files again after a restart.
+ *
+ * @return true if it was written
+ */
+bool sync_list_add_version(void);
 
 /**
  * @brief Replace the list with the files from the manifest.

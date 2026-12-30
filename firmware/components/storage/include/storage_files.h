@@ -20,6 +20,14 @@
 void storage_files_get_space(uint64_t* total_bytes, uint64_t* free_bytes);
 
 /**
+ * @brief Get the result of the last storage_files_get_space(). This also works without the drive.
+ *
+ * @param[out] total_bytes Gets the size, or 0 if it is not known
+ * @param[out] free_bytes Gets the free space, or 0 if it is not known
+ */
+void storage_files_get_known_space(uint64_t* total_bytes, uint64_t* free_bytes);
+
+/**
  * @brief Hide a file from the user.
  *
  * @param[in] path Path of the file

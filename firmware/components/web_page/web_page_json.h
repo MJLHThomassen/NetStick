@@ -7,7 +7,14 @@
 // Helpers to receive and send JSON.
 
 #define WEB_PAGE_JSON_BAD_REQUEST "400 Bad Request"
+#define WEB_PAGE_JSON_NO_KEY      "401 Unauthorized"
 #define WEB_PAGE_JSON_FORBIDDEN   "403 Forbidden"
+#define WEB_PAGE_JSON_NOT_FOUND   "404 Not Found"
+#define WEB_PAGE_JSON_CONFLICT    "409 Conflict"
+#define WEB_PAGE_JSON_LOCKED      "423 Locked"
+#define WEB_PAGE_JSON_FAILED      "500 Internal Server Error"
+#define WEB_PAGE_JSON_BUSY        "503 Service Unavailable"
+#define WEB_PAGE_JSON_FULL        "507 Insufficient Storage"
 
 /**
  * @brief Send JSON and free it.

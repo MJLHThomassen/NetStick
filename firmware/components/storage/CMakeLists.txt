@@ -4,6 +4,7 @@ idf_component_register(
         "storage_fat.c"
         "storage_files.c"
         "storage_list.c"
+        "storage_path.c"
 
     INCLUDE_DIRS
         "include"

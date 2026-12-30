@@ -1,11 +1,15 @@
 idf_component_register(
     SRCS
         "sync.c"
+        "sync_conflicts.c"
         "sync_download.c"
         "sync_error.c"
         "sync_file.c"
         "sync_list.c"
+        "sync_list_write.c"
         "sync_manifest.c"
+        "sync_move.c"
+        "sync_own_change.c"
         "sync_own_files.c"
         "sync_own_files_writer.c"
         "sync_pairing.c"
@@ -16,6 +20,7 @@ idf_component_register(
         "sync_report.c"
         "sync_retry.c"
         "sync_state.c"
+        "sync_synced.c"
         "sync_update.c"
 
     INCLUDE_DIRS

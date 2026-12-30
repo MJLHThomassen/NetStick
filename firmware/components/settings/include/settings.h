@@ -14,6 +14,7 @@
 #define SETTINGS_KEY_STICK_NAME    "name"
 #define SETTINGS_KEY_NEW_SERVER    "new_server" // to pair with, not paired yet
 #define SETTINGS_KEY_NEW_CODE      "new_code"   // the pairing code for new_server
+#define SETTINGS_KEY_ACCESS_KEY    "access_key" // browsers with this key can use the web page
 #define SETTINGS_KEY_FORMATTED     "formatted"  // exists if the internal flash was formatted
 
 #define SETTINGS_WIFI_NAME_SIZE     33
@@ -23,6 +24,7 @@
 #define SETTINGS_STICK_NAME_SIZE    129
 #define SETTINGS_CODE_SIZE          21
 #define SETTINGS_FORMATTED_SIZE     4
+#define SETTINGS_ACCESS_KEY_SIZE    33
 
 /**
  * @brief Open the settings. Call this before the other functions.

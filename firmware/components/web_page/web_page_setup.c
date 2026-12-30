@@ -11,6 +11,7 @@
 #include "network_scan.h"
 #include "settings.h"
 #include "storage.h"
+#include "web_page_access.h"
 #include "web_page_json.h"
 #include "web_page_pairing.h"
 
@@ -19,15 +20,15 @@
 #define RESTART_DELAY_MS   1500 // time to send the answer
 #define MAX_NETWORKS       20
 
-static bool is_setup_open(void)
+static bool is_allowed(httpd_req_t* request)
 {
-    return network_get_state() == NETWORK_STATE_SETUP;
+    return network_get_state() == NETWORK_STATE_SETUP || web_page_access_is_given(request);
 }
 
 static esp_err_t send_not_allowed(httpd_req_t* request)
 {
     return web_page_json_send_error(
-        request, WEB_PAGE_JSON_FORBIDDEN, "This only works on the setup network."
+        request, WEB_PAGE_JSON_FORBIDDEN, "Press the button on the stick first."
     );
 }
 
@@ -96,7 +97,7 @@ static cJSON* make_network_json(const network_scan_result_t* network)
 
 esp_err_t web_page_setup_handle_get_networks(httpd_req_t* request)
 {
-    if (!is_setup_open())
+    if (!is_allowed(request))
     {
         return send_not_allowed(request);
     }
@@ -119,7 +120,7 @@ esp_err_t web_page_setup_handle_get_networks(httpd_req_t* request)
 
 esp_err_t web_page_setup_handle_post(httpd_req_t* request)
 {
-    if (!is_setup_open())
+    if (!is_allowed(request))
     {
         return send_not_allowed(request);
     }

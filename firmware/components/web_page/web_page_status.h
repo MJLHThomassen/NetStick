@@ -4,7 +4,7 @@
 #include <esp_http_server.h>
 
 /**
- * @brief Answer GET /api/status: everything that the web page shows.
+ * @brief Answer GET /api/status: everything that the web page shows, except the files.
  */
 esp_err_t web_page_status_handle_get(httpd_req_t* request);
 

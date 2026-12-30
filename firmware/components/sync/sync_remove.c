@@ -2,12 +2,17 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #include <esp_log.h>
 
 #include "storage_files.h"
+#include "sync_move.h"
+
+#define MAX_FOLDER_PATH_SIZE 512
 
 static const char* TAG = "sync_remove";
 
@@ -27,7 +32,11 @@ static bool write_down_short_name(const char* full_path)
         return true;
     }
 
-    char short_path[SYNC_PATH_SIZE + STORAGE_FILES_SHORT_NAME_SIZE];
+    char short_path[SYNC_MOVE_PATH_SIZE + STORAGE_FILES_SHORT_NAME_SIZE];
+    if (strlen(full_path) >= SYNC_MOVE_PATH_SIZE)
+    {
+        return true; // too long to write down
+    }
     strlcpy(short_path, sync_path_from_full(full_path), sizeof(short_path));
 
     // Replace the part after the last slash with the short name.
@@ -86,7 +95,7 @@ static bool remove_synced_file(const sync_list_item_t* item)
 
     char full_path[SYNC_PATH_FULL_SIZE];
     sync_path_get_full(path, full_path);
-    if (!sync_remove_path(full_path))
+    if (!sync_move_changed_file(full_path, item->sha_hash) || !sync_remove_path(full_path))
     {
         return false;
     }
@@ -103,6 +112,56 @@ bool sync_remove_path(const char* full_path)
     }
 
     return unlink(full_path) == 0 || errno == ENOENT; // ENOENT: it doesn't exist
+}
+
+/**
+ * @brief Remove everything in a folder, and the folder itself.
+ *
+ * This function calls itself for every folder that it finds.
+ *
+ * @param[in,out] path The full path of the folder. It is the same again afterwards.
+ * @param[in] size Size of path
+ */
+static bool remove_folder(char* path, size_t size)
+{
+    DIR* folder = opendir(path);
+    if (folder == NULL)
+    {
+        return false;
+    }
+
+    const size_t length = strlen(path);
+    const struct dirent* entry = readdir(folder);
+    bool ok = true;
+
+    while (ok && entry != NULL)
+    {
+        bool is_folder = entry->d_type == DT_DIR;
+        int name_length = snprintf(&path[length], size - length, "/%s", entry->d_name);
+
+        ok = (size_t)name_length < size - length &&
+             (is_folder ? remove_folder(path, size) : sync_remove_path(path));
+
+        path[length] = '\0';
+        entry = readdir(folder);
+    }
+
+    closedir(folder);
+    return ok && sync_remove_path(path);
+}
+
+bool sync_remove_folder(const char* full_path)
+{
+    char* path = malloc(MAX_FOLDER_PATH_SIZE);
+    if (path == NULL)
+    {
+        return false;
+    }
+
+    strlcpy(path, full_path, MAX_FOLDER_PATH_SIZE);
+    bool ok = remove_folder(path, MAX_FOLDER_PATH_SIZE);
+    free(path);
+    return ok;
 }
 
 bool sync_remove_old_files(const sync_list_t* list, const sync_manifest_t* manifest)

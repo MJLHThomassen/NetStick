@@ -97,3 +97,8 @@ void network_get_ip(char* ip, size_t size)
         network_wifi_get_ip(ip, size);
     }
 }
+
+int network_get_signal_dbm(void)
+{
+    return s_state == NETWORK_STATE_ONLINE ? network_wifi_get_signal_dbm() : 0;
+}

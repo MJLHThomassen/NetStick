@@ -1,6 +1,7 @@
 #ifndef SYNC_H
 #define SYNC_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 // Keeps the files on the drive the same as on the server. See docs/sync-protocol.md.
@@ -54,5 +55,31 @@ sync_state_t sync_get_state(void);
  * @return The state
  */
 sync_state_t sync_get_message(char* message, size_t size);
+
+/**
+ * @brief Get how far the update is.
+ *
+ * @param[out] done_count Gets the number of files that are checked
+ * @param[out] total_count Gets the number of all files, or 0 if this is not known yet
+ */
+void sync_get_progress(int* done_count, int* total_count);
+
+/**
+ * @brief Get how long ago the drive was the same as the server.
+ *
+ * @return Seconds, or -1 if this was not checked since the stick started
+ */
+int sync_get_seconds_since_sync(void);
+
+/**
+ * @brief Get a file that was not synced, because the user has a different file with the same name.
+ *
+ * @param[in] index 0 for the first file, 1 for the second file
+ * @param[out] path Gets the path, like "Flowers/Tulip.pes"
+ * @param[in] size Size of path
+ *
+ * @return false if there are no more files
+ */
+bool sync_get_conflict(int index, char* path, size_t size);
 
 #endif // SYNC_H
