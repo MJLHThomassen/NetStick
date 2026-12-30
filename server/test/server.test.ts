@@ -102,9 +102,9 @@ test("private routes need a session", async () => {
     ["GET", "/api/sticks"], ["POST", "/api/sticks"], ["PATCH", "/api/sticks/1"], ["DELETE", "/api/sticks/1"],
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
-    ["PUT", "/api/sticks/1/contents"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
+    ["PUT", "/api/sticks/1/contents"], ["PUT", "/api/sticks/1/left-out"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
-    ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"],
+    ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"], ["POST", "/api/device/progress"],
   ] as const) {
     assert.equal((await s.call(method, path)).status, 401, `${method} ${path}`);
   }
@@ -248,7 +248,8 @@ test("a database from the first version is upgraded", () => {
     ALTER TABLE folders DROP COLUMN trash_id; ALTER TABLE files DROP COLUMN trash_id; DROP TABLE trash;
     ALTER TABLE sticks DROP COLUMN root;
     ALTER TABLE sticks DROP COLUMN mirror; ALTER TABLE sticks DROP COLUMN deleted_at;
-    ALTER TABLE sticks DROP COLUMN own_files; ALTER TABLE sticks DROP COLUMN own_count; ALTER TABLE sticks DROP COLUMN own_at; PRAGMA user_version = 1;
+    DROP TABLE stick_folders_left_out; DROP TABLE stick_files_left_out;
+    ALTER TABLE sticks DROP COLUMN root_left_out; ALTER TABLE sticks DROP COLUMN own_files; ALTER TABLE sticks DROP COLUMN own_count; ALTER TABLE sticks DROP COLUMN own_at; PRAGMA user_version = 1;
     CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key);
     CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key);
     INSERT INTO folders (name, name_key) VALUES ('Roses', 'roses');
@@ -537,4 +538,67 @@ test("a wrong list of own files is refused", async () => {
   });
   assert.equal(await send('{"files":0,"more":0}\n'), 204);
   assert.equal((await s.call("GET", `/api/sticks/${stick.id}/own-files`)).json.count, 0);
+});
+
+test("leave files and folders out of the mirror", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  const inner = await s.folder("inner", a);
+  const one = (await s.upload("one.pes", "one", a)).json;
+  await s.upload("two.pes", "two", inner);
+  await s.upload("loose.pes", "loose");
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PATCH", `/api/sticks/${id}`, { mirror: true });
+  const synced = async () => {
+    await sim.sync();
+    return drive(sim);
+  };
+
+  await s.call("DELETE", `/api/sticks/${id}/folders/${inner}`);
+  await s.call("DELETE", `/api/sticks/${id}/files/${one.id}`);
+  assert.deepEqual(await synced(), ["loose.pes"]);
+  await s.upload("three.pes", "three", a);
+  await s.upload("four.pes", "four", inner);
+  assert.deepEqual(await synced(), ["a/three.pes", "loose.pes"], "new files are mirrored, but not in a folder that is left out");
+  const left = (await s.call("DELETE", `/api/sticks/${id}/root`)).json;
+  assert.deepEqual(left.leftOut, { root: true, folderIds: [inner], fileIds: [one.id] });
+  assert.deepEqual([left.root, left.folderIds, left.fileIds], [false, [], []], "the normal choice stays the same");
+  await s.call("PUT", `/api/sticks/${id}/folders/${inner}`);
+  assert.deepEqual(await synced(), ["a/inner/four.pes", "a/inner/two.pes", "a/three.pes"]);
+  await s.call("PUT", `/api/sticks/${id}/left-out`, { root: false, folderIds: [a], fileIds: [] });
+  assert.deepEqual(await synced(), ["loose.pes"]);
+  assert.equal((await s.call("PATCH", `/api/sticks/${id}`, { mirror: false })).json.fileCount, 0);
+});
+
+test("show the progress of a sync", async () => {
+  const s = await startServer();
+  await s.upload("a.pes", "a".repeat(1000));
+  await s.upload("b.pes", "b".repeat(500));
+  const { stick, pairCode } = (await s.call("POST", "/api/sticks", { name: "One" })).json;
+  await s.call("PATCH", `/api/sticks/${stick.id}`, { mirror: true });
+  const { token } = (await s.call("POST", "/api/device/pair", { code: pairCode })).json;
+  const device = (path: string, body?: unknown, headers = {}) =>
+    fetch(`${s.url}/api/device/${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}), ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  const progress = async () => (await s.call("GET", "/api/sticks")).json[0].progress;
+  assert.equal(await progress(), null);
+  const [, a, b] = (await (await device("manifest")).text()).trim().split("\n").map((line) => JSON.parse(line));
+
+  assert.equal((await device("progress", { files: 2, bytes: 1500 })).status, 204);
+  assert.deepEqual(await progress(), { files: 2, bytes: 1500, filesDone: 0, bytesDone: 0, path: null });
+  await (await device(`files/${a.sha256}`)).text();
+  assert.deepEqual(await progress(), { files: 2, bytes: 1500, filesDone: 1, bytesDone: 1000, path: "a.pes" });
+  await (await device(`files/${b.sha256}`, undefined, { range: "bytes=100-" })).text();
+  assert.deepEqual(await progress(), { files: 2, bytes: 1500, filesDone: 2, bytesDone: 1500, path: "b.pes" });
+  await (await device(`files/${a.sha256}`)).text();
+  assert.equal((await progress()).bytesDone, 1500, "a second download of the same file isn't counted twice");
+  await device("status", { revision: null, error: "Full" });
+  assert.equal(await progress(), null);
+
+  // Sticks with older firmware don't send the totals.
+  await (await device(`files/${a.sha256}`)).text();
+  assert.deepEqual(await progress(), { files: null, bytes: null, filesDone: 1, bytesDone: 1000, path: "a.pes" });
 });

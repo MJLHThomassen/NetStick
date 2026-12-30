@@ -17,7 +17,8 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 
 - Upload any type of file and organise them in folders.
 - See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. Images and text files have previews too.
-- Use several sticks. Choose the files and folders for each stick, or mirror the whole server to it.
+- Use several sticks. Choose the files and folders for each stick, or mirror the whole server to it and leave out what you don't need.
+- See how far a stick is with syncing.
 - Drag files and folders to move them.
 - Undo a delete. Deleted files are kept for 30 days.
 - Changes to your files are synced to the sticks automatically.
@@ -88,15 +89,18 @@ USB sticks use the FAT file system, which has some rules for names. You can't us
 
 ## Development
 
-You need Node.js 22.18 or later. There is no build step.
+You need Node.js 22.18 or later. The server runs without a build step. The dashboard is made with [Vue](https://vuejs.org) and built with [Vite](https://vite.dev). Docker does this for you.
 
 ```sh
 cd server
 npm install
-npm run dev          # http://localhost:8080, data in server/data
+npm run dev              # the server, data in server/data
+npm run dev:dashboard    # the dashboard on http://localhost:5173, run this in a second terminal
 npm test
 npm run typecheck
 ```
+
+To run everything from one address, use `npm run build` and `npm start`, and open http://localhost:8080.
 
 ### Simulated stick
 
@@ -114,7 +118,7 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 | Path | Contents |
 | --- | --- |
 | `server/src` | Server code |
-| `server/public` | Dashboard. Add support for other file types in `previews.js` |
+| `server/dashboard` | Dashboard. Add support for other file types in `src/lib/previews.ts` |
 | `server/tools/sim-stick.ts` | Simulated stick |
 | `firmware` | Stick firmware, see [its README](firmware/README.md) |
 | `docs/sync-protocol.md` | Protocol between the sticks and the server |

@@ -88,6 +88,19 @@ const MIGRATIONS = [
   ALTER TABLE sticks ADD COLUMN own_count INTEGER;
   ALTER TABLE sticks ADD COLUMN own_at INTEGER;
   `,
+  `
+  ALTER TABLE sticks ADD COLUMN root_left_out INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE stick_folders_left_out (
+    stick_id INTEGER NOT NULL REFERENCES sticks(id) ON DELETE CASCADE,
+    folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+    PRIMARY KEY (stick_id, folder_id)
+  ) STRICT;
+  CREATE TABLE stick_files_left_out (
+    stick_id INTEGER NOT NULL REFERENCES sticks(id) ON DELETE CASCADE,
+    file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+    PRIMARY KEY (stick_id, file_id)
+  ) STRICT;
+  `,
 ];
 
 export function openDatabase(dataDir: string): DatabaseSync {

@@ -1,6 +1,6 @@
 {
   "name": "netstick-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "NetStick server: file library, dashboard and sync API for NetStick USB sticks",
   "license": "MIT",
@@ -11,9 +11,11 @@
   "scripts": {
     "start": "node src/main.ts",
     "dev": "node --watch src/main.ts",
+    "dev:dashboard": "vite",
+    "build": "vite build",
     "sim": "node tools/sim-stick.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts"
+    "typecheck": "tsc --noEmit && vue-tsc -p dashboard",
+    "test": "node --test test/*.test.ts dashboard/test/*.test.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
@@ -22,6 +24,10 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "typescript": "^7.1.2"
+    "@vitejs/plugin-vue": "^6.1.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vue": "^3.5.48",
+    "vue-tsc": "^3.4.5"
   }
 }
