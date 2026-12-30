@@ -1,0 +1,203 @@
+// The state of the dashboard, and the functions that change it.
+import { computed, reactive, readonly, shallowRef } from "vue";
+import type { Folder, LibraryFile, Selection, Stick } from "../../src/types.ts";
+import { messageOf } from "./lib/format.ts";
+import { toggle } from "./lib/selection.ts";
+import { type Item, type Kind, type Place, Tree } from "./lib/tree.ts";
+
+const state = reactive({
+  /** Null until we know it. */
+  signedIn: null as boolean | null,
+  setupNeeded: false,
+  version: "",
+  hash: location.hash,
+});
+export const session = readonly(state);
+addEventListener("hashchange", () => (state.hash = location.hash));
+
+export const library = shallowRef<{ folders: Folder[]; files: LibraryFile[]; maxUploadBytes: number }>({
+  folders: [], files: [], maxUploadBytes: 0,
+});
+export const sticks = shallowRef<Stick[]>([]);
+export const tree = computed(() => new Tree(library.value.folders, library.value.files));
+
+// Pages
+
+export const pageOf = (folderId: number | null): string => (folderId === null ? "#library" : `#library/${folderId}`);
+
+/** The current page from the URL, for example "#library/12" for folder 12 and "#sticks/3" for the files on stick 3. */
+export const page = computed(() => {
+  const [name, text] = state.hash.slice(1).split("/");
+  const id = Number(text);
+  if (name === "sticks") return { name, stick: sticks.value.find((stick) => stick.id === id), folder: undefined } as const;
+  return { name: "library", stick: undefined, folder: tree.value.folder(id) } as const;
+});
+
+// Messages
+
+export const toast = shallowRef<{ text: string; undo?: () => void } | null>(null);
+/** The dialogs that are open, the last one is on top. */
+export const openDialogs = shallowRef<HTMLDialogElement[]>([]);
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Show a message. With `undo` it also has an undo button. */
+export function showToast(text: string, undo?: () => void): void {
+  toast.value = { text, undo };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, undo ? 10000 : 4000);
+}
+
+export function hideToast(): void {
+  clearTimeout(toastTimer);
+  toast.value = null;
+}
+
+// Server
+
+/** Send a request to the server. Throws an error with a message for the user if it fails. */
+export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: { "X-NetStick": "1", ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Can't reach the server.");
+  }
+  const answer = response.status === 204 ? null : await response.json().catch(() => null);
+  if (response.status === 401 && path !== "/api/login") state.signedIn = false;
+  if (!response.ok) throw new Error(answer?.error ?? `The server answered ${response.status}.`);
+  return answer as T;
+}
+
+export async function start(): Promise<void> {
+  const answer = await api<{ signedIn: boolean; setupNeeded: boolean; version?: string }>("GET", "/api/session");
+  if (answer.signedIn) await refresh();
+  Object.assign(state, { version: "", ...answer });
+}
+
+export async function signOut(): Promise<void> {
+  await api("POST", "/api/logout").catch(() => {});
+  showSignIn();
+}
+
+export function showSignIn(): void {
+  state.signedIn = false;
+}
+
+export async function refresh(): Promise<void> {
+  [library.value, sticks.value] = await Promise.all([
+    api<typeof library.value>("GET", "/api/library"),
+    api<Stick[]>("GET", "/api/sticks"),
+  ]);
+}
+
+/** Get the sticks again, unless something else changed in the meantime. */
+async function refreshSticks(): Promise<void> {
+  const before = sticks.value;
+  const latest = await api<Stick[]>("GET", "/api/sticks");
+  if (sticks.value === before) sticks.value = latest;
+}
+
+/** Keep the sticks up to date while they are on the screen. This is faster while a stick is syncing. */
+export function watchSticks(): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  let stopped = false;
+  const next = () => {
+    if (stopped) return;
+    timer = setTimeout(async () => {
+      if (!document.hidden) await refreshSticks().catch(() => {});
+      next();
+    }, sticks.value.some((stick) => stick.progress) ? 1000 : 5000);
+  };
+  next();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
+
+/**
+ * Run an action, get the latest data and show a message. `undo` is an action too.
+ * @returns True if the action succeeded
+ */
+export async function act(work: () => Promise<unknown>, done?: string | null, undo?: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await work();
+    await refresh();
+    if (done) showToast(done, undo && (() => void act(undo)));
+    return true;
+  } catch (error) {
+    showToast(messageOf(error));
+    return false;
+  }
+}
+
+// Files and folders
+
+export function rename(kind: Kind, item: Item, name: string): Promise<boolean> {
+  const patch = (value: string) => api("PATCH", `/api/${kind}s/${item.id}`, { name: value });
+  return act(() => patch(name), `Renamed to ${name}`, () => patch(item.name));
+}
+
+export function move(kind: Kind, item: Item, folderId: number | null): Promise<boolean> {
+  const patch = (id: number | null) => api("PATCH", `/api/${kind}s/${item.id}`, { [kind === "folder" ? "parentId" : "folderId"]: id });
+  const old = tree.value.parentOf(kind, item.id);
+  return act(() => patch(folderId), `${item.name} moved to ${tree.value.folder(folderId)?.name ?? "Root"}`, () => patch(old));
+}
+
+export async function remove(kind: Kind, item: Item): Promise<void> {
+  const wasOpen = kind === "folder" && page.value.folder?.id === item.id;
+  const parentId = tree.value.parentOf(kind, item.id);
+  let trashId = 0;
+  await act(async () => {
+    ({ trashId } = await api<{ trashId: number }>("DELETE", `/api/${kind}s/${item.id}`));
+    if (wasOpen) location.hash = pageOf(parentId);
+  }, `${item.name} deleted`, async () => {
+    await api("POST", `/api/trash/${trashId}/restore`);
+    if (wasOpen) location.hash = pageOf(item.id);
+  });
+}
+
+/** The item that is being dragged. */
+export const dragged = shallowRef<{ kind: Kind; item: Item } | null>(null);
+
+// Sticks
+
+/** Pairing codes to show, by stick id. */
+export const pairCodes = reactive(new Map<number, string>());
+
+export async function newPairCode(stick: Stick): Promise<void> {
+  const { pairCode } = await api<{ pairCode: string }>("POST", `/api/sticks/${stick.id}/pair-code`);
+  pairCodes.set(stick.id, pairCode);
+}
+
+/** Change a setting of a stick. With a message there is also an undo button. */
+export function updateStick(stick: Stick, change: Partial<Pick<Stick, "name" | "basePath" | "mirror">>, done?: string): Promise<boolean> {
+  const patch = (values: object) => api("PATCH", `/api/sticks/${stick.id}`, values);
+  const old = Object.fromEntries(Object.keys(change).map((key) => [key, stick[key as keyof typeof change]]));
+  return act(() => patch(change), done, done ? () => patch(old) : undefined);
+}
+
+/** Put one item on a stick, or take it off. */
+export function assign(stick: Stick, place: Place, on: boolean): Promise<boolean> {
+  const path = place.kind === "root" ? "root" : `${place.kind}s/${place.id}`;
+  return act(() => api(on ? "PUT" : "DELETE", `/api/sticks/${stick.id}/${path}`));
+}
+
+let lastChange: Promise<unknown> = Promise.resolve();
+
+/** Put an item on a stick or take it off, also if it is there through a folder. */
+export function toggleOnStick(stickId: number, place: Place): void {
+  // Wait for the last change before starting a new one, so quick clicks don't undo each other.
+  lastChange = lastChange.then(async () => {
+    const stick = sticks.value.find((other) => other.id === stickId);
+    if (!stick) return;
+    const { list, message } = toggle(tree.value, stick, place);
+    const old: Selection = stick.mirror ? stick.leftOut : { root: stick.root, folderIds: stick.folderIds, fileIds: stick.fileIds };
+    const put = (contents: Selection) => api("PUT", `/api/sticks/${stickId}/${stick.mirror ? "left-out" : "contents"}`, contents);
+    await act(() => put(list), message, message ? () => put(old) : undefined);
+  });
+}
