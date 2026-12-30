@@ -28,7 +28,10 @@ function idFrom(value: unknown): number {
   return id;
 }
 
-/** null, "" and "null" stand for the top of the library. */
+/**
+ * Read the id of a parent folder.
+ * @returns The id, or null for the top of the library
+ */
 const parentFrom = (value: unknown): number | null =>
   value === null || value === "" || value === "null" ? null : idFrom(value);
 
@@ -61,7 +64,7 @@ export async function buildApp(
   await app.register(cookie);
   app.decorateRequest("stickId", 0);
 
-  // Uploads are streamed to disk, never held in memory.
+  // Stream uploads to disk, they can be too large for memory.
   app.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
 
   app.addHook("onSend", async (_request, reply) => {
@@ -85,7 +88,7 @@ export async function buildApp(
   await app.register(fastifyStatic, { root: PUBLIC_DIR, cacheControl: false });
   app.get("/api/health", async () => ({ ok: true }));
 
-  // ---------------------------------------------------------------- Dashboard
+  // Dashboard
 
   const sendFile = (reply: FastifyReply, sha256: string, size: number) =>
     reply
@@ -94,7 +97,7 @@ export async function buildApp(
       .send(createReadStream(library.blobPath(sha256)));
 
   await app.register(async (web) => {
-    // A form or script on another website can't add this header, so it can't act for a signed-in person.
+    // Other websites can't send this header, so this prevents cross-site requests (CSRF).
     web.addHook("onRequest", async (request) => {
       if (request.method !== "GET" && request.headers["x-netstick"] !== "1") {
         throw new HttpError(403, "This request didn't come from the dashboard.");
@@ -240,7 +243,7 @@ export async function buildApp(
     });
   });
 
-  // ------------------------------------------------- Sticks (see docs/sync-protocol.md)
+  // Sticks, see docs/sync-protocol.md
 
   app.post("/api/device/pair", async (request) => {
     pairFailures.check(request.ip);
@@ -269,7 +272,7 @@ export async function buildApp(
       const etag = `"${revision}-${config.pollSeconds}"`;
       reply.header("ETag", etag);
       if (request.headers["if-none-match"] === etag) return reply.code(304).send();
-      // One JSON object per line, so a stick can work through thousands of files one line at a time.
+      // Send one JSON object per line, because a stick doesn't have the memory to parse a long list.
       const lines = [{ netstick: 1, revision, files: files.length, pollSeconds: config.pollSeconds }, ...files];
       return reply.type("application/x-ndjson").send(lines.map((line) => JSON.stringify(line) + "\n").join(""));
     });

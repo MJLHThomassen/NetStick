@@ -29,10 +29,10 @@ export interface ManifestFile {
 }
 
 export interface Manifest {
-  /** Changes exactly when the list of files changes. */
+  /** Hash of the file list. */
   revision: string;
   files: ManifestFile[];
-  /** Assigned, but a stick can't hold them. */
+  /** Assigned files that don't fit on a stick. */
   skipped: { path: string; reason: string }[];
 }
 
@@ -84,7 +84,7 @@ export class Sticks {
       name: row.name,
       basePath: row.base_path,
       paired: row.token_hash !== null,
-      // One missed check is normal on Wi-Fi; three in a row means it is gone.
+      // Allow two missed syncs, because Wi-Fi can drop out.
       online: row.last_seen_at !== null && Date.now() - row.last_seen_at < this.#pollSeconds * 3000,
       board: row.board,
       firmware: row.firmware,
@@ -137,7 +137,7 @@ export class Sticks {
     return this.get(id);
   }
 
-  /** A stick that is already paired keeps working until the new code is used. */
+  /** Create a new pairing code. The old pairing works until the new code is used. */
   newPairCode(id: number): { pairCode: string; pairExpiresAt: number } {
     this.#row(id);
     const code = newCode();
@@ -148,7 +148,10 @@ export class Sticks {
     return { pairCode: showCode(code), pairExpiresAt: expires };
   }
 
-  /** Swaps a one-time code for the stick's own token. Null when the code is wrong or too old. */
+  /**
+   * Pair a stick with a pairing code.
+   * @returns The token and name of the stick, or null if the code is wrong or expired
+   */
   pair(code: unknown, about: { board?: string; firmware?: string }): { token: string; name: string } | null {
     const row = this.#db
       .prepare("SELECT id, name FROM sticks WHERE pair_code_hash = ? AND pair_expires_at > ?")
@@ -165,7 +168,10 @@ export class Sticks {
     return { token, name: String(row.name) };
   }
 
-  /** The stick that this token belongs to; also notes that it was just seen. */
+  /**
+   * Find the stick for a token and update when it was last seen.
+   * @returns The stick id, or null if the token is unknown
+   */
   authenticate(token: string): number | null {
     const row = this.#db
       .prepare("UPDATE sticks SET last_seen_at = ? WHERE token_hash = ? RETURNING id")
@@ -193,10 +199,7 @@ export class Sticks {
   }
 }
 
-/**
- * Works out exactly which files belong on a stick, and where. An assigned folder appears
- * under its own name with everything in it; an assigned file appears next to it.
- */
+/** Create the list of files that belong on a stick, with their paths. */
 export function buildManifest(
   basePath: string,
   assigned: { folderIds: number[]; fileIds: number[] },
@@ -207,13 +210,13 @@ export function buildManifest(
   const childFiles = Map.groupBy(library.files, (file) => file.folderId);
   const chosen = new Set(assigned.folderIds);
 
-  /** Whether this folder or one above it is assigned, which already brings the item along. */
+  /** Check if this folder or one of its parents is assigned. */
   const covered = (folderId: number | null): boolean => {
     for (let id = folderId; id !== null; id = folders.get(id)?.parentId ?? null) if (chosen.has(id)) return true;
     return false;
   };
 
-  // Folders from different places can share a name. Numbering them keeps both.
+  // Folders from different places can have the same name, so number the duplicates.
   const used = new Set<string>();
   const freeName = (name: string, isFile: boolean): string => {
     let free = name;

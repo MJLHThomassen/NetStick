@@ -1,4 +1,4 @@
-// Run inside the container when the password is lost:
+// Reset a lost password:
 //   docker compose exec netstick node src/reset-password.ts
 import { forgetPassword } from "./auth.ts";
 import { loadConfig } from "./config.ts";

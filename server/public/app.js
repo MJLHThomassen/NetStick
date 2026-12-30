@@ -2,7 +2,7 @@ import { canPreview, openPreview } from "./previews.js";
 
 const $ = (id) => document.getElementById(id);
 
-/** Builds an element. Text always goes in as text, so names from files can never become HTML. */
+/** Create an HTML element. Text is escaped, so it is safe to use file names. */
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
@@ -44,7 +44,7 @@ function toast(text) {
   toastTimer = setTimeout(() => $("toast").classList.remove("shown"), 4000);
 }
 
-// ------------------------------------------------------------------ Server
+// Server
 
 async function api(method, path, body) {
   let response;
@@ -66,7 +66,7 @@ async function api(method, path, body) {
   return answer;
 }
 
-// ------------------------------------------------------------------ State
+// State
 
 let library = { folders: [], files: [], maxUploadBytes: 0 };
 let sticks = [];
@@ -77,7 +77,7 @@ const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true
 const foldersIn = (id) => library.folders.filter((folder) => folder.parentId === id).sort(byName);
 const filesIn = (id) => library.files.filter((file) => file.folderId === id).sort(byName);
 
-/** From the top of the library down to this folder. */
+/** Get all folders from the top of the library to this folder. */
 function pathTo(id) {
   const path = [];
   for (let folder = folderById(id); folder; folder = folderById(folder.parentId)) path.unshift(folder);
@@ -90,7 +90,10 @@ async function refresh() {
   render();
 }
 
-/** Runs an action from a button, then shows the result or the problem. */
+/**
+ * Run an action, refresh the page and show a message.
+ * @returns True if the action succeeded
+ */
 async function act(work, done) {
   try {
     await work();
@@ -103,7 +106,7 @@ async function act(work, done) {
   }
 }
 
-// ------------------------------------------------------------------ Dialogs
+// Dialogs
 
 function closeDialogs() {
   for (const dialog of document.querySelectorAll("dialog")) dialog.close();
@@ -113,7 +116,7 @@ function openDialog(title, ...content) {
   const dialog = el("dialog", { "aria-label": title },
     el("div", { class: "stack" }, el("h2", {}, title), ...content.filter(Boolean)));
   dialog.addEventListener("close", () => dialog.remove());
-  // Only a press that starts on the backdrop closes: selecting text and letting go outside doesn't.
+  // Close when clicking outside the dialog. Uses mousedown, because selecting text can end outside it.
   dialog.addEventListener("mousedown", (event) => {
     if (event.target !== dialog) return;
     const box = dialog.getBoundingClientRect();
@@ -125,7 +128,7 @@ function openDialog(title, ...content) {
   return dialog;
 }
 
-/** A dialog with fields and one main button. `submit` gets the values; an error keeps it open. */
+/** Open a dialog with input fields. It stays open if `submit` throws an error. */
 function formDialog(title, fields, action, submit) {
   const problem = el("p", { class: "error", role: "alert" });
   const save = el("button", { class: "primary" }, action);
@@ -160,7 +163,7 @@ function confirmDialog(title, text, action, work) {
       button(action, async () => { if (await act(work)) dialog.close(); }, "danger")));
 }
 
-// ------------------------------------------------------------------ Sign in
+// Sign in
 
 function showSignIn(setupNeeded) {
   signedIn = false;
@@ -213,9 +216,9 @@ $("account").onclick = () => {
       button("Close", () => dialog.close())));
 };
 
-// ------------------------------------------------------------------ Pages
+// Pages
 
-/** "#library/12" is folder 12 in the library, so the browser's back button works. */
+/** Get the current page from the URL, for example "#library/12" for folder 12. */
 function currentPage() {
   const [page, id] = location.hash.slice(1).split("/");
   const folderId = folderById(Number(id)) ? Number(id) : null;
@@ -233,11 +236,11 @@ function render() {
 }
 addEventListener("hashchange", render);
 
-// ------------------------------------------------------------------ Library
+// Library
 
 const uploads = el("div", { class: "uploads", "aria-live": "polite" });
 
-/** Sticks that get this item: chosen for the item itself, or through a folder above it. */
+/** Get the sticks that contain this item, directly or through a parent folder. */
 function sticksWith(kind, item) {
   const above = pathTo(kind === "folder" ? item.parentId : item.folderId).map((folder) => folder.id);
   return sticks.flatMap((stick) => {
@@ -294,7 +297,7 @@ function libraryPage(folderId) {
   page.ondrop = (event) => {
     event.preventDefault();
     page.classList.remove("drop");
-    // A dropped folder arrives as an entry without contents, which would upload as a broken file.
+    // Skip folders, the browser gives them to us as empty files.
     const entries = [...event.dataTransfer.items].filter((item) => item.kind === "file")
       .map((item) => ({ file: item.getAsFile(), isFolder: item.webkitGetAsEntry?.()?.isDirectory }));
     if (entries.some((entry) => entry.isFolder)) toast("Folders can't be dropped yet. Open the folder and drop its files.");
@@ -320,7 +323,7 @@ function folderTile(folder, open) {
       el("span", { class: "small muted" }, count(inside, "item") + (on.length ? ` · ${count(on.length, "stick")}` : ""))));
 }
 
-// Drawing hundreds of designs at once would stall the page, so tiles draw when they scroll into view.
+// Draw previews when they scroll into view, drawing them all at once is slow.
 const lazyArt = new IntersectionObserver((entries) => {
   for (const { isIntersecting, target } of entries) {
     if (!isIntersecting) continue;
@@ -351,7 +354,7 @@ function fileTile(file) {
       el("span", { class: "small muted" }, formatBytes(file.size) + (on.length ? ` · ${count(on.length, "stick")}` : ""))));
 }
 
-/** Checkboxes for which sticks get this item. */
+/** Create checkboxes to choose the sticks for an item. */
 function stickChecks(kind, item) {
   const section = el("section", { class: "part" }, el("h3", {}, "Put on sticks"));
   if (!sticks.length) {
@@ -375,7 +378,7 @@ function stickChecks(kind, item) {
   return section;
 }
 
-/** Every folder as an option, except `without` and what is inside it. */
+/** Open a dialog to move a file or folder. */
 function moveDialog(item, kind) {
   const select = el("select", { "aria-label": "Move to" }, el("option", { value: "" }, "Library (top)"));
   const parent = kind === "folder" ? item.parentId : item.folderId;
@@ -469,7 +472,7 @@ function fileDialog(file) {
   });
 }
 
-/** One at a time: a home connection gains nothing from uploading in parallel. */
+/** Upload files one by one. */
 async function uploadAll(files, folderId) {
   let sent = 0;
   for (const file of files) if (await uploadOne(file, folderId, false)) sent++;
@@ -491,7 +494,7 @@ function uploadOne(file, folderId, replace) {
     return Promise.resolve(false);
   }
   return new Promise((resolve) => {
-    // fetch() can't report upload progress.
+    // Use XMLHttpRequest, because fetch() has no upload progress.
     const request = new XMLHttpRequest();
     const query = new URLSearchParams({ folder: folderId ?? "", name: file.name, ...(replace ? { replace: "1" } : {}) });
     request.open("POST", `/api/files?${query}`);
@@ -524,7 +527,7 @@ function uploadOne(file, folderId, replace) {
   });
 }
 
-// ------------------------------------------------------------------ Sticks
+// Sticks
 
 function sticksPage() {
   return el("div", { class: "stack" },
@@ -595,7 +598,7 @@ function stickCard(stick) {
         el("ul", {}, stick.skipped.map(({ path, reason }) => el("li", {}, `${path}: ${reason}`))))));
 }
 
-/** The whole library as checkboxes. A ticked folder brings along everything in it. */
+/** Open a dialog to choose the files for a stick. */
 function contentsDialog(stick) {
   const chosen = { folder: new Set(stick.folderIds), file: new Set(stick.fileIds) };
   const list = el("div", { class: "checks" });
@@ -674,7 +677,7 @@ function stickDialog(stick) {
       button("Close", () => dialog.close())));
 }
 
-// ------------------------------------------------------------------ Start
+// Start
 
 async function start() {
   const session = await api("GET", "/api/session");
@@ -684,12 +687,12 @@ async function start() {
   await refresh();
 }
 
-// Sticks come and go on their own, so their page keeps itself current.
+// Refresh the sticks page every 5 seconds.
 setInterval(async () => {
   if (!signedIn || document.hidden || currentPage().page !== "sticks" || document.querySelector("dialog")) return;
   try {
     const latest = await api("GET", "/api/sticks");
-    // Redrawing would take the focus and close opened details, so only do it for a real change.
+    // Only render if something changed, because rendering loses the focus.
     const shown = (list) => JSON.stringify(list, (key, value) => (key === "lastSeenAt" ? undefined : value));
     const changed = shown(latest) !== shown(sticks);
     sticks = latest;

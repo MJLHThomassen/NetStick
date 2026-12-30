@@ -224,7 +224,7 @@ function readDesign(name, buffer) {
 }
 
 
-/** The design's edges in 0.1 mm. */
+/** Get the position and size of a design in 0.1 mm. */
 function measure(design) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const block of design.blocks) {
@@ -240,7 +240,7 @@ function measure(design) {
   return { minX, minY, width: maxX - minX, height: maxY - minY };
 }
 
-/** Draws a design centred in a canvas. */
+/** Draw a design in the center of a canvas. */
 function drawDesign(canvas, design) {
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
@@ -262,7 +262,7 @@ function drawDesign(canvas, design) {
   }
 }
 
-/** The preview add-on for embroidery files: see previews.js. */
+/** Preview add-on for embroidery files, see previews.js. */
 export const embroidery = {
   matches: (name) => DESIGN_EXTENSION.test(name),
   async open(name, blob) {

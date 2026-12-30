@@ -195,7 +195,6 @@ test("sticks get shared and separate folders, and follow changes", async () => {
   assert.equal(stick.online, true);
   assert.equal(stick.fileCount, 2);
 
-  // Replace, rename, unassign.
   await s.upload("rose.pes", "a better rose", shared, true);
   await s.call("PATCH", `/api/files/${tulip.id}`, { name: "tulips.pes" });
   await one.sim.sync();
@@ -255,7 +254,7 @@ test("same names are numbered, a base folder is used, and what can't fit is repo
   await sim.sync();
   assert.deepEqual(drive(sim), ["EMB/Embf/Roses/1.jef", "EMB/Embf/roses-2/2.jef"]);
 
-  // One more level goes past the 3 folders a stick can show.
+  // This is 4 folders deep, the maximum is 3.
   const deep = await s.folder("Deep", roses1);
   await s.upload("3.jef", "3", deep);
   const stick = (await s.call("GET", "/api/sticks")).json[0];

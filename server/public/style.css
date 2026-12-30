@@ -57,7 +57,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); f
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .tile { display: flex; flex-direction: column; padding: 0; text-align: left; border-radius: 12px; overflow: hidden; min-width: 0; }
 .tile .art { display: grid; place-items: center; aspect-ratio: 4 / 3; width: 100%; background: var(--soft); color: var(--muted); font-weight: 600; }
-.tile .art.drawn, .preview.drawn { background: #fff; } /* threads and pictures are meant for a light ground */
+.tile .art.drawn, .preview.drawn { background: #fff; } /* previews need a light background */
 .tile canvas { width: 100%; height: 100%; }
 .tile .label { padding: 10px 12px; min-width: 0; width: 100%; }
 .tile .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

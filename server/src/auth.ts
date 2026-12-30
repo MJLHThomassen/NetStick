@@ -10,7 +10,7 @@ const PASSWORD_KEY = "password";
 export const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 export const newToken = (): string => randomBytes(32).toString("base64url");
 
-// No 0/O, 1/I/L: these codes are read from one screen and typed on another.
+// Without 0/O and 1/I/L, because people have to type these codes over.
 const CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export function newCode(): string {
   let code = "";
@@ -21,7 +21,7 @@ export const cleanCode = (input: unknown): string =>
   typeof input === "string" ? input.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
 export const showCode = (code: string): string => `${code.slice(0, 4)}-${code.slice(4)}`;
 
-/** Slows down guessing: after too many failures an address has to wait. */
+/** Block an address after too many wrong passwords or codes. */
 export class FailureLimiter {
   #failures = new Map<string, { count: number; until: number }>();
   #max: number;
@@ -67,8 +67,8 @@ export class Auth {
   }
 
   /**
-   * True until a password is chosen. A server on the internet can be found before its owner
-   * opens it, so choosing the password takes a code that only the server's log shows.
+   * Check if a password still has to be chosen. If so, a setup code is written to the log.
+   * The code prevents strangers from claiming a new server that is on the internet.
    */
   setupNeeded(): boolean {
     if (this.#passwordHash() !== null) return false;
@@ -83,7 +83,7 @@ export class Auth {
     if (!this.setupNeeded()) throw new HttpError(409, "NetStick is already set up.");
     if (cleanCode(code) !== this.#setupCode) throw new HttpError(403, "That setup code isn't right.");
     const hash = await hashPassword(password);
-    // Hashing takes a moment: someone else may have finished the setup meanwhile.
+    // Check again, someone else can finish the setup while the password is hashed.
     if (!this.setupNeeded()) throw new HttpError(409, "NetStick is already set up.");
     this.#savePassword(hash);
     this.#setupCode = null;
@@ -97,7 +97,7 @@ export class Auth {
     return timingSafeEqual(actual, Buffer.from(hash!, "hex"));
   }
 
-  /** Also signs out every browser. */
+  /** Change the password and sign out all browsers. */
   async changePassword(password: unknown): Promise<void> {
     this.#savePassword(await hashPassword(password));
     this.#db.exec("DELETE FROM sessions");
@@ -125,7 +125,7 @@ export class Auth {
   }
 }
 
-/** Forgets the password, so the next visit starts the setup again. Files and sticks stay. */
+/** Remove the password, so the setup starts again. */
 export function forgetPassword(db: DatabaseSync): void {
   db.prepare("DELETE FROM settings WHERE key = ?").run(PASSWORD_KEY);
   db.exec("DELETE FROM sessions");

@@ -15,5 +15,5 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 
 await app.listen({ port: config.port, host: config.host });
 console.log(`NetStick is listening on port ${config.port}`);
-// Asking prints the setup code at startup, so it is in the log before anyone opens the page.
+// Print the setup code if there is no password yet.
 await app.inject("/api/session");

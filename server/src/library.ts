@@ -28,8 +28,8 @@ const FILE_COLUMNS = 'id, folder_id AS "folderId", name, size, sha256, updated_a
 const FOLDER_COLUMNS = 'id, parent_id AS "parentId", name';
 
 /**
- * The file library. Folders and names live in the database; contents are stored once per
- * distinct content, under their SHA-256, so renaming and moving never touch the disk.
+ * The file library. Names and folders are in the database, contents are on disk.
+ * Contents are stored by their SHA-256, so identical files are stored once.
  */
 export class Library {
   #db: DatabaseSync;
@@ -42,7 +42,7 @@ export class Library {
     this.#tempDir = join(dataDir, "incoming");
     mkdirSync(this.#blobDir, { recursive: true });
     mkdirSync(this.#tempDir, { recursive: true });
-    // Leftovers of uploads that a restart cut off.
+    // Remove unfinished uploads from before a restart.
     for (const name of readdirSync(this.#tempDir)) rmSync(join(this.#tempDir, name), { force: true });
   }
 
@@ -125,7 +125,7 @@ export class Library {
     this.#dropBlobIfUnused(sha256);
   }
 
-  /** Receives a file completely before anything in the library changes. */
+  /** Add an uploaded file. The library only changes when the upload is complete. */
   async addFile(
     source: Readable,
     options: { folderId: number | null; name: unknown; replace: boolean; maxBytes: number; expectedBytes?: number },
@@ -152,11 +152,11 @@ export class Library {
       if (options.expectedBytes !== undefined && size !== options.expectedBytes) {
         throw new HttpError(400, "The upload was cut off. Try again.");
       }
-      // The database must never point at contents that a power cut could still lose.
+      // Write to disk before updating the database, in case the power goes out.
       const handle = await open(temp, "r+");
       await handle.sync().finally(() => handle.close());
 
-      // From here on nothing awaits, so no other request can get in between.
+      // Don't use await below, another request could change the library in between.
       const old = this.#checkUploadTarget(options.folderId, name, options.replace);
       const sha256 = hash.digest("hex");
       mkdirSync(join(this.#blobDir, sha256.slice(0, 2)), { recursive: true });
@@ -180,7 +180,10 @@ export class Library {
     }
   }
 
-  /** Returns the file that this upload would replace, if any. */
+  /**
+   * Check if a file can be uploaded to this folder.
+   * @returns The file it replaces, or null if there is none
+   */
   #checkUploadTarget(folderId: number | null, name: string, replace: boolean): LibraryFile | null {
     if (folderId !== null) this.folder(folderId);
     const row = this.#db

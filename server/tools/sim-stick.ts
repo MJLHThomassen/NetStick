@@ -1,9 +1,11 @@
-// A stick without the hardware: pairs with a server and keeps a folder in step with it.
-// It follows docs/sync-protocol.md the way the firmware should, so it doubles as its reference.
+// Simulated stick that syncs a folder with the server, see docs/sync-protocol.md.
 //
-//   node tools/sim-stick.ts http://localhost:8080 ./my-stick ABCD-EFGH   (first time, with a pairing code)
-//   node tools/sim-stick.ts http://localhost:8080 ./my-stick             (later)
-//   add --once to sync a single time and stop
+// First time, with a pairing code:
+//   node tools/sim-stick.ts http://localhost:8080 ./my-stick ABCD-EFGH
+// After that:
+//   node tools/sim-stick.ts http://localhost:8080 ./my-stick
+//
+// Use --once to stop after one sync.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,7 +14,7 @@ import { fileURLToPath } from "node:url";
 interface State {
   token: string;
   etag: string | null;
-  /** path -> SHA-256 of every file that sync put on the drive. Files not listed here are never touched. */
+  /** SHA-256 per path of the files from the server. Other files on the drive belong to the user. */
   files: Record<string, string>;
 }
 
@@ -68,7 +70,10 @@ export class SimStick {
     return answer.name;
   }
 
-  /** One round: returns what changed, or null when the server had nothing new. */
+  /**
+   * Sync the stick with the server.
+   * @returns Changes, or null if there are none
+   */
   async sync(): Promise<{ added: string[]; removed: string[] } | null> {
     const response = await this.#fetch("/api/device/manifest", {
       headers: this.#state.etag ? { "if-none-match": this.#state.etag } : {},
@@ -76,7 +81,7 @@ export class SimStick {
     if (response.status === 304) return null;
     if (!response.ok) throw new Error(`The server answered ${response.status}`);
     const [header, ...entries] = (await response.text()).trimEnd().split("\n").map((line) => JSON.parse(line));
-    // A cut-off list must not look like "everything else was unassigned".
+    // With an incomplete list we would delete files that are still assigned.
     if (header.netstick !== 1 || header.files !== entries.length) throw new Error("The file list arrived incomplete");
     this.pollSeconds = header.pollSeconds;
 
@@ -84,7 +89,7 @@ export class SimStick {
     const added: string[] = [];
     const removed: string[] = [];
     try {
-      // Remove first: it makes room, and clears the way when a file turns into a folder.
+      // Remove files first to make room for new ones.
       for (const path of Object.keys(this.#state.files)) {
         if (wanted.has(path)) continue;
         this.#remove(path);
@@ -94,7 +99,7 @@ export class SimStick {
         const target = join(this.drive, file.path);
         if (this.#state.files[file.path] === file.sha256 && existsSync(target)) continue;
         if (existsSync(target) && !(file.path in this.#state.files)) {
-          // Someone put this file here by hand. Only take it over when it is the same file.
+          // The user put this file here. Don't overwrite it, unless it is the same file.
           if (statSync(target).isDirectory() || digest(readFileSync(target)) !== file.sha256) {
             throw new Error(`${file.path} is already on the stick and wasn't put there by NetStick`);
           }
@@ -130,7 +135,7 @@ export class SimStick {
     rmSync(join(this.drive, path), { force: true });
     delete this.#state.files[path];
     this.#save();
-    // Tidy up folders that this left empty, but nothing with other files in it.
+    // Remove empty folders.
     for (let dir = dirname(path); dir !== "."; dir = dirname(dir)) {
       const full = join(this.drive, dir);
       if (!existsSync(full)) continue;

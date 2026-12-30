@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-// Each entry upgrades the database by one version. Never edit one that has shipped: add another.
+// Each entry upgrades the database by one version. Don't edit released entries, add a new one.
 const MIGRATIONS = [
   `
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;

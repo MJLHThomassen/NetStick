@@ -1,10 +1,8 @@
-// Each add-on teaches the dashboard to show one kind of file:
+// File previews. To support another file type, add an object with these functions to ADDONS:
 //
-//   matches(name)      whether the add-on handles this file name
-//   open(name, blob)   null when the file can't be read, otherwise any of
+//   matches(name)      Check if this add-on can open the file
+//   open(name, blob)   Open the file. Returns null if that fails, or an object with any of:
 //     { draw(canvas), text, facts: [[label, value], ...], colors: ["#rrggbb", ...] }
-//
-// To support another machine's files, write an add-on and list it here.
 import { embroidery } from "./designs.js";
 
 const IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp" };
@@ -44,7 +42,10 @@ export const canPreview = (file) => file.size > 0 && file.size <= MAX_PREVIEW_BY
 
 const cache = new Map();
 
-/** Previews are kept by contents, so a renamed file isn't fetched again. */
+/**
+ * Open the preview of a file.
+ * @returns The preview, or null if the file can't be read
+ */
 export function openPreview(file) {
   const key = `${file.sha256}.${extension(file.name)}`;
   if (!cache.has(key)) {

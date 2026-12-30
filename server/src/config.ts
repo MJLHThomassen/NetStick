@@ -3,9 +3,9 @@ export interface Config {
   host: string;
   dataDir: string;
   maxUploadBytes: number;
-  /** How many reverse proxies sit in front of the server (0 = none). */
+  /** Number of reverse proxies in front of the server. */
   trustProxyHops: number;
-  /** How often sticks are told to check for changes. */
+  /** Time between two syncs of a stick. */
   pollSeconds: number;
 }
 
