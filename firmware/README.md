@@ -37,7 +37,7 @@ This also removes the saved Wi-Fi network and pairing. Files on the SD card are 
 - The stick asks the server for changes every 30 seconds.
 - During an update the machine can't use the drive. The stick only starts when the machine has not used the drive for 10 seconds. Don't start an update while the machine is stitching from the drive.
 - After an update the stick disconnects and connects again, so the machine reads the new files. On some machines you have to open the USB menu again.
-- Your own files on the drive are never changed or removed. If one has the same name as a file from the server, the dashboard shows an error.
+- Your own files on the drive are never changed or removed. If one has the same name as a file from the server, the dashboard shows an error. After you fix it, press the button on the stick to sync again.
 - If you delete a synced file on the machine, it comes back with the next change on the server.
 - The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
 - The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.

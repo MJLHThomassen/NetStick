@@ -48,6 +48,7 @@ static const char *TAG = "sync";
 #define FULL_SIZE    (sizeof STORAGE_MOUNT + 1 + PATH_BYTES)
 #define RETRY_MIN_S  30
 #define RETRY_MAX_S  600
+#define RETRY_FILE_S (6 * 3600) // for a file that doesn't fit or has the name of another file
 
 typedef struct {
     char path[PATH_BYTES + 1];
@@ -76,6 +77,7 @@ static int s_poll_seconds = 30;
 static char s_failed_revision[65];
 static int64_t s_retry_at;
 static int s_retry_seconds;
+static bool s_file_problem; // the last update only failed because of some files
 
 // ---- State
 
@@ -680,6 +682,7 @@ static result_t update_file(const file_t *file, const synced_t *synced, char *er
  */
 static bool update_drive(header_t *header, char *error, size_t error_size)
 {
+    s_file_problem = false;
     strlcpy(error, "The stick can't write to its drive.", error_size);
     download_t to = {.file = open_file(MANIFEST, "wb"), .room = 8 * 1024 * 1024};
     if (!to.file) {
@@ -745,6 +748,7 @@ static bool update_drive(header_t *header, char *error, size_t error_size)
         fclose(list);
     }
     free(synced);
+    s_file_problem = ok && problems > 0;
     ok = ok && problems == 0;
     if (ok) {
         ok = save_list(etag, header->revision);
@@ -861,7 +865,10 @@ static void update_failed(const char *revision, const char *error)
     } else if (s_retry_seconds < RETRY_MAX_S) {
         s_retry_seconds *= 2;
     }
-    s_retry_at = esp_timer_get_time() + s_retry_seconds * 1000000LL;
+    // Trying again takes the drive away from the machine, and doesn't help until the user does something.
+    const int seconds = s_file_problem ? RETRY_FILE_S : s_retry_seconds;
+    s_retry_at = esp_timer_get_time() + seconds * 1000000LL;
+    s_file_problem = false;
     set_state(SYNC_FAILED, "%s", error);
     report(error);
 }
