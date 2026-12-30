@@ -17,7 +17,7 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 
 - Upload any type of file and organise them in folders.
 - See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. Images and text files have previews too.
-- Use several sticks. A folder can be on one stick or on more.
+- Use several sticks. Choose the files and folders for each stick, or mirror the whole server to it.
 - Drag files and folders to move them.
 - Undo a delete. Deleted files are kept for 30 days.
 - Changes to your files are synced to the sticks automatically.
@@ -83,7 +83,7 @@ docker compose exec netstick node src/reset-password.ts
 
 ## File names
 
-USB sticks use the FAT file system, which has some rules for names. You can't use `\ / : * ? " < > |`, and `Rose.pes` and `rose.pes` count as the same name. Files can be at most 3 folders deep, with a path of up to 95 bytes. The dashboard shows which files can't be synced.
+USB sticks use the FAT file system, which has some rules for names. You can't use `\ / : * ? " < > |`, and `Rose.pes` and `rose.pes` count as the same name. A stick has the same folders as your library. Files can be at most 3 folders deep, with a path of up to 95 bytes. The dashboard shows which files can't be synced.
 
 ## Development
 

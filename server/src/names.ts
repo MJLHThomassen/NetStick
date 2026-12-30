@@ -9,8 +9,8 @@ const FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f\u007f]/;
 export const MAX_PATH_BYTES = 95;
 /** Maximum number of path parts on a stick: 3 folders and the file name. */
 export const MAX_PATH_PARTS = 4;
-/** Names that are used by the stick itself. */
-const STICK_OWN_FILES = new Set(["device-info.txt", "system volume information"]);
+/** Names at the top of the drive that are used by the stick itself. */
+const STICK_OWN_NAMES = /^(device-info\.txt$|system volume information$|netstick\.)/;
 
 /** Get the key to compare names with. FAT ignores case, so "Rose.pes" and "ROSE.PES" are the same. */
 export const nameKey = (name: string): string => name.normalize("NFC").toLowerCase();
@@ -46,7 +46,7 @@ export function pathProblem(path: string): string | null {
   const parts = path.split("/");
   if (parts.length > MAX_PATH_PARTS) return "More than 3 folders deep.";
   if (Buffer.byteLength(path) > MAX_PATH_BYTES) return `Path is longer than ${MAX_PATH_BYTES} characters.`;
-  if (STICK_OWN_FILES.has(nameKey(parts[0]!))) return "This name is used by the stick itself.";
+  if (STICK_OWN_NAMES.test(nameKey(parts[0]!))) return "This name is used by the stick itself.";
   return null;
 }
 
