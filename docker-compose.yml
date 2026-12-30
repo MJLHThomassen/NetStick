@@ -2,6 +2,8 @@ services:
   netstick:
     build: ./server
     image: netstick
+    # The image is built from this repository, it can't be downloaded.
+    pull_policy: build
     container_name: netstick
     init: true
     restart: unless-stopped

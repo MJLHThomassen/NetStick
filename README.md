@@ -42,6 +42,17 @@ docker compose up -d --build
 docker compose logs netstick    # shows the setup code
 ```
 
+### Update
+
+In Portainer, open the stack and choose **Pull and redeploy**. On the command line:
+
+```sh
+git pull
+docker compose up -d
+```
+
+This builds the new version. Your files and sticks are kept.
+
 ### Settings
 
 Set these as environment variables in Portainer, or in a `.env` file next to `docker-compose.yml`.
