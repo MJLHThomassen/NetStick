@@ -11,6 +11,7 @@ interface StickRow {
   id: number;
   name: string;
   base_path: string;
+  root: number;
   token_hash: string | null;
   board: string | null;
   firmware: string | null;
@@ -36,6 +37,13 @@ export interface Manifest {
   skipped: { path: string; reason: string }[];
 }
 
+/** What is on a stick. `root` stands for all files that are not in a folder. */
+interface Assigned {
+  root: boolean;
+  folderIds: number[];
+  fileIds: number[];
+}
+
 export class Sticks {
   #db: DatabaseSync;
   #library: Library;
@@ -53,16 +61,17 @@ export class Sticks {
     return row as unknown as StickRow;
   }
 
-  #assigned(stickId: number): { folderIds: number[]; fileIds: number[] } {
+  #assigned(row: StickRow): Assigned {
     return {
+      root: row.root === 1,
       folderIds: this.#db
-        .prepare("SELECT folder_id AS id FROM stick_folders WHERE stick_id = ? ORDER BY id")
-        .all(stickId)
-        .map((row) => Number(row.id)),
+        .prepare("SELECT id FROM stick_folders JOIN folders ON id = folder_id WHERE stick_id = ? AND trash_id IS NULL ORDER BY id")
+        .all(row.id)
+        .map((item) => Number(item.id)),
       fileIds: this.#db
-        .prepare("SELECT file_id AS id FROM stick_files WHERE stick_id = ? ORDER BY id")
-        .all(stickId)
-        .map((row) => Number(row.id)),
+        .prepare("SELECT id FROM stick_files JOIN files ON id = file_id WHERE stick_id = ? AND trash_id IS NULL ORDER BY id")
+        .all(row.id)
+        .map((item) => Number(item.id)),
     };
   }
 
@@ -77,7 +86,7 @@ export class Sticks {
   }
 
   #describe(row: StickRow, library: { folders: Folder[]; files: LibraryFile[] }) {
-    const assigned = this.#assigned(row.id);
+    const assigned = this.#assigned(row);
     const manifest = buildManifest(row.base_path, assigned, library);
     return {
       id: row.id,
@@ -137,6 +146,13 @@ export class Sticks {
     return this.get(id);
   }
 
+  /** Choose if the files that are not in a folder go on this stick. */
+  assignRoot(id: number, on: boolean) {
+    this.#row(id);
+    this.#db.prepare("UPDATE sticks SET root = ? WHERE id = ?").run(on ? 1 : 0, id);
+    return this.get(id);
+  }
+
   /** Create a new pairing code. The old pairing works until the new code is used. */
   newPairCode(id: number): { pairCode: string; pairExpiresAt: number } {
     this.#row(id);
@@ -181,7 +197,8 @@ export class Sticks {
 
   manifest(id: number): Manifest {
     const library = { folders: this.#library.folders(), files: this.#library.files() };
-    return buildManifest(this.#row(id).base_path, this.#assigned(id), library);
+    const row = this.#row(id);
+    return buildManifest(row.base_path, this.#assigned(row), library);
   }
 
   report(
@@ -202,7 +219,7 @@ export class Sticks {
 /** Create the list of files that belong on a stick, with their paths. */
 export function buildManifest(
   basePath: string,
-  assigned: { folderIds: number[]; fileIds: number[] },
+  assigned: Assigned,
   library: { folders: Folder[]; files: LibraryFile[] },
 ): Manifest {
   const folders = new Map(library.folders.map((folder) => [folder.id, folder]));
@@ -243,7 +260,8 @@ export function buildManifest(
     if (folder && !covered(folder.parentId)) addTree(id, prefix + freeName(folder.name, false));
   }
   for (const file of library.files) {
-    if (assigned.fileIds.includes(file.id) && !covered(file.folderId)) add(prefix + freeName(file.name, true), file);
+    const chosenHere = assigned.fileIds.includes(file.id) || (assigned.root && file.folderId === null);
+    if (chosenHere && !covered(file.folderId)) add(prefix + freeName(file.name, true), file);
   }
 
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

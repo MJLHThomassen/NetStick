@@ -11,6 +11,7 @@ import { HttpError } from "./errors.ts";
 import { Library } from "./library.ts";
 import { Sticks } from "./sticks.ts";
 
+const TRASH_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = "netstick_session";
 const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
 
@@ -60,7 +61,13 @@ export async function buildApp(
     trustProxy: (_address, hop) => hop < config.trustProxyHops,
     bodyLimit: 64 * 1024,
   });
-  app.addHook("onClose", () => db.close());
+  const cleanTrash = () => library.emptyTrash(Date.now() - TRASH_MS);
+  cleanTrash();
+  const trashTimer = setInterval(cleanTrash, 60 * 60 * 1000).unref();
+  app.addHook("onClose", () => {
+    clearInterval(trashTimer);
+    db.close();
+  });
   await app.register(cookie);
   app.decorateRequest("stickId", 0);
 
@@ -180,10 +187,9 @@ export async function buildApp(
           parentId: parentId === undefined ? undefined : parentFrom(parentId),
         });
       });
-      signedIn.delete<{ Params: { id: string } }>("/api/folders/:id", async (request, reply) => {
-        library.deleteFolder(idFrom(request.params.id));
-        return reply.code(204).send();
-      });
+      signedIn.delete<{ Params: { id: string } }>("/api/folders/:id", async (request) => ({
+        trashId: library.deleteFolder(idFrom(request.params.id)),
+      }));
 
       signedIn.post<{ Querystring: Record<string, string> }>(
         "/api/files",
@@ -217,10 +223,18 @@ export async function buildApp(
           folderId: folderId === undefined ? undefined : parentFrom(folderId),
         });
       });
-      signedIn.delete<{ Params: { id: string } }>("/api/files/:id", async (request, reply) => {
-        library.deleteFile(idFrom(request.params.id));
+      signedIn.delete<{ Params: { id: string } }>("/api/files/:id", async (request) => ({
+        trashId: library.deleteFile(idFrom(request.params.id)),
+      }));
+
+      signedIn.get("/api/trash", async () => library.trash());
+      signedIn.delete("/api/trash", async (_request, reply) => {
+        library.emptyTrash(Infinity);
         return reply.code(204).send();
       });
+      signedIn.post<{ Params: { id: string } }>("/api/trash/:id/restore", async (request) =>
+        library.restore(idFrom(request.params.id)),
+      );
 
       signedIn.get("/api/sticks", async () => sticks.list());
       signedIn.post("/api/sticks", async (request, reply) => reply.code(201).send(sticks.create(body(request).name)));
@@ -233,6 +247,12 @@ export async function buildApp(
       });
       signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/pair-code", async (request) =>
         sticks.newPairCode(idFrom(request.params.id)),
+      );
+      signedIn.put<{ Params: { id: string } }>("/api/sticks/:id/root", async (request) =>
+        sticks.assignRoot(idFrom(request.params.id), true),
+      );
+      signedIn.delete<{ Params: { id: string } }>("/api/sticks/:id/root", async (request) =>
+        sticks.assignRoot(idFrom(request.params.id), false),
       );
       for (const kind of ["folder", "file"] as const) {
         const url = `/api/sticks/:id/${kind}s/:item`;

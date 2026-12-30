@@ -7,7 +7,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { cleanName, nameKey } from "./names.ts";
+import { cleanName, nameKey, numberedName } from "./names.ts";
 
 export interface Folder {
   id: number;
@@ -22,6 +22,15 @@ export interface LibraryFile {
   size: number;
   sha256: string;
   updatedAt: number;
+}
+
+export interface TrashItem {
+  id: number;
+  kind: "folder" | "file";
+  name: string;
+  deletedAt: number;
+  fileCount: number;
+  bytes: number;
 }
 
 const FILE_COLUMNS = 'id, folder_id AS "folderId", name, size, sha256, updated_at AS "updatedAt"';
@@ -47,21 +56,21 @@ export class Library {
   }
 
   folders(): Folder[] {
-    return this.#db.prepare(`SELECT ${FOLDER_COLUMNS} FROM folders ORDER BY id`).all() as unknown as Folder[];
+    return this.#db.prepare(`SELECT ${FOLDER_COLUMNS} FROM folders WHERE trash_id IS NULL ORDER BY id`).all() as unknown as Folder[];
   }
 
   files(): LibraryFile[] {
-    return this.#db.prepare(`SELECT ${FILE_COLUMNS} FROM files ORDER BY id`).all() as unknown as LibraryFile[];
+    return this.#db.prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE trash_id IS NULL ORDER BY id`).all() as unknown as LibraryFile[];
   }
 
   folder(id: number): Folder {
-    const row = this.#db.prepare(`SELECT ${FOLDER_COLUMNS} FROM folders WHERE id = ?`).get(id);
+    const row = this.#db.prepare(`SELECT ${FOLDER_COLUMNS} FROM folders WHERE id = ? AND trash_id IS NULL`).get(id);
     if (!row) throw new HttpError(404, "This folder doesn't exist anymore.");
     return row as unknown as Folder;
   }
 
   file(id: number): LibraryFile {
-    const row = this.#db.prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE id = ?`).get(id);
+    const row = this.#db.prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE id = ? AND trash_id IS NULL`).get(id);
     if (!row) throw new HttpError(404, "This file doesn't exist anymore.");
     return row as unknown as LibraryFile;
   }
@@ -94,17 +103,21 @@ export class Library {
     return this.folder(id);
   }
 
-  deleteFolder(id: number): void {
+  /**
+   * Move a folder and everything in it to the trash.
+   * @returns The trash id, to restore it
+   */
+  deleteFolder(id: number): number {
     this.folder(id);
-    const inside = this.#db
-      .prepare(
-        `WITH RECURSIVE tree(id) AS (
-           SELECT ? UNION ALL SELECT folders.id FROM folders JOIN tree ON folders.parent_id = tree.id)
-         SELECT DISTINCT sha256 FROM files WHERE folder_id IN tree`,
-      )
-      .all(id);
-    this.#db.prepare("DELETE FROM folders WHERE id = ?").run(id);
-    for (const row of inside) this.#dropBlobIfUnused(String(row.sha256));
+    return transaction(this.#db, () => {
+      const trashId = this.#newTrash("folder", id);
+      const tree = `WITH RECURSIVE tree(id) AS (
+        SELECT ? UNION ALL
+        SELECT folders.id FROM folders JOIN tree ON folders.parent_id = tree.id WHERE folders.trash_id IS NULL)`;
+      this.#db.prepare(`${tree} UPDATE files SET trash_id = ? WHERE trash_id IS NULL AND folder_id IN tree`).run(id, trashId);
+      this.#db.prepare(`${tree} UPDATE folders SET trash_id = ? WHERE id IN tree`).run(id, trashId);
+      return trashId;
+    });
   }
 
   updateFile(id: number, change: { name?: unknown; folderId?: number | null }): LibraryFile {
@@ -119,10 +132,71 @@ export class Library {
     return this.file(id);
   }
 
-  deleteFile(id: number): void {
-    const { sha256 } = this.file(id);
-    this.#db.prepare("DELETE FROM files WHERE id = ?").run(id);
-    this.#dropBlobIfUnused(sha256);
+  /**
+   * Move a file to the trash.
+   * @returns The trash id, to restore it
+   */
+  deleteFile(id: number): number {
+    this.file(id);
+    return transaction(this.#db, () => {
+      const trashId = this.#newTrash("file", id);
+      this.#db.prepare("UPDATE files SET trash_id = ? WHERE id = ?").run(trashId, id);
+      return trashId;
+    });
+  }
+
+  #newTrash(kind: TrashItem["kind"], itemId: number): number {
+    const { lastInsertRowid } = this.#db
+      .prepare("INSERT INTO trash (kind, item_id, deleted_at) VALUES (?, ?, ?)")
+      .run(kind, itemId, Date.now());
+    return Number(lastInsertRowid);
+  }
+
+  /** List the deleted items, newest first. */
+  trash(): TrashItem[] {
+    return this.#db
+      .prepare(
+        `SELECT trash.id, kind, deleted_at AS "deletedAt",
+           CASE kind WHEN 'folder' THEN (SELECT name FROM folders WHERE id = item_id)
+                     ELSE (SELECT name FROM files WHERE id = item_id) END AS name,
+           (SELECT count(*) FROM files WHERE trash_id = trash.id) AS "fileCount",
+           (SELECT ifnull(sum(size), 0) FROM files WHERE trash_id = trash.id) AS bytes
+         FROM trash ORDER BY trash.id DESC`,
+      )
+      .all() as unknown as TrashItem[];
+  }
+
+  /**
+   * Put a deleted item back. It goes to the top of the library if its folder is gone,
+   * and gets a number if its name is taken.
+   */
+  restore(trashId: number): { kind: TrashItem["kind"]; id: number; name: string } {
+    const row = this.#db.prepare("SELECT kind, item_id FROM trash WHERE id = ?").get(trashId);
+    if (!row) throw new HttpError(404, "This item was deleted for good.");
+    const kind = row.kind as TrashItem["kind"];
+    const id = Number(row.item_id);
+    const [table, parentColumn] = kind === "folder" ? ["folders", "parent_id"] : ["files", "folder_id"];
+    return transaction(this.#db, () => {
+      const item = this.#db.prepare(`SELECT name, ${parentColumn} AS parent FROM ${table} WHERE id = ?`).get(id)!;
+      const parentExists = this.#db.prepare("SELECT 1 FROM folders WHERE id = ? AND trash_id IS NULL").get(item.parent ?? 0);
+      const parentId = parentExists ? Number(item.parent) : null;
+      let name = String(item.name);
+      for (let n = 2; this.#nameTaken(parentId, name); n++) name = numberedName(String(item.name), n, kind === "file");
+      this.#db
+        .prepare(`UPDATE ${table} SET ${parentColumn} = ?, name = ?, name_key = ? WHERE id = ?`)
+        .run(parentId, name, nameKey(name), id);
+      this.#db.prepare("UPDATE folders SET trash_id = NULL WHERE trash_id = ?").run(trashId);
+      this.#db.prepare("UPDATE files SET trash_id = NULL WHERE trash_id = ?").run(trashId);
+      this.#db.prepare("DELETE FROM trash WHERE id = ?").run(trashId);
+      return { kind, id, name };
+    });
+  }
+
+  /** Delete the items for good that were moved to the trash before this time. */
+  emptyTrash(before: number): void {
+    const contents = this.#db.prepare("SELECT DISTINCT sha256 FROM files WHERE trash_id IS NOT NULL").all();
+    const { changes } = this.#db.prepare("DELETE FROM trash WHERE deleted_at < ?").run(before);
+    if (changes) for (const row of contents) this.#dropBlobIfUnused(String(row.sha256));
   }
 
   /** Add an uploaded file. The library only changes when the upload is complete. */
@@ -187,21 +261,25 @@ export class Library {
   #checkUploadTarget(folderId: number | null, name: string, replace: boolean): LibraryFile | null {
     if (folderId !== null) this.folder(folderId);
     const row = this.#db
-      .prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE ifnull(folder_id, 0) = ? AND name_key = ?`)
+      .prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE ifnull(folder_id, 0) = ? AND name_key = ? AND trash_id IS NULL`)
       .get(folderId ?? 0, nameKey(name)) as unknown as LibraryFile | undefined;
     this.#checkFree(folderId, name, replace && row ? { fileId: row.id } : {});
     return row ?? null;
   }
 
   #checkFree(parentId: number | null, name: string, except: { fileId?: number; folderId?: number }): void {
-    const taken = this.#db
+    if (this.#nameTaken(parentId, name, except)) throw new HttpError(409, `"${name}" already exists in this folder.`);
+  }
+
+  #nameTaken(parentId: number | null, name: string, except: { fileId?: number; folderId?: number } = {}): boolean {
+    const row = this.#db
       .prepare(
-        `SELECT 1 FROM folders WHERE ifnull(parent_id, 0) = :parent AND name_key = :key AND id <> :folder
+        `SELECT 1 FROM folders WHERE trash_id IS NULL AND ifnull(parent_id, 0) = :parent AND name_key = :key AND id <> :folder
          UNION ALL
-         SELECT 1 FROM files WHERE ifnull(folder_id, 0) = :parent AND name_key = :key AND id <> :file`,
+         SELECT 1 FROM files WHERE trash_id IS NULL AND ifnull(folder_id, 0) = :parent AND name_key = :key AND id <> :file`,
       )
       .get({ parent: parentId ?? 0, key: nameKey(name), folder: except.folderId ?? 0, file: except.fileId ?? 0 });
-    if (taken) throw new HttpError(409, `"${name}" already exists in this folder.`);
+    return row !== undefined;
   }
 
   #dropBlobIfUnused(sha256: string): void {

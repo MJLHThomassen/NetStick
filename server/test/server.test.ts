@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { buildApp } from "../src/app.ts";
+import { openDatabase } from "../src/db.ts";
+import { Library } from "../src/library.ts";
+import { Sticks } from "../src/sticks.ts";
 import { SimStick } from "../tools/sim-stick.ts";
 
 const PASSWORD = "correct horse battery";
@@ -96,6 +100,8 @@ test("private routes need a session", async () => {
     ["POST", "/api/files?name=a"], ["GET", "/api/files/1/content"], ["PATCH", "/api/files/1"], ["DELETE", "/api/files/1"],
     ["GET", "/api/sticks"], ["POST", "/api/sticks"], ["PATCH", "/api/sticks/1"], ["DELETE", "/api/sticks/1"],
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
+    ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
+    ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
     ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"],
   ] as const) {
     assert.equal((await s.call(method, path)).status, 401, `${method} ${path}`);
@@ -152,6 +158,8 @@ test("upload, replace and delete files", async () => {
   await s.call("DELETE", `/api/files/${first.json.id}`);
   assert.equal((await s.call("GET", `/api/files/${copy.json.id}/content`)).text, "two", "still used by the copy");
   await s.call("DELETE", `/api/files/${copy.json.id}`);
+  assert.equal(s.blobs(), 2, "deleted files are kept in the trash");
+  assert.equal((await s.call("DELETE", "/api/trash")).status, 204);
   assert.equal(s.blobs(), 1);
   assert.deepEqual(readdirSync(join(s.dataDir, "incoming")), []);
 });
@@ -165,9 +173,106 @@ test("move and delete folders", async () => {
   assert.equal((await s.call("PATCH", `/api/folders/${a}`, { parentId: a })).status, 400);
   assert.equal((await s.call("PATCH", `/api/folders/${b}`, { parentId: null, name: "B2" })).json.name, "B2");
   assert.equal((await s.call("PATCH", `/api/folders/${b}`, { parentId: a })).status, 200);
-  assert.equal((await s.call("DELETE", `/api/folders/${a}`)).status, 204);
+  assert.equal((await s.call("DELETE", `/api/folders/${a}`)).status, 200);
   assert.deepEqual((await s.call("GET", "/api/library")).json.files, []);
+  await s.call("DELETE", "/api/trash");
   assert.equal(s.blobs(), 0);
+});
+
+test("restore a deleted folder with its files and sticks", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  const b = await s.folder("b", a);
+  await s.upload("deep.pes", "deep", b);
+  const early = (await s.upload("early.pes", "early", b)).json;
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/folders/${a}`);
+  await s.call("DELETE", `/api/files/${early.id}`);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["a/b/deep.pes"]);
+
+  const { trashId } = (await s.call("DELETE", `/api/folders/${a}`)).json;
+  await sim.sync();
+  assert.deepEqual(drive(sim), []);
+  assert.deepEqual((await s.call("GET", "/api/sticks")).json[0].folderIds, []);
+  const [folder, file] = (await s.call("GET", "/api/trash")).json;
+  assert.deepEqual([folder.name, folder.kind, folder.fileCount, folder.bytes], ["a", "folder", 1, 4]);
+  assert.equal(file.name, "early.pes");
+
+  assert.deepEqual((await s.call("POST", `/api/trash/${trashId}/restore`)).json, { kind: "folder", id: a, name: "a" });
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["a/b/deep.pes"], "the file that was deleted earlier stays deleted");
+  assert.equal((await s.call("POST", `/api/trash/${trashId}/restore`)).status, 404);
+  await s.call("POST", `/api/trash/${file.id}/restore`);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["a/b/deep.pes", "a/b/early.pes"]);
+});
+
+test("restore when the name is taken or the folder is gone", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  const one = (await s.upload("rose.pes", "one", a)).json;
+  const first = (await s.call("DELETE", `/api/files/${one.id}`)).json.trashId;
+  assert.equal((await s.upload("rose.pes", "two", a)).status, 201, "the name is free again");
+  assert.equal((await s.call("POST", `/api/trash/${first}/restore`)).json.name, "rose-2.pes");
+  const second = (await s.call("DELETE", `/api/files/${one.id}`)).json.trashId;
+  await s.call("DELETE", `/api/folders/${a}`);
+  await s.call("POST", `/api/trash/${second}/restore`);
+  const { files } = (await s.call("GET", "/api/library")).json;
+  assert.deepEqual(files.map((file: any) => [file.name, file.folderId]), [["rose-2.pes", null]]);
+  await s.call("DELETE", "/api/trash");
+  assert.equal((await s.call("GET", `/api/files/${one.id}/content`)).text, "one");
+  assert.equal(s.blobs(), 1);
+});
+
+test("deleted files are removed after 30 days", async () => {
+  const s = await startServer();
+  const old = (await s.upload("old.pes", "old")).json;
+  const recent = (await s.upload("recent.pes", "recent")).json;
+  await s.call("DELETE", `/api/files/${old.id}`);
+  await s.call("DELETE", `/api/files/${recent.id}`);
+  const db = new DatabaseSync(join(s.dataDir, "netstick.db"));
+  db.prepare("UPDATE trash SET deleted_at = ? WHERE item_id = ?").run(Date.now() - 31 * 24 * 3600 * 1000, old.id);
+  new Library(db, s.dataDir).emptyTrash(Date.now() - 30 * 24 * 3600 * 1000);
+  db.close();
+  assert.deepEqual((await s.call("GET", "/api/trash")).json.map((item: any) => item.name), ["recent.pes"]);
+  assert.equal(s.blobs(), 1);
+});
+
+test("a database from the first version is upgraded", () => {
+  const dir = tempDir();
+  const db = openDatabase(dir);
+  db.exec(`DROP INDEX folder_names; DROP INDEX file_names; DROP INDEX folder_trash; DROP INDEX file_trash;
+    ALTER TABLE folders DROP COLUMN trash_id; ALTER TABLE files DROP COLUMN trash_id; DROP TABLE trash;
+    ALTER TABLE sticks DROP COLUMN root; PRAGMA user_version = 1;
+    CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key);
+    CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key);
+    INSERT INTO folders (name, name_key) VALUES ('Roses', 'roses');
+    INSERT INTO sticks (name) VALUES ('One'); INSERT INTO stick_folders VALUES (1, 1);`);
+  db.close();
+  const upgraded = openDatabase(dir);
+  const library = new Library(upgraded, dir);
+  assert.equal(library.folders()[0]!.name, "Roses");
+  library.restore(library.deleteFolder(1));
+  assert.deepEqual(new Sticks(upgraded, library, 30).get(1).folderIds, [1]);
+  upgraded.close();
+});
+
+test("sync the files in the root", async () => {
+  const s = await startServer();
+  const a = await s.folder("a");
+  await s.upload("inside.pes", "inside", a);
+  const loose = (await s.upload("loose.pes", "loose")).json;
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/files/${loose.id}`);
+  assert.equal((await s.call("PUT", `/api/sticks/${id}/root`)).json.root, true);
+  await s.upload("later.pes", "later");
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["later.pes", "loose.pes"], "without the folders");
+  await s.call("PATCH", `/api/files/${loose.id}`, { folderId: a });
+  assert.equal((await s.call("DELETE", `/api/sticks/${id}/root`)).json.root, false);
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["loose.pes"], "chosen by itself");
 });
 
 test("sync shared and separate folders", async () => {

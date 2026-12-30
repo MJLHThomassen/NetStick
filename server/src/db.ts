@@ -61,6 +61,24 @@ const MIGRATIONS = [
     PRIMARY KEY (stick_id, file_id)
   ) STRICT;
   `,
+  `
+  CREATE TABLE trash (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    item_id INTEGER NOT NULL,
+    deleted_at INTEGER NOT NULL
+  ) STRICT;
+  ALTER TABLE folders ADD COLUMN trash_id INTEGER REFERENCES trash(id) ON DELETE CASCADE;
+  ALTER TABLE files ADD COLUMN trash_id INTEGER REFERENCES trash(id) ON DELETE CASCADE;
+  CREATE INDEX folder_trash ON folders (trash_id);
+  CREATE INDEX file_trash ON files (trash_id);
+  DROP INDEX folder_names;
+  DROP INDEX file_names;
+  CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key) WHERE trash_id IS NULL;
+  CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key) WHERE trash_id IS NULL;
+
+  ALTER TABLE sticks ADD COLUMN root INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDatabase(dataDir: string): DatabaseSync {

@@ -18,6 +18,8 @@ There is no firmware yet, but you can try the server with a [simulated stick](#s
 - Upload any type of file and organise them in folders.
 - See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. Images and text files have previews too.
 - Use several sticks. A folder can be on one stick or on more.
+- Drag files and folders to move them.
+- Undo a delete. Deleted files are kept for 30 days.
 - Changes to your files are synced to the sticks automatically.
 - Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
 

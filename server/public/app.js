@@ -8,6 +8,7 @@ function el(tag, props = {}, ...children) {
   for (const [key, value] of Object.entries(props)) {
     if (key === "class") node.className = value;
     else if (key.startsWith("aria-")) node.setAttribute(key, value);
+    else if (key === "data") Object.assign(node.dataset, value);
     else if (value !== undefined) node[key] = value;
   }
   node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
@@ -17,6 +18,25 @@ const button = (text, onclick, cls = "") => el("button", { type: "button", class
 
 const FOLDER_ICON =
   '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const ICONS = {
+  rename: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+  move: "M3 18V6a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v3M3 18a1 1 0 0 0 1 1h6M13 17h8M18 14l3 3-3 3",
+  delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  save: "M5 12l5 5 9-10",
+  cancel: "M6 6l12 12M18 6L6 18",
+};
+
+function folderIcon() {
+  const icon = el("span", { class: "folder-icon" });
+  icon.innerHTML = FOLDER_ICON;
+  return icon;
+}
+
+function iconButton(icon, label, onclick, props = {}) {
+  const node = el("button", { type: "button", class: `icon ${icon}`, title: label, "aria-label": label, onclick, ...props });
+  node.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>`;
+  return node;
+}
 
 function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -37,11 +57,20 @@ function ago(time) {
 const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 let toastTimer;
-function toast(text) {
-  $("toast").textContent = text;
-  $("toast").classList.add("shown");
+/** Show a message. With `undo` it also has an undo button. */
+function toast(text, undo) {
+  const node = $("toast");
+  // A dialog blocks everything outside it, so show the message inside the dialog.
+  (document.querySelector("dialog[open]") ?? document.body).append(node);
+  node.replaceChildren(el("span", {}, text), ...(undo ? [button("Undo", () => { hideToast(); undo(); })] : []));
+  node.classList.add("shown");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").classList.remove("shown"), 4000);
+  toastTimer = setTimeout(hideToast, undo ? 10000 : 4000);
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  $("toast").classList.remove("shown");
 }
 
 // Server
@@ -91,14 +120,14 @@ async function refresh() {
 }
 
 /**
- * Run an action, refresh the page and show a message.
+ * Run an action, refresh the page and show a message. `undo` is an action too.
  * @returns True if the action succeeded
  */
-async function act(work, done) {
+async function act(work, done, undo) {
   try {
     await work();
     await refresh();
-    if (done) toast(done);
+    if (done) toast(done, undo && (() => act(undo)));
     return true;
   } catch (error) {
     toast(error.message);
@@ -114,8 +143,11 @@ function closeDialogs() {
 
 function openDialog(title, ...content) {
   const dialog = el("dialog", { "aria-label": title },
-    el("div", { class: "stack" }, el("h2", {}, title), ...content.filter(Boolean)));
-  dialog.addEventListener("close", () => dialog.remove());
+    el("div", { class: "stack" }, title && el("h2", {}, title), ...content.filter(Boolean)));
+  dialog.addEventListener("close", () => {
+    if (dialog.contains($("toast"))) document.body.append($("toast"));
+    dialog.remove();
+  });
   // Close when clicking outside the dialog. Uses mousedown, because selecting text can end outside it.
   dialog.addEventListener("mousedown", (event) => {
     if (event.target !== dialog) return;
@@ -232,7 +264,10 @@ function render() {
     if (link.getAttribute("href") === `#${page}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  const focused = document.activeElement?.dataset?.key;
   $("view").replaceChildren(page === "sticks" ? sticksPage() : libraryPage(folderId));
+  if (focused) $("view").querySelector(`[data-key="${focused}"]`)?.focus();
+  for (const dialog of document.querySelectorAll("dialog")) dialog.redraw?.();
 }
 addEventListener("hashchange", render);
 
@@ -242,27 +277,228 @@ const uploads = el("div", { class: "uploads", "aria-live": "polite" });
 
 /** Get the sticks that contain this item, directly or through a parent folder. */
 function sticksWith(kind, item) {
-  const above = pathTo(kind === "folder" ? item.parentId : item.folderId).map((folder) => folder.id);
+  const parentId = parentOf(kind, item);
+  const above = pathTo(parentId).map((folder) => folder.id);
   return sticks.flatMap((stick) => {
     const direct = (kind === "folder" ? stick.folderIds : stick.fileIds).includes(item.id);
-    const via = above.find((id) => stick.folderIds.includes(id));
-    return direct || via ? [{ stick, direct, via: via && folderById(via) }] : [];
+    const folder = folderById(above.find((id) => stick.folderIds.includes(id)));
+    const via = folder?.name ?? (kind === "file" && parentId === null && stick.root ? "Root" : null);
+    return direct || via ? [{ stick, direct, via }] : [];
   });
 }
 
-function libraryPage(folderId) {
-  const go = (id) => (location.hash = id === null ? "#library" : `#library/${id}`);
-  const path = pathTo(folderId);
-  const crumbs = el("div", { class: "crumbs" });
-  [{ id: null, name: "Library" }, ...path].forEach((folder, i) => {
-    if (i > 0) crumbs.append(el("span", { "aria-hidden": "true" }, "/"));
-    crumbs.append(i === path.length ? el("strong", {}, folder.name) : button(folder.name, () => go(folder.id), "quiet"));
+const parentOf = (kind, item) => (kind === "folder" ? item.parentId : item.folderId);
+const pageOf = (folderId) => (folderId === null ? "#library" : `#library/${folderId}`);
+
+/** Put an item on a stick or take it off. For the kind "root" there is no item. */
+function assign(stick, kind, item, on) {
+  const path = kind === "root" ? "root" : `${kind}s/${item.id}`;
+  return api(on ? "PUT" : "DELETE", `/api/sticks/${stick.id}/${path}`);
+}
+
+/** Create a button for each stick that puts a folder or the root on that stick. */
+function stickToggles(kind, folder) {
+  const on = new Map(kind === "root" ? [] : sticksWith("folder", folder).map((entry) => [entry.stick.id, entry]));
+  return el("div", { class: "toggles", role: "group", "aria-label": `Sticks for ${folder?.name ?? "Root"}` }, sticks.map((stick) => {
+    const via = on.get(stick.id)?.via;
+    const pressed = kind === "root" ? stick.root : on.has(stick.id);
+    return el("button", {
+      type: "button", class: "toggle", "aria-pressed": String(pressed), disabled: Boolean(via),
+      title: via ? `On ${stick.name} through folder ${via}` : pressed ? `Take off ${stick.name}` : `Put on ${stick.name}`,
+      data: { key: `${kind}-${folder?.id ?? 0}-${stick.id}` },
+      onclick: () => act(() => assign(stick, kind, folder, !pressed)),
+    }, stick.name);
+  }));
+}
+
+// Rename, move and delete
+
+async function rename(kind, item, name) {
+  const patch = (value) => api("PATCH", `/api/${kind}s/${item.id}`, { name: value });
+  return act(() => patch(name), `Renamed to ${name}`, () => patch(item.name));
+}
+
+async function move(kind, item, parentId) {
+  const key = kind === "folder" ? "parentId" : "folderId";
+  const patch = (id) => api("PATCH", `/api/${kind}s/${item.id}`, { [key]: id });
+  const old = parentOf(kind, item);
+  return act(() => patch(parentId), `${item.name} moved to ${folderById(parentId)?.name ?? "Root"}`, () => patch(old));
+}
+
+async function remove(kind, item) {
+  const wasOpen = kind === "folder" && currentPage().folderId === item.id;
+  let trashId;
+  await act(async () => {
+    ({ trashId } = await api("DELETE", `/api/${kind}s/${item.id}`));
+    if (wasOpen) location.hash = pageOf(item.parentId);
+  }, `${item.name} deleted`, async () => {
+    await api("POST", `/api/trash/${trashId}/restore`);
+    if (wasOpen) location.hash = pageOf(item.id);
   });
+}
+
+/** Check if an item can be moved to this folder. */
+function canMoveTo(kind, item, folderId) {
+  if (parentOf(kind, item) === folderId) return false;
+  return kind === "file" || !pathTo(folderId).some((folder) => folder.id === item.id);
+}
+
+// The item that is being dragged.
+let dragged = null;
+
+function makeDraggable(node, kind, item) {
+  node.draggable = true;
+  node.addEventListener("dragstart", (event) => {
+    dragged = { kind, item };
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", item.name);
+    // Wait, so the picture under the mouse is not faded too.
+    setTimeout(() => node.classList.add("dragging"));
+  });
+  node.addEventListener("dragend", () => {
+    dragged = null;
+    node.classList.remove("dragging");
+  });
+  return node;
+}
+
+function makeDropTarget(node, folderId) {
+  const fits = () => dragged && canMoveTo(dragged.kind, dragged.item, folderId);
+  node.addEventListener("dragover", (event) => {
+    if (!fits()) return;
+    event.preventDefault();
+    node.classList.add("target");
+  });
+  node.addEventListener("dragleave", (event) => {
+    if (!node.contains(event.relatedTarget)) node.classList.remove("target");
+  });
+  node.addEventListener("drop", (event) => {
+    if (!fits()) return;
+    event.preventDefault();
+    node.classList.remove("target");
+    move(dragged.kind, dragged.item, folderId);
+  });
+  return node;
+}
+
+/** Create the name of an item with buttons to rename, move and delete it. */
+function itemTitle(kind, item, tag) {
+  const box = el("div", { class: "item-title" });
+  const show = () => {
+    const tools = el("span", { class: "tools" },
+      iconButton("rename", `Rename ${item.name}`, edit, { data: { key: "rename" } }),
+      iconButton("move", `Move ${item.name}`, () => moveMenu(tools, kind, item), { data: { key: "move" }, "aria-haspopup": "true" }),
+      iconButton("delete", `Delete ${item.name}`, () => remove(kind, item)));
+    box.replaceChildren(el(tag, {}, item.name), tools);
+  };
+  const edit = () => {
+    const input = el("input", { value: item.name, maxLength: 95, required: true, "aria-label": "New name", autocomplete: "off" });
+    const cancel = () => {
+      show();
+      box.querySelector(".rename").focus();
+    };
+    const form = el("form", {}, input,
+      iconButton("save", "Save", null, { type: "submit" }), iconButton("cancel", "Cancel", cancel));
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const name = input.value.trim();
+      if (name === item.name) cancel();
+      else rename(kind, item, name);
+    };
+    form.onkeydown = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault(); // or the dialog closes too
+      cancel();
+    };
+    box.replaceChildren(form);
+    input.focus();
+    // Leave the file extension out of the selection.
+    const dot = kind === "file" ? item.name.lastIndexOf(".") : -1;
+    input.setSelectionRange(0, dot > 0 ? dot : item.name.length);
+  };
+  show();
+  return box;
+}
+
+/** Open a list of folders under the buttons, one click moves the item. */
+function moveMenu(tools, kind, item) {
+  const opener = tools.querySelector(".move");
+  if (tools.querySelector(".menu")) return tools.closeMenu();
+  const places = el("div", { class: "places" });
+  const add = (id, name, depth) => {
+    const here = parentOf(kind, item) === id;
+    const place = el("button", { type: "button", disabled: here, onclick: () => { tools.closeMenu(); move(kind, item, id); } },
+      folderIcon(), el("span", {}, name, here && el("span", { class: "small" }, " (it is here now)")));
+    place.style.paddingLeft = `${12 + depth * 20}px`;
+    places.append(place);
+  };
+  add(null, "Root", 0);
+  (function walk(id, depth) {
+    for (const folder of foldersIn(id)) {
+      if (kind === "folder" && folder.id === item.id) continue;
+      add(folder.id, folder.name, depth);
+      walk(folder.id, depth + 1);
+    }
+  })(null, 0);
+  const menu = el("div", { class: "menu", role: "group", "aria-label": `Move ${item.name} to` }, el("p", { class: "small muted" }, "Move to"), places);
+
+  const outside = (event) => { if (!tools.contains(event.target)) tools.closeMenu(); };
+  tools.closeMenu = () => {
+    document.removeEventListener("mousedown", outside);
+    menu.remove();
+  };
+  menu.onkeydown = (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    tools.closeMenu();
+    opener.focus();
+  };
+  document.addEventListener("mousedown", outside);
+  tools.append(menu);
+  // Keep the menu inside the page or dialog.
+  const area = (tools.closest("dialog") ?? document.body).getBoundingClientRect();
+  const { left } = menu.getBoundingClientRect();
+  if (left < area.left + 12) menu.style.right = `${left - area.left - 12}px`;
+  places.querySelector("button:enabled")?.focus();
+}
+
+async function trashDialog() {
+  const list = el("ul", { class: "items" });
+  const empty = button("Delete all for good", () => {
+    dialog.close();
+    confirmDialog("Delete these for good?", "You can't undo this.", "Delete", () => api("DELETE", "/api/trash"));
+  }, "danger");
+  const draw = async () => {
+    const items = await api("GET", "/api/trash");
+    empty.hidden = items.length === 0;
+    list.replaceChildren(...(items.length ? items.map((item) =>
+      el("li", {},
+        el("span", {}, item.name, el("span", { class: "small muted" },
+          ` ${item.kind === "folder" ? `${count(item.fileCount, "file")}, ` : ""}${formatBytes(item.bytes)}, deleted ${ago(item.deletedAt)}`)),
+        el("button", {
+          type: "button", "aria-label": `Restore ${item.name}`,
+          onclick: () => act(() => api("POST", `/api/trash/${item.id}/restore`), `${item.name} restored`).then(draw),
+        }, "Restore"))) : [el("li", { class: "muted" }, "Nothing here.")]));
+  };
+  const dialog = openDialog("Recently deleted",
+    el("p", { class: "small muted" }, "Deleted files are kept for 30 days."),
+    list,
+    el("div", { class: "row" }, empty, el("span", { class: "spacer" }), button("Close", () => dialog.close())));
+  await draw().catch((error) => toast(error.message));
+}
+
+function libraryPage(folderId) {
+  const path = pathTo(folderId);
+  const folder = folderById(folderId);
+  const crumbs = el("div", { class: "crumbs" });
+  for (const above of [{ id: null, name: "Library" }, ...path].slice(0, -1)) {
+    crumbs.append(makeDropTarget(el("a", { href: pageOf(above.id) }, above.name), above.id), el("span", { "aria-hidden": "true" }, "/"));
+  }
+  crumbs.append(folder ? itemTitle("folder", folder, "strong") : el("strong", {}, "Library"));
 
   const picker = el("input", { type: "file", multiple: true, hidden: true });
   picker.onchange = () => uploadAll([...picker.files], folderId);
 
-  const folder = folderById(folderId);
   const folders = foldersIn(folderId);
   const files = filesIn(folderId);
 
@@ -277,24 +513,24 @@ function libraryPage(folderId) {
         })),
       button("Upload files", () => picker.click(), "primary"),
       picker),
-    folder && el("div", { class: "row on-sticks" },
-      el("span", { class: "muted" }, "On sticks:"),
-      stickChips("folder", folder),
-      el("span", { class: "spacer" }),
-      button("Folder options", () => folderDialog(folder))),
+    folder && sticks.length > 0 && el("div", { class: "row on-sticks" }, el("span", { class: "muted" }, "Sticks:"), stickToggles("folder", folder)),
     uploads,
-    folders.length > 0 && el("div", { class: "grid folders" }, folders.map((item) => folderTile(item, () => go(item.id)))),
+    folders.length > 0 && el("div", { class: "folders" }, folders.map(folderRow)),
+    !folder && (files.length > 0 || sticks.some((stick) => stick.root)) &&
+      el("div", { class: "row root" }, el("h2", {}, "Root"), stickToggles("root")),
     files.length > 0 && el("div", { class: "grid" }, files.map(fileTile)),
     folders.length + files.length === 0 && el("div", { class: "empty muted" },
-      folder ? "This folder is empty. Drop files here or click Upload files." : "Your library is empty. Drop files here or click Upload files."));
+      folder ? "This folder is empty. Drop files here or click Upload files." : "Your library is empty. Drop files here or click Upload files."),
+    !folder && el("div", {}, button("Recently deleted", trashDialog, "quiet muted small")));
 
   page.ondragover = (event) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
+    if (dragged || !event.dataTransfer.types.includes("Files")) return;
     event.preventDefault();
     page.classList.add("drop");
   };
   page.ondragleave = (event) => { if (!page.contains(event.relatedTarget)) page.classList.remove("drop"); };
   page.ondrop = (event) => {
+    if (dragged || !event.dataTransfer.types.includes("Files")) return;
     event.preventDefault();
     page.classList.remove("drop");
     // Skip folders, the browser gives them to us as empty files.
@@ -306,21 +542,16 @@ function libraryPage(folderId) {
   return page;
 }
 
-function stickChips(kind, item) {
-  const on = sticksWith(kind, item);
-  return on.length ? on.map(({ stick }) => el("span", { class: "chip" }, stick.name)) : [el("span", { class: "muted" }, "none")];
-}
-
-function folderTile(folder, open) {
-  const icon = el("span");
-  icon.innerHTML = FOLDER_ICON;
+function folderRow(folder) {
   const inside = foldersIn(folder.id).length + filesIn(folder.id).length;
-  const on = sticksWith("folder", folder);
-  return el("button", { type: "button", class: "tile folder", onclick: open },
-    icon,
-    el("span", { class: "label" },
-      el("span", { class: "name", title: folder.name }, folder.name),
-      el("span", { class: "small muted" }, count(inside, "item") + (on.length ? ` · ${count(on.length, "stick")}` : ""))));
+  const row = el("div", { class: "folder" },
+    el("a", { href: pageOf(folder.id), draggable: false },
+      folderIcon(),
+      el("span", { class: "label" },
+        el("span", { class: "name", title: folder.name }, folder.name),
+        el("span", { class: "small muted" }, count(inside, "item")))),
+    stickToggles("folder", folder));
+  return makeDropTarget(makeDraggable(row, "folder", folder), folder.id);
 }
 
 // Draw previews when they scroll into view, drawing them all at once is slow.
@@ -332,7 +563,12 @@ const lazyArt = new IntersectionObserver((entries) => {
   }
 }, { rootMargin: "200px" });
 
-function fileTile(file) {
+// Keep the drawn previews, so they don't flicker when the page is rendered again.
+const drawnArt = new Map();
+
+function fileArt(file) {
+  const key = `${file.id} ${file.sha256} ${file.name}`;
+  if (drawnArt.has(key)) return drawnArt.get(key);
   const extension = file.name.includes(".") ? file.name.split(".").pop().toUpperCase().slice(0, 8) : "FILE";
   const art = el("span", { class: "art" }, extension);
   if (canPreview(file)) {
@@ -343,109 +579,86 @@ function fileTile(file) {
       preview.draw(canvas);
       art.replaceChildren(canvas);
       art.classList.add("drawn");
+      drawnArt.set(key, art);
+      if (drawnArt.size > 200) drawnArt.delete(drawnArt.keys().next().value);
     };
     lazyArt.observe(art);
   }
+  return art;
+}
+
+function fileTile(file) {
   const on = sticksWith("file", file);
-  return el("button", { type: "button", class: "tile", onclick: () => fileDialog(file) },
-    art,
+  const tile = el("a", {
+    class: "tile", href: `/api/files/${file.id}/content`,
+    onclick: (event) => {
+      event.preventDefault();
+      fileDialog(file.id);
+    },
+  },
+    fileArt(file),
     el("span", { class: "label" },
       el("span", { class: "name", title: file.name }, file.name),
       el("span", { class: "small muted" }, formatBytes(file.size) + (on.length ? ` · ${count(on.length, "stick")}` : ""))));
+  return makeDraggable(tile, "file", file);
 }
 
-/** Create checkboxes to choose the sticks for an item. */
-function stickChecks(kind, item) {
+/** Create checkboxes to choose the sticks for a file. */
+function stickChecks(file) {
   const section = el("section", { class: "part" }, el("h3", {}, "Sticks"));
   if (!sticks.length) {
     section.append(el("p", { class: "muted" }, "You have no sticks yet. Add one on the Sticks page."));
     return section;
   }
-  const on = new Map(sticksWith(kind, item).map((entry) => [entry.stick.id, entry]));
+  const on = new Map(sticksWith("file", file).map((entry) => [entry.stick.id, entry]));
   section.append(el("div", { class: "checks" }, sticks.map((stick) => {
     const entry = on.get(stick.id);
-    const box = el("input", { type: "checkbox", checked: Boolean(entry), disabled: Boolean(entry?.via) });
+    const box = el("input", { type: "checkbox", checked: Boolean(entry), disabled: Boolean(entry?.via), data: { key: `check-${stick.id}` } });
     box.onchange = async () => {
       box.disabled = true;
       const wanted = box.checked;
-      const ok = await act(() => api(wanted ? "PUT" : "DELETE", `/api/sticks/${stick.id}/${kind}s/${item.id}`));
+      const ok = await act(() => assign(stick, "file", file, wanted));
       if (!ok) box.checked = !wanted;
       box.disabled = false;
     };
     return el("label", {}, box, el("span", {}, stick.name,
-      entry?.via && el("span", { class: "small muted" }, ` (in folder ${entry.via.name})`)));
+      entry?.via && el("span", { class: "small muted" }, ` (in ${entry.via})`)));
   })));
   return section;
 }
 
-/** Open a dialog to move a file or folder. */
-function moveDialog(item, kind) {
-  const select = el("select", { "aria-label": "Move to" }, el("option", { value: "" }, "Library (top)"));
-  const parent = kind === "folder" ? item.parentId : item.folderId;
-  (function add(id) {
-    for (const folder of foldersIn(id)) {
-      if (kind === "folder" && folder.id === item.id) continue;
-      select.append(el("option", { value: folder.id, selected: folder.id === parent }, pathText(folder.id)));
-      add(folder.id);
-    }
-  })(null);
-  const dialog = openDialog(`Move ${item.name}`, select,
-    el("div", { class: "row" }, el("span", { class: "spacer" }),
-      button("Cancel", () => dialog.close()),
-      button("Move", async () => {
-        const change = { [kind === "folder" ? "parentId" : "folderId"]: select.value ? Number(select.value) : null };
-        if (await act(() => api("PATCH", `/api/${kind}s/${item.id}`, change), "Moved")) dialog.close();
-      }, "primary")));
-}
-
-function itemButtons(kind, item, dialogOf) {
-  const names = sticksWith(kind, item).map(({ stick }) => stick.name);
-  const gone = names.length ? ` It will also be removed from ${names.join(", ")}.` : "";
-  return [
-    button("Rename", () => {
-      dialogOf().close();
-      formDialog(`Rename ${item.name}`, [{ key: "name", label: "Name", value: item.name, required: true, maxLength: 95 }], "Rename", async ({ name }) => {
-        await api("PATCH", `/api/${kind}s/${item.id}`, { name });
-        await refresh();
-      });
-    }),
-    button("Move", () => { dialogOf().close(); moveDialog(item, kind); }),
-    button("Delete", () => {
-      dialogOf().close();
-      confirmDialog(`Delete ${item.name}?`,
-        (kind === "folder" ? "This deletes the folder and everything in it." : "This deletes the file from your library.") + gone + " You can't undo this.",
-        "Delete", async () => {
-          await api("DELETE", `/api/${kind}s/${item.id}`);
-          if (kind === "folder" && currentPage().folderId === item.id) {
-            location.hash = item.parentId === null ? "#library" : `#library/${item.parentId}`;
-          }
-        });
-    }, "danger"),
-  ];
-}
-
-function folderDialog(folder) {
-  const dialog = openDialog(folder.name,
-    stickChecks("folder", folder),
-    el("section", { class: "part" }, el("div", { class: "row" },
-      itemButtons("folder", folder, () => dialog),
-      el("span", { class: "spacer" }),
-      button("Close", () => dialog.close()))));
-}
-
-function fileDialog(file) {
+function fileDialog(id) {
+  const file = library.files.find((other) => other.id === id);
   const preview = el("div", { class: "preview", hidden: true });
   const facts = el("dl", {});
   const addFact = (label, value) => facts.append(el("div", {}, el("dt", {}, label), el("dd", {}, value)));
   addFact("File size", formatBytes(file.size));
   addFact("Added", new Date(file.updatedAt).toLocaleDateString());
 
-  const dialog = openDialog(file.name, preview, facts, stickChecks("file", file),
+  const title = el("div");
+  const checks = el("div");
+  const dialog = openDialog("", title, preview, facts, checks,
     el("section", { class: "part" }, el("div", { class: "row" },
       el("a", { class: "button", href: `/api/files/${file.id}/content` }, "Download"),
-      itemButtons("file", file, () => dialog),
       el("span", { class: "spacer" }),
       button("Close", () => dialog.close()))));
+
+  let shown = "";
+  /** Show the name and sticks again after a change. */
+  dialog.redraw = () => {
+    const latest = library.files.find((other) => other.id === id);
+    if (!latest) return dialog.close();
+    dialog.setAttribute("aria-label", latest.name);
+    const state = JSON.stringify([latest, sticks.map((stick) => stick.name), sticksWith("file", latest)
+      .map(({ stick, direct, via }) => [stick.id, direct, via])]);
+    if (state === shown) return;
+    shown = state;
+    const focused = document.activeElement?.dataset?.key;
+    title.replaceChildren(itemTitle("file", latest, "h2"));
+    checks.replaceChildren(stickChecks(latest));
+    if (focused) dialog.querySelector(`[data-key="${focused}"]`)?.focus();
+  };
+  dialog.redraw();
 
   if (!canPreview(file)) return;
   openPreview(file).then((result) => {
@@ -566,6 +779,7 @@ function stickState(stick) {
 function stickCard(stick) {
   const state = stickState(stick);
   const items = [
+    ...(stick.root ? [{ kind: "root", item: { name: "Root" }, text: "Root" }] : []),
     ...stick.folderIds.map((id) => ({ kind: "folder", item: folderById(id), text: `${pathText(id)} (folder)` })),
     ...stick.fileIds.map((id) => ({ kind: "file", item: library.files.find((file) => file.id === id) }))
       .map((entry) => ({ ...entry, text: entry.item && [pathText(entry.item.folderId), entry.item.name].filter(Boolean).join(" / ") })),
@@ -591,7 +805,7 @@ function stickCard(stick) {
         el("li", {}, el("span", {}, text),
           el("button", {
             type: "button", class: "quiet", "aria-label": `Remove ${item.name} from ${stick.name}`,
-            onclick: () => act(() => api("DELETE", `/api/sticks/${stick.id}/${kind}s/${item.id}`)),
+            onclick: () => act(() => assign(stick, kind, item, false)),
           }, "Remove")))),
       stick.skipped.length > 0 && el("details", { class: "warn small" },
         el("summary", {}, `${count(stick.skipped.length, "file")} can't be synced`),
@@ -600,7 +814,7 @@ function stickCard(stick) {
 
 /** Open a dialog to choose the files for a stick. */
 function contentsDialog(stick) {
-  const chosen = { folder: new Set(stick.folderIds), file: new Set(stick.fileIds) };
+  const chosen = { folder: new Set(stick.folderIds), file: new Set(stick.fileIds), root: new Set(stick.root ? [0] : []) };
   const list = el("div", { class: "checks" });
   const draw = () => {
     const rows = [];
@@ -609,7 +823,7 @@ function contentsDialog(stick) {
       box.onchange = async () => {
         const on = box.checked;
         box.disabled = true;
-        if (await act(() => api(on ? "PUT" : "DELETE", `/api/sticks/${stick.id}/${kind}s/${item.id}`))) {
+        if (await act(() => assign(stick, kind, item, on))) {
           if (on) chosen[kind].add(item.id);
           else chosen[kind].delete(item.id);
         }
@@ -619,7 +833,7 @@ function contentsDialog(stick) {
         list.querySelector(`[data-item="${kind}${item.id}"]`)?.focus();
       };
       box.dataset.item = `${kind}${item.id}`;
-      const label = el("label", {}, box, el("span", {}, kind === "folder" ? el("strong", {}, item.name) : item.name));
+      const label = el("label", {}, box, el("span", {}, kind === "file" ? item.name : el("strong", {}, item.name)));
       label.style.paddingLeft = `${4 + depth * 24}px`;
       rows.push(label);
     };
@@ -628,14 +842,16 @@ function contentsDialog(stick) {
         add("folder", folder, depth, covered);
         walk(folder.id, depth + 1, covered || chosen.folder.has(folder.id));
       }
-      for (const file of filesIn(id)) add("file", file, depth, covered);
+      if (id !== null) for (const file of filesIn(id)) add("file", file, depth, covered);
     })(null, 0, false);
+    add("root", { id: 0, name: "Root" }, 0, false);
+    for (const file of filesIn(null)) add("file", file, 1, chosen.root.has(0));
     list.replaceChildren(...rows);
   };
   draw();
   const empty = library.folders.length + library.files.length === 0;
   const dialog = openDialog(`Files on ${stick.name}`,
-    el("p", { class: "muted small" }, empty ? "Your library is empty. Upload some files first." : "If you select a folder, new files in it are synced too."),
+    el("p", { class: "muted small" }, empty ? "Your library is empty. Upload some files first." : "If you select a folder, new files in it are synced too. Root is for files that are not in a folder."),
     list,
     el("div", { class: "row" }, el("span", { class: "spacer" }), button("Done", () => dialog.close(), "primary")));
 }
