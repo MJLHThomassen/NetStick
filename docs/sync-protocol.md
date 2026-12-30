@@ -47,3 +47,20 @@ If the user already has a different file with the same name, don't overwrite it.
 ```
 
 Send the `revision` when the sync is complete. If it failed, send `"revision": null` and an `error` message to show on the dashboard. The response is `204`.
+
+## 5. Send the user's own files: `POST /api/device/own-files`
+
+The dashboard also shows the files on the stick that NetStick didn't put there. Send them as `application/x-ndjson`, with one JSON object per line. The last line has the number of files:
+
+```json
+{"path":"Flowers/old rose.pes","size":48211}
+{"path":"notes.txt","size":27}
+{"files":2,"more":0}
+```
+
+- Leave out files that you synced, your own files (`netstick.*`), names that start with a dot, and `System Volume Information`.
+- Send at most 2000 files and 1 MB. Put the number of files you left out in `more`.
+- If there are no files, only send the last line.
+- Send the list after starting, after pairing, and after each sync if it changed. Also send it if the sync failed.
+
+The response is `204`. You get a `400` if the list is incomplete, and the server keeps the old list. An older server answers `404`, which you can ignore.
