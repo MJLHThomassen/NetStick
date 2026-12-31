@@ -1,26 +1,31 @@
 <script setup lang="ts">
 import { dismiss, replace, uploads } from "../lib/uploads.ts";
+import NoticeBox from "./NoticeBox.vue";
+import ProgressBar from "./ProgressBar.vue";
 </script>
 
 <template>
   <div class="uploads" aria-live="polite">
     <div v-for="upload in uploads" :key="upload.id" class="upload">
-      <span class="name">{{ upload.file.name }}</span>
-      <span v-if="upload.problem" class="row error">
-        {{ upload.problem }}
-        <button v-if="upload.canReplace" type="button" @click="replace(upload)">Replace it</button>
-        <button type="button" class="quiet" @click="dismiss(upload)">Dismiss</button>
-      </span>
+      <NoticeBox v-if="upload.problem" type="bad">
+        <strong>{{ upload.file.name }}</strong>
+        <p>{{ upload.problem }}</p>
+        <div class="row">
+          <button v-if="upload.canReplace" type="button" :aria-label="`Replace it: ${upload.file.name}`" @click="replace(upload)">Replace it</button>
+          <button type="button" class="quiet" :aria-label="`Dismiss the message about ${upload.file.name}`" @click="dismiss(upload)">Dismiss</button>
+        </div>
+      </NoticeBox>
       <template v-else>
-        <span class="muted">{{ upload.progress === null ? "Waiting" : `${Math.round(upload.progress * 100)}%` }}</span>
-        <progress max="1" :value="upload.progress ?? 0"></progress>
+        <div class="upload-name"><span class="name">{{ upload.file.name }}</span><span class="muted">{{ upload.progress === null ? "Waiting" : `${Math.round(upload.progress * 100)}%` }}</span></div>
+        <ProgressBar :label="`Uploading ${upload.file.name}`" :part="upload.progress ?? 0" />
       </template>
     </div>
   </div>
 </template>
 
 <style>
-.uploads { display: grid; gap: 6px; }
-.upload { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: 14px; }
-.upload progress { grid-column: 1 / -1; }
+.uploads { display: grid; gap: var(--space-3); }
+.uploads:empty { display: none; }
+.upload { min-width: 0; }
+.upload-name { display: flex; justify-content: space-between; gap: 10px; }
 </style>

@@ -36,7 +36,7 @@ async function change(event: Event, stick: Stick, on: boolean) {
 </template>
 
 <style>
-.checks { display: grid; gap: 2px; max-height: 46vh; overflow: auto; }
-.checks label { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-radius: 6px; overflow-wrap: anywhere; }
+.checks { display: grid; max-height: 46vh; overflow: auto; }
+.checks label { display: flex; align-items: center; gap: 10px; min-height: var(--control-size); padding: 4px; overflow-wrap: anywhere; }
 .checks label:hover { background: var(--soft); }
 </style>

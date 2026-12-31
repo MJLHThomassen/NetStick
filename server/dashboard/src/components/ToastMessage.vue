@@ -28,7 +28,7 @@ function undo() {
 </template>
 
 <style>
-#toast { position: fixed; z-index: 9; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 10px; background: var(--text); color: var(--page); overflow-wrap: anywhere; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; }
+#toast { position: fixed; z-index: 9; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); width: max-content; max-width: calc(100vw - 32px); padding: 6px 18px; min-height: 44px; background: var(--text); color: var(--page); overflow-wrap: anywhere; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; }
 #toast.shown { visibility: visible; opacity: 1; }
-#toast button { flex: none; margin: -4px -10px -4px 0; border: 0; background: none; color: light-dark(#a9c5ff, #235fd6); font-weight: 600; }
+#toast button { flex: none; min-height: 32px; margin-right: -10px; padding: 0 10px; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 </style>

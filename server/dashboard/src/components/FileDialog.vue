@@ -49,10 +49,10 @@ const draw = () => preview.value?.draw?.(canvas.value!);
 </template>
 
 <style>
-.preview { background: var(--soft); border-radius: 10px; }
-.preview.drawn { background: #fff; } /* previews need a light background */
+.preview { background: var(--soft); }
+.preview.drawn { border: 1px solid var(--border); background: #fff; } /* previews need a light background */
 .preview canvas { display: block; width: 100%; aspect-ratio: 4 / 3; }
-pre { margin: 0; padding: 12px; max-height: 260px; overflow: auto; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { margin: 0; padding: 12px; max-height: 260px; overflow: auto; font: 14px/20px var(--font-code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .threads { display: flex; flex-wrap: wrap; gap: 4px; }
-.threads i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); }
+.threads i { width: 24px; height: 24px; border: 1px solid var(--control); }
 </style>

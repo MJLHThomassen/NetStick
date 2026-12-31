@@ -82,11 +82,9 @@ subject to the following conditions:
 
 ## Barlow
 
-The page on the stick uses the Barlow and Barlow Condensed fonts, in
-`firmware/components/web_page/page/fonts/`. The screen of the stick uses Barlow
-Condensed, in `firmware/components/screen/assets/fonts.bin`.
+The dashboard and the page on the stick use the fonts [Barlow and Barlow Condensed](https://github.com/jpt/barlow), in `server/dashboard/src/fonts` and `firmware/components/web_page/page/fonts`. The screen of the stick uses Barlow Condensed, in `firmware/components/screen/assets/fonts.bin`.
 
-```
+```text
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

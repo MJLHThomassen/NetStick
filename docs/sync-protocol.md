@@ -37,10 +37,10 @@ The list has one JSON object per line, so a stick with little memory can read it
 First tell the server how much you are going to download, with `POST /api/device/progress`:
 
 ```json
-{"files": 12, "bytes": 523000}
+{"files": 12, "bytes": 523000, "totalBytes": 31000000, "freeBytes": 29000000}
 ```
 
-Only count what you are going to download, so not the files that are blocked by the user's own files. The server uses this to show the progress on the dashboard. It counts the downloads itself, so you don't have to send anything else. Skip this if there is nothing to download. The response is `204`. If it fails, continue with the sync. An older server answers `404`.
+Only count what you are going to download, so not the files that are blocked by the user's own files. The server uses this to show the progress on the dashboard. It counts the downloads itself, so you don't have to send anything else. `totalBytes` and `freeBytes` are the size of the drive and the free space on it. They are optional, but without them the dashboard can't show the storage space until the first sync is done. Skip this request if there is nothing to download. The response is `204`. If it fails, continue with the sync. An older server answers `404`.
 
 Then update the drive:
 

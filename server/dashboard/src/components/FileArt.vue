@@ -2,12 +2,15 @@
 // The small preview of a file. It is drawn when it scrolls into view, because drawing them all at once is slow.
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from "vue";
 import type { LibraryFile } from "../../../src/types.ts";
+import { typeOf } from "../lib/file-types.ts";
 import { canPreview, openPreview } from "../lib/previews.ts";
+import SolidIcon from "./SolidIcon.vue";
 
 const props = defineProps<{ file: LibraryFile }>();
 const art = useTemplateRef("art");
 const canvas = useTemplateRef("canvas");
 const drawn = shallowRef(false);
+const type = computed(() => typeOf(props.file.name));
 const extension = computed(() => (props.file.name.includes(".") ? props.file.name.split(".").pop()!.toUpperCase().slice(0, 8) : "FILE"));
 
 const observer = new IntersectionObserver((entries) => {
@@ -33,14 +36,14 @@ async function draw() {
 </script>
 
 <template>
-  <span ref="art" class="art" :class="{ drawn }">
+  <span ref="art" class="art" :class="{ drawn }" :style="{ background: drawn ? undefined : type.color }">
     <canvas v-if="drawn" ref="canvas" width="400" height="300"></canvas>
-    <template v-else>{{ extension }}</template>
+    <template v-else><SolidIcon :name="type.icon" :size="52" />{{ extension }}</template>
   </span>
 </template>
 
 <style>
-.art { display: grid; place-items: center; aspect-ratio: 4 / 3; width: 100%; background: var(--soft); color: var(--muted); font-weight: 600; }
-.art.drawn { background: #fff; } /* previews need a light background */
+.art { display: grid; place-content: center; justify-items: center; aspect-ratio: 4 / 3; width: 100%; color: var(--ink); font-weight: 600; font-size: 14px; line-height: 20px; }
+.art.drawn { place-content: stretch; background: #fff; } /* previews need a light background */
 .art canvas { width: 100%; height: 100%; }
 </style>
