@@ -184,6 +184,20 @@ export class StickPage {
       this.#stick.changeSettings({ screen });
       return {};
     },
+    "GET /api/firmware": () => {
+      if (!this.#stick.availableFirmware) throw new PageError(404, "There is no new firmware.");
+      return this.#stick.availableFirmware;
+    },
+    "POST /api/firmware/check": () => {
+      this.#stick.checkFirmware().catch(() => {}); // the page works without it
+      return {};
+    },
+    "POST /api/firmware/update": ({ json }) => {
+      const version = this.#stick.availableFirmware?.version;
+      if (!version || version !== json.version) throw new PageError(409, "There is another version now. Try again.");
+      void this.#stick.startUpdate(version);
+      return {};
+    },
     "GET /api/screen/picture": ({ url, response }) => {
       if (!this.#screen) throw new PageError(404, "This mock stick has no screen.");
       const pixels = this.#screen.drawPreview(url.searchParams.get("page") ?? "", url.searchParams.get("upright") === "1", this.#screenState());
@@ -239,8 +253,13 @@ export class StickPage {
       uptime: secondsSince(this.#startedAt),
       ...(this.#screen && { screen: settings.screen }),
       access: hasAccess,
-      ...(hasAccess && { conflicts: this.#stick.conflict ? [this.#stick.conflict] : [], send: this.#send }),
+      ...(hasAccess && { conflicts: this.#stick.conflict ? [this.#stick.conflict] : [], send: this.#send, update: this.#updateStatus() }),
     };
+  }
+
+  #updateStatus(): Json {
+    const { firmwareState, newVersion, firmwareError } = this.#stick;
+    return { state: firmwareState, version: newVersion, part: 0, message: firmwareError };
   }
 
   #giveAccess(code: unknown): Json {
@@ -359,7 +378,7 @@ export class StickPage {
         folder: newest?.path.slice(0, Math.max(0, slash)) ?? "",
         date: newest ? statSync(this.#drive.find(newest.path)).mtime.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "",
       },
-      newFirmware: stick.newFirmware,
+      firmware: { state: stick.firmwareState, version: stick.newVersion },
     };
   }
 

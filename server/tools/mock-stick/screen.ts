@@ -3,10 +3,14 @@ import qrcode from "qrcode-generator";
 import type { ScreenSettings } from "../../src/types.ts";
 
 /** The pages of the screen, in the order of screen_page_t. */
-const PAGES = ["problem", "links", "wifi", "setup", "server", "space", "file", "open", "name"];
+const PAGES = ["problem", "links", "wifi", "setup", "server", "space", "file", "open", "name", "firmware"];
 /** The states of the sync, in the order of sync_state_t. */
 export const SYNC_STATES = ["not_paired", "pairing", "no_answer", "removed", "connecting", "offline", "waiting", "updating", "failed", "ok"] as const;
 export type SyncState = (typeof SYNC_STATES)[number];
+
+/** What the stick is doing with new firmware, in the order of firmware_state_t in mock_screen.c. */
+const FIRMWARE_STATES = ["none", "available", "starting", "copying", "waiting", "installing"] as const;
+export type FirmwareState = (typeof FIRMWARE_STATES)[number];
 
 const PIXEL_BYTES = 160 * 80 * 2;
 const INPUT_SIZE = 4096;
@@ -33,8 +37,7 @@ export interface ScreenState {
   toDownload: number;
   fileCount: number;
   newestFile: { name: string; folder: string; date: string };
-  /** The version of the firmware that is being installed, or null. */
-  newFirmware: string | null;
+  firmware: { state: FirmwareState; version: string };
 }
 
 interface Exports {
@@ -73,8 +76,8 @@ function makeInput(state: ScreenState): string {
     newestFile.name,
     newestFile.folder,
     newestFile.date,
-    Number(state.newFirmware !== null),
-    state.newFirmware ?? "",
+    FIRMWARE_STATES.indexOf(state.firmware.state),
+    state.firmware.version,
   ]
     .map((value) => String(value).replaceAll("\n", " ").slice(0, 300))
     .join("\n");
