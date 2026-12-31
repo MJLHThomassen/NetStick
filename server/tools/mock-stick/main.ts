@@ -53,9 +53,7 @@ async function syncAndWait(stick: SimStick): Promise<boolean> {
     isOk = false;
   }
   try {
-    while (await stick.doTasks(TASK_SECONDS)) {
-      if (stick.isReadyToUpdate) await installFirmware(stick);
-    }
+    while (!stick.isReadyToUpdate && (await stick.doTasks(TASK_SECONDS)));
   } catch {
     isOk = false;
   }
@@ -103,13 +101,16 @@ else if (!stick.paired) console.log("This stick isn't paired yet. Open its page 
 let hasSentSettings = false;
 let hasCheckedFirmware = false;
 for (;;) {
+  if (stick.isReadyToUpdate) await installFirmware(stick).catch((error: unknown) => console.error(`The update failed: ${messageOf(error)}`));
+  if (!hasCheckedFirmware) {
+    hasCheckedFirmware = true;
+    stick.checkFirmware().catch(() => {}); // it also works without internet
+  }
   if (!stick.paired) {
     hasSentSettings = false;
-    hasCheckedFirmware = false;
     await wait(500);
     continue;
   }
   if (!hasSentSettings) hasSentSettings = await stick.sendSettings().then(() => true, () => false);
-  if (hasSentSettings && !hasCheckedFirmware) hasCheckedFirmware = await stick.checkFirmware().then(() => true, () => false);
   if (!(await syncAndWait(stick))) await wait(RETRY_MS);
 }

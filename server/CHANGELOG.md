@@ -2,6 +2,11 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.17.0
+
+- Sticks download new firmware from GitHub themselves, so a stick needs internet for an update
+- A mock stick can also update its firmware without a server. Download the mock stick again for this
+
 ## 0.16.0
 
 - Put the newest firmware on a stick with the USB plug, right from the Sticks page. This works on a computer in Chrome, Edge and Firefox

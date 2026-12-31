@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -13,10 +12,11 @@ import { promisify } from "node:util";
 import { buildApp } from "../src/app.ts";
 import { openDatabase } from "../src/db.ts";
 import { FirmwareUpdates } from "../src/firmware-updates.ts";
-import { Firmware, isNewer } from "../src/firmware.ts";
+import { Firmware } from "../src/firmware.ts";
 import { getCertificate, startHttps } from "../src/https.ts";
 import { Library } from "../src/library.ts";
 import { Sticks } from "../src/sticks.ts";
+import { isNewer } from "../src/versions.ts";
 import { loadAssets } from "../tools/mock-stick/assets.ts";
 import { buildScreen } from "../tools/mock-stick/build-screen.ts";
 import { StickPage } from "../tools/mock-stick/page.ts";
@@ -36,8 +36,8 @@ function tempDir(): string {
   return dir;
 }
 
-const sticksOf = (db: DatabaseSync, library: Library, dataDir: string) =>
-  new Sticks(db, library, new Firmware(db, dataDir, ""), new FirmwareUpdates(db), 30);
+const sticksOf = (db: DatabaseSync, library: Library) =>
+  new Sticks(db, library, new Firmware(db, ""), new FirmwareUpdates(db), 30);
 
 async function startServer(options: { signIn?: boolean; maxUploadBytes?: number; firmwareUrl?: string } = {}) {
   const dataDir = tempDir();
@@ -119,8 +119,8 @@ test("private routes need a session", async () => {
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
     ["PUT", "/api/sticks/1/contents"], ["PUT", "/api/sticks/1/left-out"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
-    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["GET", "/api/firmware"], ["GET", "/api/mock-stick"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
-    ["GET", "/api/device/tasks"], ["POST", "/api/device/tasks/1"], ["POST", "/api/device/tasks/1/start"], ["GET", "/api/device/firmware"], ["POST", "/api/device/firmware"], ["GET", "/api/device/firmware/x"], ["POST", "/api/device/files?path=a"], ["POST", "/api/device/settings"],
+    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["GET", "/api/firmware"], ["GET", "/api/firmware/x"], ["GET", "/api/mock-stick"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
+    ["GET", "/api/device/tasks"], ["POST", "/api/device/tasks/1"], ["POST", "/api/device/tasks/1/start"], ["POST", "/api/device/tasks/1/progress"], ["POST", "/api/device/files?path=a"], ["POST", "/api/device/settings"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
     ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"], ["POST", "/api/device/progress"],
   ] as const) {
@@ -278,7 +278,7 @@ test("a database from the first version is upgraded", () => {
   const library = new Library(upgraded, dir);
   assert.equal(library.folders()[0]!.name, "Roses");
   library.restore(library.deleteFolder(1));
-  assert.deepEqual(sticksOf(upgraded, library, dir).get(1).folderIds, [1]);
+  assert.deepEqual(sticksOf(upgraded, library).get(1).folderIds, [1]);
   upgraded.close();
 });
 
@@ -467,7 +467,7 @@ test("undo removing a stick", async () => {
 
   await s.call("DELETE", `/api/sticks/${id}`);
   const db = openDatabase(s.dataDir);
-  sticksOf(db, new Library(db, s.dataDir), s.dataDir).emptyTrash(Date.now() + 1);
+  sticksOf(db, new Library(db, s.dataDir)).emptyTrash(Date.now() + 1);
   db.close();
   assert.equal((await s.call("POST", `/api/sticks/${id}/restore`)).status, 404);
 });
@@ -889,7 +889,7 @@ async function startWithFirmware() {
   const s = await startServer({ firmwareUrl: releases.url });
   const addStick = async (board: string) => {
     const { json } = await s.call("POST", "/api/sticks", { name: board });
-    const sim = new SimStick(s.url, tempDir(), undefined, board);
+    const sim = new SimStick(s.url, tempDir(), undefined, board, releases.url);
     await sim.pair(json.pairCode);
     await sim.sendSettings();
     await sim.sync();
@@ -912,7 +912,8 @@ test("update the firmware of a stick", async () => {
   assert.equal((await s.stick()).firmwareUpdate.state, "copying");
   assert.equal(await s.sim.doTasks(0), 1);
   const { state, bytesDone, size } = (await s.stick()).firmwareUpdate;
-  assert.deepEqual({ state, bytesDone, size }, { state: "waiting", bytesDone: 300_000, size: 300_000 });
+  assert.deepEqual({ state, size }, { state: "waiting", size: 300_000 });
+  assert.ok(bytesDone > 0, "the stick sent its progress");
   assert.equal(await s.sim.doTasks(0), 0, "the task is done");
   assert.ok(await s.sim.installFirmware());
   const done = await s.stick();
@@ -960,21 +961,20 @@ test("cancel a firmware update, and show what went wrong", async () => {
   assert.equal((await s.stick()).firmwareUpdate, null);
 });
 
-test("the server needs GitHub only for the first stick", async () => {
+test("a stick that can't reach GitHub doesn't update", async () => {
   const s = await startWithFirmware();
   s.releases.setDown(true);
-  assert.equal((await s.call("POST", s.url)).status, 502);
-  assert.equal((await s.stick()).firmwareUpdate, null);
-  s.releases.setDown(false);
   assert.equal((await s.call("POST", s.url)).status, 204);
-  s.releases.setDown(true);
-  const second = await s.addStick("t_dongle_s3");
-  assert.equal((await s.call("POST", `/api/sticks/${second.id}/firmware`)).status, 204);
+  await s.sim.doTasks(0);
+  const { state, error } = (await s.stick()).firmwareUpdate;
+  assert.deepEqual({ state, error }, { state: "failed", error: "The stick can't reach GitHub." });
 
   // Another board has no firmware in this release.
+  s.releases.setDown(false);
   const other = await s.addStick("s3_zero");
   const { json } = await s.call("GET", "/api/sticks");
   assert.equal(json.find((stick: { id: number }) => stick.id === other.id).newFirmware, null);
+  assert.equal((await s.call("POST", `/api/sticks/${other.id}/firmware`)).status, 409);
 });
 
 test("download the newest firmware for the cable", async () => {
@@ -1033,46 +1033,6 @@ test("use the dashboard over https", async () => {
     body: JSON.stringify({ password: PASSWORD }),
   });
   assert.match(login.headers.get("set-cookie")!, /Secure/);
-});
-
-test("let a stick ask for new firmware and start the update", async (t) => {
-  const versions: Record<string, string> = { "0.0.9": "- First" };
-  const releases = await startReleases(versions);
-  cleanups.push(releases.close);
-  const s = await startServer({ firmwareUrl: releases.url });
-  const { json } = await s.call("POST", "/api/sticks", { name: "Sewing room" });
-  const { token } = (await s.call("POST", "/api/device/pair", { code: json.pairCode })).json;
-  const headers = { Authorization: `Bearer ${token}` };
-  const ask = () => s.call("GET", "/api/device/firmware", undefined, headers);
-  const update = (version: string) => s.call("POST", "/api/device/firmware", { version }, headers);
-  const about = { name: "Sewing room", ip: "10.0.0.5", hostname: "a", firmware: { board: "t_dongle_s3", version: "0.1.0" } };
-  assert.equal((await ask()).status, 204, "the server doesn't know the version of the stick yet");
-  assert.equal((await s.call("POST", "/api/device/settings", about, headers)).status, 204);
-  assert.equal((await ask()).status, 204, "nothing newer");
-  assert.equal((await update("0.0.9")).status, 409);
-
-  versions["0.2.0"] = "- Second";
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * 60 * 1000 });
-  assert.deepEqual((await ask()).json, { version: "0.2.0", notes: [{ version: "0.2.0", text: "- Second" }] });
-  assert.equal((await update("0.1.9")).status, 409, "another version");
-  assert.deepEqual((await Promise.all([update("0.2.0"), update("0.2.0")])).map(({ status }) => status), [204, 204]);
-  assert.equal((await update("0.2.0")).status, 204, "already updating");
-  assert.equal((await s.call("GET", "/api/sticks")).json[0].firmwareUpdate.state, "copying");
-  const { tasks } = (await s.call("GET", "/api/device/tasks?wait=0", undefined, headers)).json;
-  assert.deepEqual([tasks[0].type, tasks[0].version], ["install-firmware", "0.2.0"]);
-
-  Object.assign(versions, { "0.3.0": "é".repeat(2000), "0.4.0": "- Fourth" });
-  t.mock.timers.tick(2 * 60 * 1000);
-  assert.deepEqual((await ask()).json.notes.map((note: { version: string }) => note.version), ["0.4.0", "0.3.0", "0.2.0"]);
-  versions["0.2.5"] = "é".repeat(2000);
-  t.mock.timers.tick(2 * 60 * 1000);
-  const long = await ask();
-  assert.deepEqual(long.json.notes.map((note: { version: string }) => note.version), ["0.4.0", "0.3.0"], "the oldest changes don't fit");
-  assert.ok(Buffer.byteLength(long.text) <= 6 * 1024);
-
-  releases.setDown(true);
-  t.mock.timers.tick(2 * 60 * 1000);
-  assert.equal((await ask()).json.version, "0.4.0", "without GitHub it answers with what it knows");
 });
 
 test("find new firmware while the dashboard is open", async (t) => {
@@ -1229,17 +1189,22 @@ test("update the firmware from the page of a mock stick", async () => {
   s.releases.setDown(true);
   await page.call("POST", "/api/firmware/update", { version: "0.3.0" });
   while (!(await update()).message) await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.match((await update()).message, /can't download the firmware/);
+  assert.match((await update()).message, /can't reach GitHub/);
 
   s.releases.setDown(false);
   await page.call("POST", "/api/firmware/update", { version: "0.3.0" });
-  while (!(await s.stick()).firmwareUpdate) await new Promise((resolve) => setTimeout(resolve, 10));
-  await waitFor("starting");
-  await s.sim.doTasks(0);
+  await waitFor("waiting");
+  assert.equal((await s.stick()).firmwareUpdate, null, "the server has nothing to do with it");
   assert.deepEqual(await update(), { state: "waiting", version: "0.3.0", part: 0, message: "" });
   await s.sim.installFirmware();
   assert.equal((await update()).state, "none");
-  assert.equal(s.sim.firmware, "0.3.0");
+  assert.equal((await s.stick()).firmware, "0.3.0");
+
+  const alone = new SimStick("", tempDir(), undefined, "t_dongle_s3", s.releases.url);
+  await alone.checkFirmware();
+  await alone.startUpdate();
+  assert.ok(await alone.installFirmware());
+  assert.deepEqual([alone.firmware, alone.firmwareState], ["0.3.0", "none"], "it also works without a server");
 });
 
 test("only this computer can use the page of a mock stick", async () => {
@@ -1263,21 +1228,16 @@ test("draw the screen of a mock stick", async () => {
   assert.ok(new Set(pixels).size > 5, "there is something on the screen");
 });
 
-test("only the right stick can download firmware, also a part of it", async () => {
+test("a stick that comes back with the old firmware", async () => {
   const s = await startWithFirmware();
   const { json } = await s.call("POST", "/api/sticks", { name: "Old" });
   const { token } = (await s.call("POST", "/api/device/pair", { code: json.pairCode, board: "T-Dongle-S3", firmware: "0.0.9" })).json;
   const headers = { authorization: `Bearer ${token}` };
   await s.call("POST", s.url);
-  const data = s.releases.firmwareOf("0.3.0");
-  const path = `/api/device/firmware/${createHash("sha256").update(data).digest("hex")}`;
-  assert.equal((await s.call("GET", path, undefined, headers)).status, 404);
   const settings = { name: "Old", ip: "10.0.0.5", hostname: "a", firmware: { board: "t_dongle_s3", version: "0.0.9" } };
   assert.equal((await s.call("POST", "/api/device/settings", { ...settings, firmware: undefined }, headers)).status, 400);
   await s.call("POST", "/api/device/settings", settings, headers);
   assert.equal((await s.call("POST", `/api/sticks/${json.stick.id}/firmware`)).status, 204);
-  const part = await s.call("GET", path, undefined, { ...headers, range: "bytes=299999-" });
-  assert.deepEqual([part.status, part.text], [206, data.toString().at(-1)]);
   const { tasks } = (await s.call("GET", "/api/device/tasks", undefined, headers)).json;
   assert.equal((await s.call("POST", `/api/device/tasks/${tasks[0].id}`, {}, headers)).status, 204);
   assert.equal((await s.call("POST", `/api/device/tasks/${tasks[0].id}/start`, undefined, headers)).status, 204);

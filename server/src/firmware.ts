@@ -1,17 +1,15 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { BOARDS } from "./boards.ts";
 import { HttpError } from "./errors.ts";
 import type { CableFirmware, NewFirmware } from "./types.ts";
+import { isNewer } from "./versions.ts";
 
 /** GitHub allows 60 requests per hour. */
 const CHECK_MS = 2 * 60 * 1000;
 const MAX_FIRMWARE_BYTES = 16 * 1024 * 1024;
 const MAX_NOTES = 20;
 
-/** The firmware for one type of board. */
+/** The firmware for one type of board. The sticks download it from GitHub themselves. */
 export interface Build {
   version: string;
   size: number;
@@ -23,7 +21,7 @@ export interface Build {
 interface Release {
   version: string;
   page: string;
-  builds: Record<string, Build & { url: string }>;
+  builds: Record<string, Build>;
   /** The addresses of the files to install with the cable, by board. */
   cableFiles: Record<string, string>;
   /** The changes in this version and the ones before it, newest first. */
@@ -40,29 +38,10 @@ interface GitHubRelease {
   assets: { name: string; browser_download_url: string }[];
 }
 
-/**
- * Compare two versions, for example "0.9.0" and "0.10.0".
- * @returns True if the first one is newer. False if one of them is not a version.
- */
-export function isNewer(version: string, than: string): boolean {
-  const [a, b] = [version, than].map((text) => /^(\d+)\.(\d+)\.(\d+)$/.exec(text)?.slice(1).map(Number));
-  if (!a || !b) return false;
-  const index = a.findIndex((part, i) => part !== b[i]);
-  return index >= 0 && a[index]! > b[index]!;
-}
-
 async function download(url: string): Promise<Response> {
   const response = await fetch(url, { headers: { "User-Agent": "NetStick" }, signal: AbortSignal.timeout(60_000) });
   if (!response.ok) throw new Error(`${new URL(url).host} answered ${response.status}`);
   return response;
-}
-
-async function downloadFirmware(url: string): Promise<Buffer> {
-  try {
-    return Buffer.from(await (await download(url)).arrayBuffer());
-  } catch {
-    throw new HttpError(502, "The server can't download the firmware from GitHub. Check its internet connection and try again.");
-  }
 }
 
 /** Read firmware.json of a release. */
@@ -72,12 +51,11 @@ function buildsFrom(json: unknown, version: string, assets: GitHubRelease["asset
   const builds: Release["builds"] = {};
   for (const [board, value] of Object.entries(Object(boards))) {
     const { file, size, sha256, signature } = Object(value);
-    const url = assets.find((asset) => asset.name === file)?.browser_download_url;
     const isValid =
-      url && Number.isInteger(size) && size > 0 && size <= MAX_FIRMWARE_BYTES && /^[0-9a-f]{64}$/.test(sha256) &&
+      assets.some((asset) => asset.name === file) && Number.isInteger(size) && size > 0 && size <= MAX_FIRMWARE_BYTES && /^[0-9a-f]{64}$/.test(sha256) &&
       typeof signature === "string" && signature.length <= 1000;
     if (!isValid) throw new Error(`firmware.json has a mistake for ${board}`);
-    builds[board] = { version, size, sha256, signature, url };
+    builds[board] = { version, size, sha256, signature };
   }
   return builds;
 }
@@ -91,25 +69,20 @@ function cableFilesFrom(assets: GitHubRelease["assets"]): Release["cableFiles"] 
   return Object.fromEntries(urls.filter((entry): entry is [string, string] => entry[1] !== undefined));
 }
 
-/** Finds new firmware on GitHub, and keeps the files for the sticks. */
+/** Finds new firmware on GitHub. */
 export class Firmware {
   #db: DatabaseSync;
-  #dir: string;
   #url: string;
   #release: Release | null;
   #checkedAt = 0;
   #check: Promise<void> | null = null;
-  /** Downloads that are going on, by SHA-256. */
-  #downloads = new Map<string, Promise<void>>();
 
   /** @param url The list of releases on GitHub. With an empty text the server doesn't look for firmware. */
-  constructor(db: DatabaseSync, dataDir: string, url: string) {
+  constructor(db: DatabaseSync, url: string) {
     this.#db = db;
-    this.#dir = join(dataDir, "firmware");
     this.#url = url;
     const saved = db.prepare("SELECT value FROM settings WHERE key = 'firmware'").get();
     this.#release = url && saved ? JSON.parse(String(saved.value)) : null;
-    mkdirSync(this.#dir, { recursive: true });
   }
 
   /** Look for a new release, at most once every 2 minutes. If the server is already looking, this waits for it. Throws an error if that fails. */
@@ -172,44 +145,17 @@ export class Firmware {
   async cableFile(board: string): Promise<Buffer> {
     const files = this.#release?.cableFiles ?? {};
     if (!Object.hasOwn(files, board)) throw new HttpError(404, "There is no firmware for this board.");
-    return downloadFirmware(files[board]!);
+    try {
+      return Buffer.from(await (await download(files[board]!)).arrayBuffer());
+    } catch {
+      throw new HttpError(502, "The server can't download the firmware from GitHub. Check its internet connection and try again.");
+    }
   }
 
-  /** Get the newest firmware for a board. Downloads it if it isn't here yet. */
-  async get(board: string): Promise<Build> {
-    const found = this.#release?.builds[board];
-    if (!found) throw new HttpError(404, "There is no new firmware for this stick.");
-    const { url, ...build } = found;
-    if (!existsSync(this.path(build.sha256))) {
-      let busy = this.#downloads.get(build.sha256);
-      if (!busy) {
-        busy = this.#download(url, build).finally(() => this.#downloads.delete(build.sha256));
-        this.#downloads.set(build.sha256, busy);
-      }
-      await busy;
-    }
+  /** Describe the newest firmware for a board. */
+  build(board: string): Build {
+    const build = this.#release?.builds[board];
+    if (!build) throw new HttpError(404, "There is no new firmware for this stick.");
     return build;
-  }
-
-  async #download(url: string, build: Build): Promise<void> {
-    const data = await downloadFirmware(url);
-    if (data.length !== build.size || createHash("sha256").update(data).digest("hex") !== build.sha256) {
-      throw new HttpError(502, "The firmware arrived damaged. Try again.");
-    }
-    const path = this.path(build.sha256);
-    writeFileSync(`${path}.part`, data);
-    renameSync(`${path}.part`, path);
-  }
-
-  path(sha256: string): string {
-    return join(this.#dir, sha256);
-  }
-
-  /** Delete the files that aren't needed anymore. */
-  clean(inUse: string[]): void {
-    const keep = new Set([...inUse, ...Object.values(this.#release?.builds ?? {}).map((build) => build.sha256)]);
-    for (const name of readdirSync(this.#dir)) {
-      if (!keep.has(name.replace(/\.part$/, ""))) rmSync(join(this.#dir, name), { force: true });
-    }
   }
 }

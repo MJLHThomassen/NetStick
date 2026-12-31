@@ -154,8 +154,7 @@ The server looks for a new release on GitHub, every 2 minutes while the dashboar
 {"id": "82c3d4e5f6071829", "type": "install-firmware", "version": "0.8.0", "size": 1390000, "sha256": "...", "signature": "..."}
 ```
 
-1. Download the firmware with `GET /api/device/firmware/<sha256>`. This works like a file, also with `Range: bytes=<start>-`. If it breaks off, wait a few seconds before you ask for tasks again, because you get this task again right away.
-   If you download it from another place, send `POST /api/device/tasks/<id>/progress` with `{"bytesDone": 123456}` about every 5 seconds, so the dashboard can show the progress. A `404` means that somebody cancelled the update.
+1. Download the firmware from [GitHub](#releases). Send `POST /api/device/tasks/<id>/progress` with `{"bytesDone": 123456}` about every 5 seconds, so the dashboard can show the progress. The answer is `204`. A `404` means that somebody cancelled the update.
 2. Check the size, SHA-256 and signature. Refuse a version that is older than the one on the stick.
 3. Answer the task with `{}`. The dashboard shows that the stick waits for the machine. Save the task id, so you can go on after a restart.
 4. Wait until the machine hasn't used the drive for 1 minute. Then send `POST /api/device/tasks/<id>/start`. After a `204`, restart with the new firmware. After a `404`, somebody cancelled the update.
@@ -165,15 +164,7 @@ If something goes wrong, also after the restart, answer the same task with `{"er
 
 ### Start the update on the stick
 
-The stick can also ask for new firmware itself. `GET /api/device/firmware` answers `204` if the stick has the newest firmware, or:
-
-```json
-{"version": "0.8.0", "notes": [{"version": "0.8.0", "text": "- What is new"}]}
-```
-
-`notes` has the changes since the version of the stick, newest first. The answer is at most 6 KB, so the oldest changes can be missing. The server looks on GitHub first, if it hasn't in the last 2 minutes. After 5 seconds it answers with what it knows.
-
-To start the update, send `POST /api/device/firmware` with `{"version": "0.8.0"}`. This does the same as a click on **Update** in the dashboard. The answer is `204`, also if the stick is already updating. A `409` means that this isn't the newest version for this stick. The server may have to download the firmware from GitHub first, so the answer can take up to a minute.
+The stick can also look for new firmware on GitHub itself, and install it. The server has nothing to do with that, so it also works without a server. The dashboard shows the new version when the stick sends its settings.
 
 ### Releases
 
@@ -181,10 +172,12 @@ A release has the tag `firmware-v0.8.0`. The text of the release is the list of 
 
 - `netstick-<board>.bin` to install with the cable.
 - `netstick-<board>-update.bin` to update over Wi-Fi. This is only the app.
-- `firmware.json` with the files for updates. A board can be missing.
+- `firmware.json` with the files for updates, and what is new in each version, newest first. A board can be missing.
+
+The files are at `https://github.com/MJLHThomassen/NetStick/releases/download/firmware-v0.8.0/<file>`. The newest `firmware.json` is at `https://github.com/MJLHThomassen/NetStick/releases/latest/download/firmware.json`.
 
 ```json
-{"version": "0.8.0", "boards": {"t_dongle_s3": {"file": "netstick-t_dongle_s3-update.bin", "size": 1390000, "sha256": "...", "signature": "..."}}}
+{"version": "0.8.0", "boards": {"t_dongle_s3": {"file": "netstick-t_dongle_s3-update.bin", "size": 1390000, "sha256": "...", "signature": "..."}}, "notes": [{"version": "0.8.0", "text": "- What is new"}]}
 ```
 
 The signature is ECDSA with P-256 and SHA-256, as 64 bytes (r and s) in base64. The signed text has these lines, each with `\n` at the end:
