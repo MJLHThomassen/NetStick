@@ -14,6 +14,18 @@ typedef enum network_state_e
 } network_state_t;
 
 /**
+ * @brief Why the stick can't connect to the saved Wi-Fi network.
+ */
+typedef enum network_problem_e
+{
+    NETWORK_PROBLEM_NONE,
+    NETWORK_PROBLEM_PASSWORD,  // it is probably wrong
+    NETWORK_PROBLEM_NOT_FOUND, // there is no network with this name
+    NETWORK_PROBLEM_SECURITY,  // the stick doesn't support its security
+    NETWORK_PROBLEM_OTHER,
+} network_problem_t;
+
+/**
  * @brief Connect to the saved Wi-Fi network.
  *
  * Opens the setup network if no Wi-Fi network is saved, or if the stick can't connect.
@@ -26,6 +38,13 @@ void network_start(void);
  * @return The state
  */
 network_state_t network_get_state(void);
+
+/**
+ * @brief Get the kind of problem of the last connection.
+ *
+ * @return The problem, or NETWORK_PROBLEM_NONE if it didn't fail
+ */
+network_problem_t network_get_problem(void);
 
 /**
  * @brief Get the reason why the last connection failed.

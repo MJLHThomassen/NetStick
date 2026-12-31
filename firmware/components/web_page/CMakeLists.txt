@@ -11,6 +11,7 @@ idf_component_register(
         "web_page_list.c"
         "web_page_pairing.c"
         "web_page_restart.c"
+        "web_page_screen.c"
         "web_page_setup.c"
         "web_page_status.c"
         "web_page_url.c"
@@ -27,6 +28,7 @@ idf_component_register(
         esp_hw_support
         esp_timer
         network
+        screen
         settings
         storage
         sync
@@ -44,6 +46,7 @@ idf_component_register(
         "page/files.js"
         "page/preview.js"
         "page/restart.js"
+        "page/screen.js"
         "page/settings.js"
         "page/setup.js"
         "page/tree.js"

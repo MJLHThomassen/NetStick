@@ -154,24 +154,45 @@ void network_wifi_limit_power(void)
     esp_wifi_set_max_tx_power(CONFIG_NETSTICK_WIFI_POWER);
 }
 
-const char* network_wifi_get_error(void)
+network_problem_t network_wifi_get_problem(void)
 {
     switch (s_last_error)
     {
         case NO_ERROR:
-            return NULL;
+            return NETWORK_PROBLEM_NONE;
 
         case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
         case WIFI_REASON_HANDSHAKE_TIMEOUT:
         case WIFI_REASON_MIC_FAILURE:
         case WIFI_REASON_AUTH_FAIL:
-            return "The Wi-Fi password is probably wrong.";
+            return NETWORK_PROBLEM_PASSWORD;
 
         case WIFI_REASON_NO_AP_FOUND:
-            return "The Wi-Fi network was not found. It has to be a 2.4 GHz network.";
+            return NETWORK_PROBLEM_NOT_FOUND;
 
         case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
         case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+            return NETWORK_PROBLEM_SECURITY;
+
+        default:
+            return NETWORK_PROBLEM_OTHER;
+    }
+}
+
+const char* network_wifi_get_error(void)
+{
+    switch (network_wifi_get_problem())
+    {
+        case NETWORK_PROBLEM_NONE:
+            return NULL;
+
+        case NETWORK_PROBLEM_PASSWORD:
+            return "The Wi-Fi password is probably wrong.";
+
+        case NETWORK_PROBLEM_NOT_FOUND:
+            return "The Wi-Fi network was not found. It has to be a 2.4 GHz network.";
+
+        case NETWORK_PROBLEM_SECURITY:
             return "The stick doesn't support the security of this Wi-Fi network. "
                    "Use WPA2 or WPA3.";
 

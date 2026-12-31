@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "network.h"
+
 // The connection to the user's own Wi-Fi network.
 
 /**
@@ -39,6 +41,13 @@ void network_wifi_resume(void);
  * Short power peaks can restart the stick on a weak USB port.
  */
 void network_wifi_limit_power(void);
+
+/**
+ * @brief Get the kind of problem of the last connection.
+ *
+ * @return The problem, or NETWORK_PROBLEM_NONE if it didn't fail
+ */
+network_problem_t network_wifi_get_problem(void);
 
 /**
  * @brief Get the reason why the last connection failed.

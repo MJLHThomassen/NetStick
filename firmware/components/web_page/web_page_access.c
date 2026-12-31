@@ -8,14 +8,16 @@
 #include <esp_random.h>
 #include <esp_timer.h>
 
+#include "screen.h"
 #include "settings.h"
 #include "web_page.h"
 #include "web_page_json.h"
 
-#define ALLOW_ACCESS_US (60 * 1000000LL) // 1 minute
-#define KEY_BYTE_COUNT  16
-#define HEADER_START    "Bearer "
-#define HEADER_SIZE     (sizeof(HEADER_START) + SETTINGS_ACCESS_KEY_SIZE)
+#define US_PER_SECOND  1000000LL
+#define ALLOW_ACCESS_S 60
+#define KEY_BYTE_COUNT 16
+#define HEADER_START   "Bearer "
+#define HEADER_SIZE    (sizeof(HEADER_START) + SETTINGS_ACCESS_KEY_SIZE)
 
 static volatile int64_t s_allowed_until_us;
 
@@ -65,7 +67,8 @@ static bool get_key(char key[SETTINGS_ACCESS_KEY_SIZE])
 
 void web_page_allow_access(void)
 {
-    s_allowed_until_us = esp_timer_get_time() + ALLOW_ACCESS_US;
+    s_allowed_until_us = esp_timer_get_time() + ALLOW_ACCESS_S * US_PER_SECOND;
+    screen_show_access(ALLOW_ACCESS_S);
 }
 
 bool web_page_access_is_given(httpd_req_t* request)
@@ -109,6 +112,7 @@ esp_err_t web_page_access_handle_post(httpd_req_t* request)
     }
 
     s_allowed_until_us = 0; // every press is for one browser
+    screen_show_access(0);
 
     cJSON* json = cJSON_CreateObject();
     cJSON_AddStringToObject(json, "key", key);

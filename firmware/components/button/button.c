@@ -5,6 +5,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include "screen.h"
 #include "settings.h"
 #include "status_light.h"
 #include "storage.h"
@@ -46,6 +47,18 @@ static void reset_to_factory_settings(void)
     storage_restart_when_safe();
 }
 
+/**
+ * @brief Show that the button is held, and how long it takes until the reset.
+ */
+static void show_held(int held_ms)
+{
+    bool is_long_press = held_ms >= LONG_PRESS_MS;
+    int seconds_left = (RESET_MS - held_ms) / 1000 + 1;
+
+    status_light_set_button_held(is_long_press);
+    screen_set_reset_countdown(is_long_press ? seconds_left : 0);
+}
+
 static void handle_short_press(void)
 {
     web_page_allow_access();
@@ -64,7 +77,7 @@ static void button_task(void* argument)
         if (is_pressed())
         {
             held_ms += STEP_MS;
-            status_light_set_button_held(held_ms >= LONG_PRESS_MS);
+            show_held(held_ms);
 
             if (held_ms >= RESET_MS)
             {
@@ -80,7 +93,7 @@ static void button_task(void* argument)
             }
 
             held_ms = 0;
-            status_light_set_button_held(false);
+            show_held(held_ms);
         }
     }
 }

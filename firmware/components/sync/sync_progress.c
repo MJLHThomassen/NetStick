@@ -12,6 +12,7 @@
 #include "sync_manifest.h"
 #include "sync_path.h"
 #include "sync_plan.h"
+#include "sync_state.h"
 
 static const char* TAG = "sync_progress";
 
@@ -99,6 +100,7 @@ void sync_progress_send(const sync_list_t* list)
 
     if (count_downloads(list, &total) && total.file_count > 0)
     {
+        sync_state_set_download_count(total.file_count);
         send_total(&total);
     }
 }

@@ -13,6 +13,7 @@ typedef enum sync_state_e
 {
     SYNC_STATE_NOT_PAIRED,
     SYNC_STATE_PAIRING,
+    SYNC_STATE_NO_ANSWER,  // still pairing, but nothing answers at the server address
     SYNC_STATE_REMOVED,    // the server doesn't know this stick anymore
     SYNC_STATE_CONNECTING, // no answer from the server yet
     SYNC_STATE_OFFLINE,    // the server can't be reached
@@ -63,6 +64,21 @@ sync_state_t sync_get_message(char* message, size_t size);
  * @param[out] total_count Gets the number of all files, or 0 if this is not known yet
  */
 void sync_get_progress(int* done_count, int* total_count);
+
+/**
+ * @brief Get how many files the stick has downloaded in this update.
+ *
+ * @param[out] done_count Gets the number of new files that are on the drive now
+ * @param[out] total_count Gets the number of files to download, or 0 if there are none
+ */
+void sync_get_download_progress(int* done_count, int* total_count);
+
+/**
+ * @brief Check if the last update failed because there is no room for a file.
+ *
+ * @return true if the drive is full
+ */
+bool sync_is_drive_full(void);
 
 /**
  * @brief Get how long ago the drive was the same as the server.

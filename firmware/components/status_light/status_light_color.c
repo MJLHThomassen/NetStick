@@ -39,6 +39,9 @@ static status_light_color_t get_sync_color(uint32_t time_ms)
         case SYNC_STATE_REMOVED:
             return blink(PURPLE, time_ms, SLOW_BLINK_MS);
 
+        case SYNC_STATE_NO_ANSWER:
+            return blink(RED, time_ms, SLOW_BLINK_MS);
+
         case SYNC_STATE_OFFLINE:
         case SYNC_STATE_FAILED:
             return blink(ORANGE, time_ms, SLOW_BLINK_MS);

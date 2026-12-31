@@ -121,7 +121,12 @@ int sync_pairing_run(void)
 {
     char server[SETTINGS_SERVER_SIZE];
     settings_read(SETTINGS_KEY_NEW_SERVER, server, sizeof(server));
-    sync_state_set(SYNC_STATE_PAIRING, "Pairing with %s", server);
+
+    // After a try without an answer, keep saying that until there is one.
+    if (sync_get_state() != SYNC_STATE_NO_ANSWER)
+    {
+        sync_state_set(SYNC_STATE_PAIRING, "Pairing with %s", server);
+    }
 
     pair_answer_t answer = {0};
     server_client_set_server(server, "");
@@ -129,7 +134,9 @@ int sync_pairing_run(void)
 
     if (status == SERVER_CLIENT_NO_ANSWER)
     {
-        sync_state_set(SYNC_STATE_PAIRING, "The stick can't reach %s. It will try again.", server);
+        sync_state_set(
+            SYNC_STATE_NO_ANSWER, "The stick can't reach %s. It will try again.", server
+        );
         return RETRY_WAIT_S;
     }
 

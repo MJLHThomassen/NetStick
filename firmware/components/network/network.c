@@ -78,6 +78,11 @@ network_state_t network_get_state(void)
     return s_state;
 }
 
+network_problem_t network_get_problem(void)
+{
+    return network_wifi_get_problem();
+}
+
 const char* network_get_error(void)
 {
     return network_wifi_get_error();

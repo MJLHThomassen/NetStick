@@ -133,6 +133,11 @@ label.upload input { position: absolute; inset: 0; height: 100%; opacity: 0; cur
 .panel dt { flex: 0 0 130px; color: var(--muted); }
 .panel dd { flex: 1 1 120px; overflow-wrap: anywhere; }
 .panel form { padding: 14px 0 4px; border-top: 1px solid var(--border); }
+.panel h2 + .stack { margin-top: 14px; }
+.panel fieldset { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; border: 0; }
+.panel legend { padding: 0; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.check input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
 .setup { width: 100%; max-width: 440px; margin: 0 auto; }
 .setup ol { margin: 0; padding-left: 22px; }
 .press { justify-items: center; padding: 48px 20px; text-align: center; }

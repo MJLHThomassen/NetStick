@@ -5,6 +5,7 @@
 
 #include "button.h"
 #include "network.h"
+#include "screen.h"
 #include "settings.h"
 #include "status_light.h"
 #include "storage.h"
@@ -32,6 +33,7 @@ void app_main(void)
     sync_prepare();
 
     status_light_start();
+    screen_start();
     storage_show_to_machine();
 
     network_start();

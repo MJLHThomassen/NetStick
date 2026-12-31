@@ -53,6 +53,7 @@ export const getNetworks = async () => (await send("/api/networks")).json();
 export const saveSetup = (body) => post("/api/setup", body);
 export const savePairing = (body) => post("/api/pair", body);
 export const saveHostname = (hostname) => post("/api/hostname", { hostname });
+export const saveScreen = (screen) => post("/api/screen", screen);
 export const syncNow = () => post("/api/sync");
 export const reconnectDrive = () => post("/api/reconnect");
 export const makeFolder = (path) => post("/api/folder", { path });

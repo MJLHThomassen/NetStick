@@ -29,6 +29,25 @@ void sync_state_set(sync_state_t state, const char* format, ...)
 void sync_state_set_progress(int done_count, int total_count);
 
 /**
+ * @brief Set how many files have to be downloaded, and start to count from 0.
+ *
+ * @param[in] total_count The number of files
+ */
+void sync_state_set_download_count(int total_count);
+
+/**
+ * @brief Count one more downloaded file.
+ */
+void sync_state_add_download(void);
+
+/**
+ * @brief Remember if there is no room for a file.
+ *
+ * @param[in] is_full true if the drive is full
+ */
+void sync_state_set_drive_full(bool is_full);
+
+/**
  * @brief Remember that the drive is the same as the server now.
  */
 void sync_state_set_synced(void);

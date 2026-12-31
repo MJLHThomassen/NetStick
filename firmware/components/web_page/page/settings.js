@@ -2,6 +2,7 @@
 import { getKeyLink, getNetworks, reconnectDrive, saveHostname, savePairing, saveSetup, syncNow } from "./api.js";
 import { field, formatTime, h, toast } from "./dom.js";
 import { showRestart } from "./restart.js";
+import { makeScreenFields } from "./screen.js";
 
 const OTHER = "\n";
 let status;
@@ -133,7 +134,7 @@ function draw() {
         row("State", values.state),
         row("Last synced", values.synced, button("Sync now", ask(syncNow, "The stick asks the server for changes."))),
       ], open === "server" && serverForm())),
-    panel("This stick", [
+    h("div", { class: "stack" }, panel("This stick", [
       row("Name", status.name || "None", serverLink),
       row("Address", [status.hostname + ".local", h("br"), status.ip], button("Change", toggle("hostname"))),
       row("Drive", status.storage),
@@ -141,7 +142,8 @@ function draw() {
       row("Board", status.board),
       row("Firmware", status.firmware),
       row("On for", values.uptime),
-    ], open === "hostname" && hostnameForm()));
+    ], open === "hostname" && hostnameForm()),
+    status.screen && h("section", { class: "card panel" }, h("h2", {}, "Screen"), makeScreenFields(status.screen))));
   fillValues();
 }
 

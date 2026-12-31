@@ -17,6 +17,7 @@
 #define SETTINGS_KEY_NEW_CODE      "new_code"   // the pairing code for new_server
 #define SETTINGS_KEY_ACCESS_KEY    "access_key" // browsers with this key can use the web page
 #define SETTINGS_KEY_HOSTNAME      "hostname"   // only exists if the user chose another name
+#define SETTINGS_KEY_SCREEN        "screen"     // how the screen looks, see screen_settings.h
 #define SETTINGS_KEY_FORMATTED     "formatted"  // exists if the internal flash was formatted
 
 #define SETTINGS_WIFI_NAME_SIZE     33
@@ -28,6 +29,7 @@
 #define SETTINGS_HOSTNAME_SIZE      33
 #define SETTINGS_FORMATTED_SIZE     4
 #define SETTINGS_ACCESS_KEY_SIZE    33
+#define SETTINGS_SCREEN_SIZE        16
 
 /**
  * @brief Open the settings. Call this before the other functions.

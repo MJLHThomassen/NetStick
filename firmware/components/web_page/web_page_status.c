@@ -16,6 +16,7 @@
 #include "web_page_access.h"
 #include "web_page_json.h"
 #include "web_page_pairing.h"
+#include "web_page_screen.h"
 #include "web_page_version.h"
 
 #define US_PER_SECOND 1000000LL
@@ -31,6 +32,7 @@ static const char* get_state_name(sync_state_t state)
         case SYNC_STATE_NOT_PAIRED:
             return "not_paired";
         case SYNC_STATE_PAIRING:
+        case SYNC_STATE_NO_ANSWER:
             return "pairing";
         case SYNC_STATE_REMOVED:
             return "removed";
@@ -150,6 +152,7 @@ esp_err_t web_page_status_handle_get(httpd_req_t* request)
     add_network(json);
     add_drive(json);
     add_device(json);
+    web_page_screen_add_status(json);
 
     bool has_access = web_page_access_is_given(request);
     cJSON_AddBoolToObject(json, "access", has_access);
