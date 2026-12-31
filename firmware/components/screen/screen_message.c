@@ -36,7 +36,7 @@ screen_message_t screen_message_choose(const screen_state_t* state, const screen
         return SCREEN_MESSAGE_BAD_DRIVE;
     }
 
-    if (state->is_drive_taken)
+    if (state->is_drive_taken || state->is_firmware_busy)
     {
         return SCREEN_MESSAGE_UPDATING;
     }

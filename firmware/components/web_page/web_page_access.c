@@ -11,6 +11,7 @@
 #include "screen.h"
 #include "settings.h"
 #include "web_page.h"
+#include "web_page_code.h"
 #include "web_page_json.h"
 
 #define US_PER_SECOND  1000000LL
@@ -20,28 +21,6 @@
 #define HEADER_SIZE    (sizeof(HEADER_START) + SETTINGS_ACCESS_KEY_SIZE)
 
 static volatile int64_t s_allowed_until_us;
-
-/**
- * @brief Compare two texts. This always takes the same time.
- *
- * If it stopped at the first wrong letter, someone could measure how much of a key is right.
- */
-static bool is_same_text(const char* a, const char* b)
-{
-    size_t length = strlen(a);
-    if (length != strlen(b))
-    {
-        return false;
-    }
-
-    uint8_t difference = 0;
-    for (size_t i = 0; i < length; i++)
-    {
-        difference |= (uint8_t)(a[i] ^ b[i]);
-    }
-
-    return difference == 0;
-}
 
 /**
  * @brief Read the key from the settings. Makes a new one if there is none.
@@ -84,7 +63,7 @@ bool web_page_access_is_given(httpd_req_t* request)
 
     size_t start_length = strlen(HEADER_START);
     return strncmp(header, HEADER_START, start_length) == 0 &&
-           is_same_text(&header[start_length], key);
+           web_page_code_is_same(&header[start_length], key);
 }
 
 bool web_page_access_is_given_in_cookie(httpd_req_t* request)
@@ -95,7 +74,7 @@ bool web_page_access_is_given_in_cookie(httpd_req_t* request)
 
     return settings_read(SETTINGS_KEY_ACCESS_KEY, key, sizeof(key)) &&
            httpd_req_get_cookie_val(request, "key", cookie, &size) == ESP_OK &&
-           is_same_text(cookie, key);
+           web_page_code_is_same(cookie, key);
 }
 
 esp_err_t web_page_access_handle_post(httpd_req_t* request)
@@ -105,9 +84,11 @@ esp_err_t web_page_access_handle_post(httpd_req_t* request)
     {
         return ESP_OK; // the error is already sent
     }
+    const char* code = cJSON_GetStringValue(cJSON_GetObjectItem(body, "code"));
+    bool is_code_right = code != NULL && web_page_code_use(code);
     cJSON_Delete(body);
 
-    if (esp_timer_get_time() >= s_allowed_until_us)
+    if (!is_code_right && esp_timer_get_time() >= s_allowed_until_us)
     {
         return web_page_json_send_error(
             request, WEB_PAGE_JSON_FORBIDDEN, "Press the button on the stick first."
@@ -122,8 +103,11 @@ esp_err_t web_page_access_handle_post(httpd_req_t* request)
         );
     }
 
-    s_allowed_until_us = 0; // every press is for one browser
-    screen_show_access(0);
+    if (!is_code_right)
+    {
+        s_allowed_until_us = 0; // every press is for one browser
+        screen_show_access(0);
+    }
 
     cJSON* json = cJSON_CreateObject();
     cJSON_AddStringToObject(json, "key", key);

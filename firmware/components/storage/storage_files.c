@@ -75,7 +75,10 @@ void storage_files_get_space(uint64_t* total_bytes, uint64_t* free_bytes)
 {
     *total_bytes = 0;
     *free_bytes = 0;
-    esp_vfs_fat_info(STORAGE_FOLDER, total_bytes, free_bytes);
+    if (esp_vfs_fat_info(STORAGE_FOLDER, total_bytes, free_bytes) == ESP_OK)
+    {
+        *total_bytes -= storage_fat_get_missing_bytes();
+    }
 
     s_total_bytes = *total_bytes;
     s_free_bytes = *free_bytes;

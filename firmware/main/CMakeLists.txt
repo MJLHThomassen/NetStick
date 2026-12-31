@@ -5,6 +5,7 @@ idf_component_register(
     PRIV_REQUIRES
         button
         esp_app_format
+        firmware_update
         network
         screen
         settings

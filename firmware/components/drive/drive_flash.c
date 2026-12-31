@@ -3,6 +3,10 @@
 // Flash can only be erased in pages of 4096 bytes, and one page has 8 sectors. So to change one
 // sector, the whole page has to be written again. This file keeps one page in memory (the cache).
 // Changes go to the cache first, and the page is written when another page is needed.
+//
+// On boards with 4 MB of flash the drive is only 1 MB. A drive that small gets the old file system
+// FAT12, and some machines can't read that. So the drive says that it is larger. The storage
+// component marks the part that doesn't exist as broken, so nobody uses it.
 #include "drive_flash.h"
 
 #include <string.h>
@@ -14,8 +18,11 @@
 
 #define SECTORS_PER_PAGE (DRIVE_FLASH_PAGE_SIZE / DRIVE_FLASH_SECTOR_SIZE)
 #define NO_PAGE          UINT32_MAX
+#define MIN_SECTOR_COUNT 5120 // 2.5 MB, enough for FAT16
 
 static const char* TAG = "drive_flash";
+
+static uint32_t s_real_sector_count;
 
 static uint8_t s_cache[DRIVE_FLASH_PAGE_SIZE] __attribute__((aligned(4)));
 static uint32_t s_cached_page = NO_PAGE; // the page that is in s_cache
@@ -49,6 +56,12 @@ static bool load_page(uint32_t page)
 
 static bool read_sector(uint32_t sector, uint8_t* data)
 {
+    if (sector >= s_real_sector_count)
+    {
+        memset(data, 0, DRIVE_FLASH_SECTOR_SIZE);
+        return true;
+    }
+
     uint32_t page = sector / SECTORS_PER_PAGE;
     uint32_t offset = (sector % SECTORS_PER_PAGE) * DRIVE_FLASH_SECTOR_SIZE;
 
@@ -63,6 +76,11 @@ static bool read_sector(uint32_t sector, uint8_t* data)
 
 static bool write_sector(uint32_t sector, const uint8_t* data)
 {
+    if (sector >= s_real_sector_count)
+    {
+        return false;
+    }
+
     uint32_t page = sector / SECTORS_PER_PAGE;
     uint32_t offset = (sector % SECTORS_PER_PAGE) * DRIVE_FLASH_SECTOR_SIZE;
 
@@ -99,7 +117,18 @@ uint32_t drive_flash_open(void)
         return 0;
     }
 
-    return page_count * SECTORS_PER_PAGE;
+    s_real_sector_count = page_count * SECTORS_PER_PAGE;
+    return s_real_sector_count < MIN_SECTOR_COUNT ? MIN_SECTOR_COUNT : s_real_sector_count;
+}
+
+uint32_t drive_flash_get_real_sector_count(void)
+{
+    return s_real_sector_count;
+}
+
+uint32_t drive_flash_get_address(void)
+{
+    return drive_flash_pages_get_address();
 }
 
 bool drive_flash_read(uint32_t first_sector, uint32_t count, void* data)

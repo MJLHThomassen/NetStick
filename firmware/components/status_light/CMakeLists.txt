@@ -19,8 +19,10 @@ idf_component_register(
 
     PRIV_REQUIRES
         esp_driver_gpio
+        firmware_update
         led_strip
         network
+        settings
         storage
         sync
 )

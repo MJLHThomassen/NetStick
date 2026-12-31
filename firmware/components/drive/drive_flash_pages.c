@@ -7,13 +7,22 @@
 // around, so that all of them are used equally.
 static wl_handle_t s_flash = WL_INVALID_HANDLE;
 
-bool drive_flash_pages_open(void)
+static const esp_partition_t* find_partition(void)
 {
-    const esp_partition_t* partition = esp_partition_find_first(
+    return esp_partition_find_first(
         ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "storage"
     );
+}
 
+bool drive_flash_pages_open(void)
+{
+    const esp_partition_t* partition = find_partition();
     return partition != NULL && wl_mount(partition, &s_flash) == ESP_OK;
+}
+
+uint32_t drive_flash_pages_get_address(void)
+{
+    return find_partition()->address;
 }
 
 uint32_t drive_flash_pages_get_count(void)

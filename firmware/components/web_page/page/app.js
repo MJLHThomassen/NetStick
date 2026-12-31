@@ -37,9 +37,9 @@ async function showStatus(status) {
     showOnce(name, showPairing, status);
     if (await askAccess()) return refresh();
   } else if (name === "locked") {
-    showOnce(name, showLocked);
     clearFiles();
-    if (await askAccess()) return refresh();
+    if (await askAccess()) return refresh(); // before the text about the button, because a code can give access
+    showOnce(name, showLocked);
   } else {
     screen = name;
     if (name === "settings") updateSettings(view, status);

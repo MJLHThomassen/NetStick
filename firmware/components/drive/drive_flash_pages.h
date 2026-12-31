@@ -15,6 +15,13 @@
 bool drive_flash_pages_open(void);
 
 /**
+ * @brief Get the place of the pages. Call this after drive_flash_pages_open().
+ *
+ * @return The address in the flash
+ */
+uint32_t drive_flash_pages_get_address(void);
+
+/**
  * @brief Get the number of pages in the partition.
  *
  * @return The number of pages

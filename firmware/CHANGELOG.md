@@ -1,0 +1,9 @@
+# What is new in the firmware
+
+The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
+
+## 0.9.0
+
+- Update the stick from the dashboard, without a cable
+- Open the page of the stick from the dashboard, without pressing the button
+- Boards with 8 MB of flash have their own version

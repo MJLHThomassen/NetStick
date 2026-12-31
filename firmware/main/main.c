@@ -4,6 +4,7 @@
 #include <sdkconfig.h>
 
 #include "button.h"
+#include "firmware_update.h"
 #include "network.h"
 #include "screen.h"
 #include "settings.h"
@@ -27,6 +28,7 @@ void app_main(void)
     );
 
     settings_start();
+    firmware_update_start();
 
     // The stick has the drive now. It cleans up after a power cut, before the machine sees anything.
     storage_start();

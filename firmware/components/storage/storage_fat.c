@@ -13,6 +13,7 @@
 
 #include "drive.h"
 #include "storage.h"
+#include "storage_fat_missing.h"
 
 #define MOUNT_ATTEMPTS      3
 #define MOUNT_RETRY_MS      150
@@ -135,6 +136,16 @@ bool storage_fat_format(void)
     FRESULT result = f_mkfs(s_prefix, &options, buffer, FORMAT_BUFFER_SIZE);
     free(buffer);
     return result == FR_OK;
+}
+
+bool storage_fat_mark_missing(void)
+{
+    return storage_fat_missing_mark(s_fat);
+}
+
+uint64_t storage_fat_get_missing_bytes(void)
+{
+    return storage_fat_missing_get_bytes(s_fat);
 }
 
 const char* storage_fat_get_prefix(void)

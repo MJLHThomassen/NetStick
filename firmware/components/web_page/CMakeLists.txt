@@ -4,6 +4,7 @@ idf_component_register(
         "web_page_access.c"
         "web_page_assets.c"
         "web_page_change.c"
+        "web_page_code.c"
         "web_page_drive.c"
         "web_page_file.c"
         "web_page_hostname.c"

@@ -2,6 +2,11 @@
 // Based on Embroidery Connect, see THIRD-PARTY-NOTICES.md.
 #include "storage.h"
 
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 #include <esp_log.h>
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
@@ -18,38 +23,75 @@
 #define RESTART_CHECK_MS   200
 #define IDLE_MS            (CONFIG_NETSTICK_IDLE_SECONDS * 1000)
 
+// Where the drive was before version 0.9.0.
+#if CONFIG_ESPTOOLPY_FLASHSIZE_16MB
+#define OLD_FLASH_ADDRESS 0x310000
+#else
+#define OLD_FLASH_ADDRESS 0x190000
+#endif
+
 static const char* TAG = "storage";
 
 static bool s_is_ok;
 static volatile uint32_t s_change_count;
+static bool s_has_new_marks; // the machine has to read the drive again
 
 // Only one task can use the files at a time. Others wait until it is done.
 static SemaphoreHandle_t s_files_lock;
 
 /**
- * @brief Mount the internal flash. Format it if this is the first start.
+ * @brief Check if the internal flash was never used, so that it may be formatted.
  *
- * Only flash that was never used is formatted. A drive that may have files on it is never formatted.
+ * When a drive is formatted, the stick saves its place in the flash. In newer firmware the drive can
+ * be in another place, and that part was never used as a drive.
+ */
+static bool is_flash_new(void)
+{
+    char saved[SETTINGS_FORMATTED_SIZE];
+    if (!settings_read(SETTINGS_KEY_FORMATTED, saved, sizeof(saved)))
+    {
+        return true;
+    }
+
+    // Before version 0.9.0, the setting was "yes" instead of the place.
+    bool is_old = strcmp(saved, "yes") == 0;
+    uint32_t used_address = is_old ? OLD_FLASH_ADDRESS : strtoul(saved, NULL, 16);
+    return used_address != drive_get_flash_address();
+}
+
+static void save_flash_address(void)
+{
+    char address[SETTINGS_FORMATTED_SIZE];
+    snprintf(address, sizeof(address), "0x%" PRIx32, drive_get_flash_address());
+    settings_save(SETTINGS_KEY_FORMATTED, address);
+}
+
+/**
+ * @brief Mount the internal flash. Format it if it was never used.
+ *
+ * A drive that may have files on it is never formatted.
  */
 static storage_fat_result_t mount_flash(void)
 {
-    char formatted[SETTINGS_FORMATTED_SIZE];
-    bool is_first_start = !settings_read(SETTINGS_KEY_FORMATTED, formatted, sizeof(formatted));
-
+    const bool is_new = is_flash_new();
     storage_fat_result_t result = storage_fat_mount();
 
-    if (result == STORAGE_FAT_NOT_FORMATTED && is_first_start)
+    if (result == STORAGE_FAT_NOT_FORMATTED && is_new)
     {
-        ESP_LOGW(TAG, "first start, formatting the internal flash");
+        ESP_LOGW(TAG, "this flash was never used, formatting it");
         if (storage_fat_format())
         {
             result = storage_fat_mount();
         }
     }
 
-    if (result == STORAGE_FAT_OK && is_first_start)
+    if (result == STORAGE_FAT_OK)
     {
-        settings_save(SETTINGS_KEY_FORMATTED, "yes");
+        storage_fat_mark_missing();
+        if (is_new)
+        {
+            save_flash_address();
+        }
     }
 
     return result;
@@ -149,12 +191,14 @@ bool storage_take(void)
         return false;
     }
 
+    s_has_new_marks = storage_fat_mark_missing();
     return true;
 }
 
 void storage_give(bool changed)
 {
     storage_fat_unmount();
+    changed = changed || s_has_new_marks;
 
     // Also reconnect if no machine is connected now. It can have given up during a long update.
     if (changed)

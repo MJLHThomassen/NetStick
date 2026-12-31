@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 // Connects FatFs to the drive. FatFs is the library that reads and writes files on a FAT drive.
 
@@ -39,6 +40,20 @@ void storage_fat_unmount(void);
  * @return true if it worked
  */
 bool storage_fat_format(void);
+
+/**
+ * @brief Mark the part of the drive that doesn't exist, see storage_fat_missing.h.
+ *
+ * @return true if something changed. Then the machine has to read the drive again.
+ */
+bool storage_fat_mark_missing(void);
+
+/**
+ * @brief Get the size of the part of the drive that doesn't exist.
+ *
+ * @return The number of bytes, or 0 for a normal drive
+ */
+uint64_t storage_fat_get_missing_bytes(void);
 
 /**
  * @brief Get the number of the drive in FatFs. Every path in FatFs starts with this.

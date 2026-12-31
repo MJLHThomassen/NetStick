@@ -11,6 +11,7 @@
 #include "storage.h"
 #include "sync_about.h"
 #include "sync_conflicts.h"
+#include "sync_firmware.h"
 #include "sync_own_files.h"
 #include "sync_pairing.h"
 #include "sync_poll.h"
@@ -57,6 +58,7 @@ static int sync_with_server(void)
         return sync_poll_get_interval_s();
     }
 
+    sync_firmware_run();
     sync_own_files_send();
     sync_about_send();
 

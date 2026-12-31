@@ -13,15 +13,17 @@
 #include "storage.h"
 #include "sync.h"
 #include "sync_change_settings.h"
+#include "sync_firmware.h"
+#include "sync_task_answer.h"
 #include "sync_upload.h"
+#include "web_page.h"
 
 #define US_PER_SECOND      1000000LL
 #define MAX_WAIT_S         25   // the server doesn't wait longer
 #define WAIT_AFTER_ERROR_S 3600 // an older server doesn't know this request
 #define ANSWER_SIZE        8192
-#define ID_SIZE            33
-#define URL_SIZE           (sizeof("/api/device/tasks/") + ID_SIZE)
 #define MAX_LOST_COUNT     3
+#define DONT_UNDERSTAND    "The stick doesn't understand this. Update the firmware."
 
 static const char* TAG = "sync_tasks";
 
@@ -35,40 +37,8 @@ typedef struct tasks_answer_s
 } tasks_answer_t;
 
 static int64_t s_retry_at_us;
-static char s_lost_id[ID_SIZE]; // the task where the connection was lost
+static char s_lost_id[SYNC_TASK_ID_SIZE]; // the task where the connection was lost
 static int s_lost_count;
-
-// ---- Tell the server the result
-
-/**
- * @brief Tell the server that a task is done.
- *
- * @param[in] url_path The address of the task
- * @param[in] problem A message for the user, or NULL if it worked
- */
-static void send_result(const char* url_path, const char* problem)
-{
-    cJSON* json = cJSON_CreateObject();
-    if (problem != NULL)
-    {
-        cJSON_AddStringToObject(json, "error", problem);
-    }
-    char* text = cJSON_PrintUnformatted(json);
-    cJSON_Delete(json);
-    if (text == NULL)
-    {
-        return;
-    }
-
-    // If this fails, the server sends the task again.
-    const server_client_request_t request = {
-        .path = url_path,
-        .json = text,
-        .expected_status = SERVER_CLIENT_NO_CONTENT,
-    };
-    server_client_send(&request);
-    cJSON_free(text);
-}
 
 // ---- Send a file
 
@@ -87,12 +57,15 @@ static bool is_lost_too_often(const char* id)
     return s_lost_count >= MAX_LOST_COUNT;
 }
 
-static void do_send_file(const char* id, const char* url_path, const cJSON* task)
+static void do_send_file(const char* id, const cJSON* task)
 {
+    char url_path[SYNC_TASK_ANSWER_URL_SIZE];
+    sync_task_answer_make_url(id, url_path);
+
     const char* path = cJSON_GetStringValue(cJSON_GetObjectItem(task, "path"));
     if (path == NULL)
     {
-        send_result(url_path, "The stick doesn't understand this. Update the firmware.");
+        sync_task_answer_send(id, DONT_UNDERSTAND);
         return;
     }
 
@@ -108,23 +81,23 @@ static void do_send_file(const char* id, const char* url_path, const cJSON* task
         case SYNC_UPLOAD_LOST:
             if (is_lost_too_often(id))
             {
-                send_result(url_path, message);
+                sync_task_answer_send(id, message);
             }
             break;
 
         default:
-            send_result(url_path, message);
+            sync_task_answer_send(id, message);
             break;
     }
 }
 
 // ---- Change the settings
 
-static void do_settings(const char* url_path, const cJSON* task)
+static void do_settings(const char* id, const cJSON* task)
 {
     bool needs_restart = false;
     const char* problem = sync_change_settings(task, &needs_restart);
-    send_result(url_path, problem);
+    sync_task_answer_send(id, problem);
 
     if (needs_restart)
     {
@@ -133,32 +106,71 @@ static void do_settings(const char* url_path, const cJSON* task)
     }
 }
 
+// ---- Update the firmware
+
+static void do_install_firmware(const char* id, const cJSON* task)
+{
+    const char* message = NULL;
+
+    switch (sync_firmware_download(task, &message))
+    {
+        case SYNC_FIRMWARE_READY:
+            sync_task_answer_send(id, NULL);
+            break;
+
+        case SYNC_FIRMWARE_FAILED:
+            sync_task_answer_send(id, message);
+            break;
+
+        case SYNC_FIRMWARE_LOST:
+            break; // the server sends the task again
+    }
+}
+
+// ---- Open the web page of the stick
+
+/**
+ * @brief Remember the code of a browser that comes from the dashboard.
+ */
+static void do_open_page(const char* id, const cJSON* task)
+{
+    const char* code = cJSON_GetStringValue(cJSON_GetObjectItem(task, "code"));
+    bool ok = code != NULL && web_page_allow_code(code);
+    sync_task_answer_send(id, ok ? NULL : DONT_UNDERSTAND);
+}
+
 // ---- All tasks
 
 static void do_task(const cJSON* task)
 {
     const char* id = cJSON_GetStringValue(cJSON_GetObjectItem(task, "id"));
     const char* type = cJSON_GetStringValue(cJSON_GetObjectItem(task, "type"));
-    if (id == NULL || type == NULL || strlen(id) >= ID_SIZE)
+    if (id == NULL || type == NULL || strlen(id) >= SYNC_TASK_ID_SIZE)
     {
         return;
     }
 
-    char url_path[URL_SIZE];
-    snprintf(url_path, sizeof(url_path), "/api/device/tasks/%s", id);
     ESP_LOGI(TAG, "task %s: %s", id, type);
 
     if (strcmp(type, "send-file") == 0)
     {
-        do_send_file(id, url_path, task);
+        do_send_file(id, task);
     }
     else if (strcmp(type, "settings") == 0)
     {
-        do_settings(url_path, task);
+        do_settings(id, task);
+    }
+    else if (strcmp(type, "open-page") == 0)
+    {
+        do_open_page(id, task);
+    }
+    else if (strcmp(type, "install-firmware") == 0)
+    {
+        do_install_firmware(id, task);
     }
     else
     {
-        send_result(url_path, "The stick can't do this yet. Update the firmware.");
+        sync_task_answer_send(id, "The stick can't do this yet. Update the firmware.");
     }
 }
 

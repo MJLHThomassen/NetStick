@@ -68,10 +68,42 @@ static void draw_numbers(int done_count, int total_count, bool is_upright)
     screen_text_draw(total_font, x + done_width + 2, y, SCREEN_ALIGN_LEFT, SCREEN_COLOR_INK, total);
 }
 
+/**
+ * @brief Draw the version of the new firmware.
+ */
+static void draw_firmware(const char* version, bool is_upright)
+{
+    screen_canvas_clear(is_upright, SCREEN_COLOR_ORANGE);
+
+    if (is_upright)
+    {
+        screen_icon_draw(SCREEN_ICON_DOWNLOAD, 14, 6, SCREEN_COLOR_INK);
+        screen_text_draw(
+            SCREEN_FONT_BOLD_26, 40, 104, SCREEN_ALIGN_CENTER, SCREEN_COLOR_INK, version
+        );
+        screen_text_draw(
+            SCREEN_FONT_THIN_15, 40, 141, SCREEN_ALIGN_CENTER, SCREEN_COLOR_INK, "Don't unplug"
+        );
+        return;
+    }
+
+    screen_icon_draw(SCREEN_ICON_DOWNLOAD, 5, 14, SCREEN_COLOR_INK);
+    screen_text_draw(SCREEN_FONT_BOLD_30, 66, 40, SCREEN_ALIGN_LEFT, SCREEN_COLOR_INK, version);
+    screen_text_draw(
+        SCREEN_FONT_BOLD_17, 66, 64, SCREEN_ALIGN_LEFT, SCREEN_COLOR_INK, "Don't unplug"
+    );
+}
+
 void screen_message_update_draw_busy(const screen_state_t* state, bool is_upright)
 {
     // There is no number when files are only moved or removed.
     bool has_numbers = state->download_count > 0;
+
+    if (state->is_firmware_busy)
+    {
+        draw_firmware(state->firmware_version, is_upright);
+        return;
+    }
 
     screen_canvas_clear(is_upright, SCREEN_COLOR_ORANGE);
 
