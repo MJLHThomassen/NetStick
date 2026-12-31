@@ -131,20 +131,13 @@ export class Firmware {
 
   /**
    * Find newer firmware for a stick.
-   * @param board Null if the stick can't update over Wi-Fi
-   * @param reported The name of the board that the stick sent
    * @returns The new firmware, or null if there is none
    */
-  newerFor(board: string | null, reported: string | null, version: string | null): NewFirmware | null {
+  newerFor(board: string, version: string | null): NewFirmware | null {
     const release = this.#release;
-    if (!release || !version || !isNewer(release.version, version)) return null;
-    if (board !== null && !Object.hasOwn(release.builds, board)) return null;
-    const known = board ?? Object.keys(BOARDS).find((id) => BOARDS[id]!.reported === reported);
-    const cableFile = known ? (release.cableFiles[known] ?? null) : null;
-    // We know the board, but there is no firmware for it in this release.
-    if (board === null && known && !cableFile) return null;
+    if (!release || !version || !isNewer(release.version, version) || !Object.hasOwn(release.builds, board)) return null;
     const notes = release.notes.filter((note) => note.text && isNewer(note.version, version));
-    return { version: release.version, notes, page: release.page, needsCable: board === null, cableFile };
+    return { version: release.version, notes, page: release.page };
   }
 
   /**
@@ -154,7 +147,7 @@ export class Firmware {
   forCable(): CableFirmware | null {
     if (!this.#release) return null;
     const { version, cableFiles } = this.#release;
-    const files = Object.entries(cableFiles).map(([board, url]) => ({ board, url, name: BOARDS[board]!.name, erases: BOARDS[board]!.erases }));
+    const files = Object.entries(cableFiles).map(([board, url]) => ({ board, url, name: BOARDS[board]!.name }));
     return files.length ? { version, files } : null;
   }
 

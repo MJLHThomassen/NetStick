@@ -69,9 +69,6 @@ export class SimStick {
     this.#state = existsSync(this.#statePath)
       ? (JSON.parse(readFileSync(this.#statePath, "utf8")) as State)
       : { token: "", etag: null, files: {}, settings: newSettings(), firmware: FIRMWARE, update: null };
-    this.#state.settings ??= newSettings();
-    this.#state.firmware ??= FIRMWARE;
-    this.#state.update ??= null;
   }
 
   get settings(): Settings {

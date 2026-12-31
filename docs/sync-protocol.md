@@ -40,7 +40,7 @@ First tell the server how much you are going to download, with `POST /api/device
 {"files": 12, "bytes": 523000, "totalBytes": 31000000, "freeBytes": 29000000}
 ```
 
-Only count what you are going to download, so not the files that are blocked by the user's own files. The server uses this to show the progress on the dashboard. It counts the downloads itself, so you don't have to send anything else. `totalBytes` and `freeBytes` are the size of the drive and the free space on it. They are optional, but without them the dashboard can't show the storage space until the first sync is done. Skip this request if there is nothing to download. The response is `204`. If it fails, continue with the sync.
+Only count what you are going to download, so not the files that are blocked by the user's own files. The server uses this to show the progress on the dashboard. It counts the downloads itself, so you don't have to send anything else. `totalBytes` and `freeBytes` are the size of the drive and the free space on it. Skip this request if there is nothing to download. The response is `204`. If it fails, continue with the sync.
 
 Then update the drive:
 
@@ -89,7 +89,7 @@ People can change these settings on the dashboard too:
 - `name` is the name that the stick has now. If the dashboard has another name, the server sends it as a task.
 - `hostname` is without `.local`.
 - `screen` is `null` if the stick has no screen. `turn` is 0, 90, 180 or 270. `seconds` is 3 to 60. The pages for `hidden` are `links`, `wifi`, `server`, `space`, `file`, `open` and `name`.
-- Only send `firmware` if the stick can update itself over Wi-Fi. `board` is the name in the release: `t_dongle_s3`, `s3_zero`, `generic` or `generic_8mb`. After an update, send this only when the new firmware checked itself.
+- In `firmware`, `board` is the name in the release: `t_dongle_s3`, `s3_zero`, `generic` or `generic_8mb`. After an update, send this only when the new firmware checked itself.
 
 The response is `204`.
 

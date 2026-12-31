@@ -22,7 +22,7 @@
 #define SETTINGS_KEY_FIRMWARE_TASK    "fw_task"
 #define SETTINGS_KEY_FIRMWARE_VERSION "fw_version"
 #define SETTINGS_KEY_FIRMWARE_ERROR   "fw_error"
-#define SETTINGS_KEY_FORMATTED        "formatted" // where the drive in the internal flash is
+#define SETTINGS_KEY_FORMATTED        "formatted" // exists if the internal flash was formatted
 
 #define SETTINGS_WIFI_NAME_SIZE        33
 #define SETTINGS_WIFI_PASSWORD_SIZE    65

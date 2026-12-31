@@ -19,7 +19,7 @@
 #define SERVER_CLIENT_PARTIAL      206 // the last part of a file
 #define SERVER_CLIENT_NOT_CHANGED  304
 #define SERVER_CLIENT_UNAUTHORIZED 401 // the server doesn't know this stick
-#define SERVER_CLIENT_NOT_FOUND    404 // also if an older server doesn't know the request
+#define SERVER_CLIENT_NOT_FOUND    404
 
 /**
  * @brief A function that receives a part of the answer.

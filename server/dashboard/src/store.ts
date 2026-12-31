@@ -230,7 +230,7 @@ export async function loadCableFirmware(): Promise<void> {
 
 /** Check if the firmware of a stick can be updated now. */
 export const canUpdateFirmware = ({ newFirmware, firmwareUpdate, online }: Stick): boolean =>
-  newFirmware !== null && !newFirmware.needsCable && online && (!firmwareUpdate || firmwareUpdate.state === "failed");
+  newFirmware !== null && online && (!firmwareUpdate || firmwareUpdate.state === "failed");
 
 /** Update the firmware of these sticks. If one fails, the others still update. */
 export function startFirmwareUpdate(chosen: Stick[]): Promise<boolean> {

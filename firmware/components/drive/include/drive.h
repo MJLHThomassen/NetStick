@@ -56,13 +56,6 @@ uint32_t drive_get_sector_count(void);
 uint32_t drive_get_real_sector_count(void);
 
 /**
- * @brief Get the place of the drive in the internal flash. Only use this if it is not an SD card.
- *
- * @return The address
- */
-uint32_t drive_get_flash_address(void);
-
-/**
  * @brief Get the size of one sector.
  *
  * @return The number of bytes

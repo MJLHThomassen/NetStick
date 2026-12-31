@@ -23,13 +23,6 @@ uint32_t drive_flash_open(void);
 uint32_t drive_flash_get_real_sector_count(void);
 
 /**
- * @brief Get the place of the "storage" partition.
- *
- * @return The address in the flash
- */
-uint32_t drive_flash_get_address(void);
-
-/**
  * @brief Read sectors.
  *
  * @return true if it worked

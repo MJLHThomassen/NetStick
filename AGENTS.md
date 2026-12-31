@@ -26,6 +26,10 @@ Bad:
 /** One round: returns what changed, or null when the server had nothing new. */
 ```
 
+## No backwards compatibility
+
+Until 1.0.0, don't write code for older servers, firmware, databases or settings. The newest server only has to work with the newest firmware. Still never erase files of the user.
+
 ## Checks
 
 Run `npm run typecheck` and `npm test` in `server/` before you commit.

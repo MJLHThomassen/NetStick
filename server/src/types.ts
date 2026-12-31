@@ -65,7 +65,7 @@ export interface Stick extends Selection {
   skipped: { path: string; reason: string }[];
   /** Files on the stick that NetStick didn't put there, or null if the stick never sent them. */
   ownFiles: { count: number; at: number } | null;
-  /** The settings on the stick itself, or null if its firmware doesn't send them. */
+  /** The settings on the stick itself, or null if the stick didn't send them yet. */
   device: StickDevice | null;
   /** Newer firmware than the stick has, or null if there is none. */
   newFirmware: NewFirmware | null;
@@ -79,17 +79,12 @@ export interface NewFirmware {
   notes: { version: string; text: string }[];
   /** The page of the release on GitHub. */
   page: string;
-  /** True if the firmware on the stick is too old to update over Wi-Fi. */
-  needsCable: boolean;
-  /** The address of the file to install with the cable, or null if we don't know which one is right for this stick. */
-  cableFile: string | null;
 }
 
 /** The newest firmware, as files to install with the cable. */
 export interface CableFirmware {
   version: string;
-  /** `erases` is true if installing it over firmware 0.8 or older erases the files in the board itself. */
-  files: { board: string; name: string; url: string; erases: boolean }[];
+  files: { board: string; name: string; url: string }[];
 }
 
 export interface FirmwareUpdate {
@@ -119,8 +114,8 @@ export interface StickDevice {
   ip: string;
   /** Null if the stick has no screen. */
   screen: ScreenSettings | null;
-  /** The type of board, or null if the stick can't update its firmware over Wi-Fi. */
-  updateBoard: string | null;
+  /** The type of board, by its name in a release. */
+  updateBoard: string;
 }
 
 /** Settings to change on a stick. */

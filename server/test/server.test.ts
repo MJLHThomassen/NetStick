@@ -250,27 +250,16 @@ test("deleted files are removed after 30 days", async () => {
   assert.equal(s.blobs(), 1);
 });
 
-test("a database from the first version is upgraded", () => {
+test("a database with other tables is refused", () => {
   const dir = tempDir();
   const db = openDatabase(dir);
-  db.exec(`DROP INDEX folder_names; DROP INDEX file_names; DROP INDEX folder_trash; DROP INDEX file_trash;
-    ALTER TABLE folders DROP COLUMN trash_id; ALTER TABLE files DROP COLUMN trash_id; DROP TABLE trash;
-    ALTER TABLE sticks DROP COLUMN root;
-    ALTER TABLE sticks DROP COLUMN mirror; ALTER TABLE sticks DROP COLUMN deleted_at;
-    DROP TABLE stick_folders_left_out; DROP TABLE stick_files_left_out;
-    ALTER TABLE sticks DROP COLUMN root_left_out; ALTER TABLE sticks DROP COLUMN own_files; ALTER TABLE sticks DROP COLUMN own_count; ALTER TABLE sticks DROP COLUMN own_at;
-    ALTER TABLE sticks DROP COLUMN device; ALTER TABLE sticks DROP COLUMN firmware_update; PRAGMA user_version = 1;
-    CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key);
-    CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key);
-    INSERT INTO folders (name, name_key) VALUES ('Roses', 'roses');
-    INSERT INTO sticks (name) VALUES ('One'); INSERT INTO stick_folders VALUES (1, 1);`);
+  db.exec("INSERT INTO sticks (name) VALUES ('One')");
   db.close();
-  const upgraded = openDatabase(dir);
-  const library = new Library(upgraded, dir);
-  assert.equal(library.folders()[0]!.name, "Roses");
-  library.restore(library.deleteFolder(1));
-  assert.deepEqual(sticksOf(upgraded, library, dir).get(1).folderIds, [1]);
-  upgraded.close();
+  const again = openDatabase(dir);
+  assert.equal(again.prepare("SELECT name FROM sticks").get()!.name, "One");
+  again.exec("PRAGMA user_version = 1");
+  again.close();
+  assert.throws(() => openDatabase(dir), /another version/);
 });
 
 test("sync the files in the root", async () => {
@@ -645,7 +634,7 @@ test("show the progress of a sync", async () => {
   assert.equal(await progress(), null);
   const [, a, b] = (await (await device("manifest")).text()).trim().split("\n").map((line) => JSON.parse(line));
 
-  assert.equal((await device("progress", { files: 2, bytes: 1500 })).status, 204);
+  assert.equal((await device("progress", { files: 2, bytes: 1500, totalBytes: 5000, freeBytes: 5000 })).status, 204);
   assert.deepEqual(await progress(), { files: 2, bytes: 1500, filesDone: 0, bytesDone: 0, path: null });
   await (await device(`files/${a.sha256}`)).text();
   assert.deepEqual(await progressAfter(1), { files: 2, bytes: 1500, filesDone: 1, bytesDone: 1000, path: "a.pes" });
@@ -660,11 +649,10 @@ test("show the progress of a sync", async () => {
   await device("progress", { files: 1, bytes: 1000, totalBytes: 5000, freeBytes: 4000 });
   const [{ totalBytes, freeBytes }] = (await s.call("GET", "/api/sticks")).json;
   assert.deepEqual([totalBytes, freeBytes], [5000, 4000]);
-  await device("progress", { files: 1, bytes: 1000 });
-  assert.equal((await s.call("GET", "/api/sticks")).json[0].totalBytes, 5000, "older firmware doesn't erase it");
+  assert.equal((await device("progress", { files: 1, bytes: 1000 })).status, 400);
   await device("status", { revision: null, error: "Full" });
 
-  // Sticks with older firmware don't send the totals.
+  // The stick can fail to send the totals.
   await (await device(`files/${a.sha256}`)).text();
   assert.deepEqual(await progressAfter(1), { files: null, bytes: null, filesDone: 1, bytesDone: 1000, path: "a.pes" });
 });
@@ -691,7 +679,7 @@ test("show a file that is only on a stick, and put it in the library", async () 
   put(sim, "big.txt", "x".repeat(1001));
   await sim.sync();
   const start = (path: string) => s.call("POST", `/api/sticks/${id}/copies`, { path });
-  assert.match((await start("Flowers/old.txt")).json.error, /newer firmware/);
+  assert.match((await start("Flowers/old.txt")).json.error, /didn't send its settings/);
   await sim.sendSettings();
   assert.equal((await start("Flowers/other.txt")).status, 404);
   assert.equal((await start("big.txt")).status, 413);
@@ -781,7 +769,7 @@ test("change the settings of a stick", async () => {
   const s = await startServer();
   const { id, sim } = await s.pairedStick("One");
   const change = (settings: object) => s.call("PATCH", `/api/sticks/${id}/device`, settings);
-  assert.equal((await change({ hostname: "attic" })).status, 409, "older firmware");
+  assert.equal((await change({ hostname: "attic" })).status, 409, "before the stick sent its settings");
   await sim.sendSettings();
   const screen = { turn: 90, seconds: 10, hidden: ["wifi"] };
   for (const wrong of [{ hostname: "a b" }, { hostname: "-a" }, { hostname: "a".repeat(33) }, { screen: { ...screen, turn: 45 } }, { screen: {} }]) {
@@ -800,7 +788,7 @@ test("send a new name to the stick", async () => {
   const s = await startServer();
   const { id, sim } = await s.pairedStick("One");
   await s.call("PATCH", `/api/sticks/${id}`, { name: "Two" });
-  assert.equal(await sim.doTasks(0), 0, "older firmware");
+  assert.equal(await sim.doTasks(0), 0, "before the stick sent its settings");
   await sim.sendSettings();
   assert.equal(await sim.doTasks(0), 1);
   assert.equal(sim.settings.name, "Two");
@@ -859,8 +847,8 @@ async function startWithFirmware() {
 
 test("update the firmware of a stick", async () => {
   const s = await startWithFirmware();
-  const { version, notes, needsCable } = (await s.stick()).newFirmware;
-  assert.deepEqual({ version, needsCable }, { version: "0.3.0", needsCable: false });
+  const { version, notes } = (await s.stick()).newFirmware;
+  assert.equal(version, "0.3.0");
   assert.deepEqual(notes, [{ version: "0.3.0", text: "- Third" }, { version: "0.2.0", text: "- Second" }]);
 
   assert.equal((await s.call("POST", s.url)).status, 204);
@@ -920,14 +908,6 @@ test("download the newest firmware for the cable", async () => {
   assert.equal(cable.version, "0.3.0");
   assert.deepEqual(cable.files.map((file: { board: string }) => file.board), ["t_dongle_s3", "generic_8mb"]);
 
-  const statusOf = async (board: string) => {
-    const { json } = await s.call("POST", "/api/sticks", { name: board });
-    await s.call("POST", "/api/device/pair", { code: json.pairCode, board, firmware: "0.2.0" });
-    return (await s.call("GET", "/api/sticks")).json.find((stick: { id: number }) => stick.id === json.stick.id).newFirmware;
-  };
-  assert.equal(await statusOf("ESP32-S3-Zero"), null, "not in this release");
-  assert.equal((await statusOf("ESP32-S3")).cableFile, null, "can be two boards");
-
   const without = await startServer();
   assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null });
 });
@@ -941,11 +921,8 @@ test("only the right stick can download firmware, also a part of it", async () =
   const data = s.releases.firmwareOf("0.3.0");
   const path = `/api/device/firmware/${createHash("sha256").update(data).digest("hex")}`;
   assert.equal((await s.call("GET", path, undefined, headers)).status, 404);
-  const old = (await s.call("GET", "/api/sticks")).json.find((stick: { id: number }) => stick.id === json.stick.id);
-  assert.equal(old.newFirmware.needsCable, true);
-  assert.match(old.newFirmware.cableFile, /\/0\.3\.0\/netstick-t_dongle_s3\.bin$/);
-
   const settings = { name: "Old", ip: "10.0.0.5", hostname: "a", firmware: { board: "t_dongle_s3", version: "0.0.9" } };
+  assert.equal((await s.call("POST", "/api/device/settings", { ...settings, firmware: undefined }, headers)).status, 400);
   await s.call("POST", "/api/device/settings", settings, headers);
   assert.equal((await s.call("POST", `/api/sticks/${json.stick.id}/firmware`)).status, 204);
   const part = await s.call("GET", path, undefined, { ...headers, range: "bytes=299999-" });
@@ -962,7 +939,7 @@ test("only the right stick can download firmware, also a part of it", async () =
 test("open the page of a stick with a code that works once", async () => {
   const s = await startServer();
   const { id, sim } = await s.pairedStick("One");
-  assert.equal((await s.call("POST", `/api/sticks/${id}/open`)).json.code, null, "older firmware");
+  assert.equal((await s.call("POST", `/api/sticks/${id}/open`)).json.code, null, "before the stick sent its settings");
   await sim.sendSettings();
   const [answer] = await Promise.all([s.call("POST", `/api/sticks/${id}/open`), sim.doTasks(5)]);
   assert.match(answer.json.code, /^[0-9a-f]{32}$/);

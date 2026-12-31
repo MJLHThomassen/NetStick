@@ -4,7 +4,6 @@
 
 #include <cJSON.h>
 #include <esp_app_desc.h>
-#include <esp_timer.h>
 #include <sdkconfig.h>
 
 #include "network.h"
@@ -14,12 +13,9 @@
 #include "settings.h"
 #include "sync_path.h"
 
-#define US_PER_SECOND      1000000LL
-#define WAIT_AFTER_ERROR_S 3600 // an older server doesn't know this request
-#define NOTHING_SENT       0
+#define NOTHING_SENT 0
 
 static uint64_t s_sent_hash = NOTHING_SENT; // the hash of what the server has
-static int64_t s_retry_at_us;
 
 /**
  * @brief Make the text with all settings.
@@ -40,7 +36,6 @@ static char* make_text(void)
     cJSON* screen = screen_is_available() ? screen_settings_to_json() : cJSON_CreateNull();
     cJSON_AddItemToObject(json, "screen", screen);
 
-    // Without this, the server says that the stick needs the cable for new firmware.
     cJSON* firmware = cJSON_AddObjectToObject(json, "firmware");
     cJSON_AddStringToObject(firmware, "board", CONFIG_NETSTICK_BOARD_ID);
     cJSON_AddStringToObject(firmware, "version", esp_app_get_description()->version);
@@ -63,25 +58,15 @@ static void send_text(const char* text)
         .json = text,
         .expected_status = SERVER_CLIENT_NO_CONTENT,
     };
-    int status = server_client_send(&request);
 
-    if (status == SERVER_CLIENT_NO_CONTENT)
+    if (server_client_send(&request) == SERVER_CLIENT_NO_CONTENT)
     {
         s_sent_hash = hash;
-    }
-    else if (status != SERVER_CLIENT_NO_ANSWER)
-    {
-        s_retry_at_us = esp_timer_get_time() + WAIT_AFTER_ERROR_S * US_PER_SECOND;
     }
 }
 
 void sync_about_send(void)
 {
-    if (esp_timer_get_time() < s_retry_at_us)
-    {
-        return;
-    }
-
     char* text = make_text();
     if (text != NULL)
     {
@@ -93,5 +78,4 @@ void sync_about_send(void)
 void sync_about_reset(void)
 {
     s_sent_hash = NOTHING_SENT;
-    s_retry_at_us = 0;
 }

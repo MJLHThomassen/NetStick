@@ -234,7 +234,7 @@ export async function buildApp(
   /** Get a stick that can do something for us now. */
   const askable = (id: number) => {
     const stick = sticks.get(id);
-    if (!stick.device) throw new HttpError(409, "This stick needs newer firmware for this.");
+    if (!stick.device) throw new HttpError(409, "The stick didn't send its settings yet. Try again in a moment.");
     if (!stick.online) throw new HttpError(409, "The stick is offline. Turn it on and try again.");
     return stick;
   };
@@ -415,8 +415,7 @@ export async function buildApp(
       signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/firmware", async (request, reply) => {
         const { id, device, newFirmware } = askable(idFrom(request.params.id));
         if (!newFirmware) throw new HttpError(409, "This stick already has the newest firmware.");
-        if (!device?.updateBoard) throw new HttpError(409, "This stick needs the cable for this update.");
-        updates.start(id, await firmware.get(device.updateBoard));
+        updates.start(id, await firmware.get(device!.updateBoard));
         return reply.code(204).send();
       });
       signedIn.delete<{ Params: { id: string } }>("/api/sticks/:id/firmware", async (request, reply) => {
@@ -547,9 +546,11 @@ export async function buildApp(
     });
 
     device.post("/api/device/progress", async (request, reply) => {
-      const { files, bytes, totalBytes, freeBytes } = body(request);
-      sticks.startProgress(request.stickId, byteCount(files), byteCount(bytes));
-      sticks.setStorage(request.stickId, byteCount(totalBytes), byteCount(freeBytes));
+      const fields = body(request);
+      const [files, bytes, totalBytes, freeBytes] = [fields.files, fields.bytes, fields.totalBytes, fields.freeBytes].map(byteCount);
+      if (files == null || bytes == null || totalBytes == null || freeBytes == null) throw new HttpError(400, "The progress is not valid.");
+      sticks.startProgress(request.stickId, files, bytes);
+      sticks.setStorage(request.stickId, totalBytes, freeBytes);
       return reply.code(204).send();
     });
 
@@ -619,17 +620,19 @@ export async function buildApp(
 
     device.post("/api/device/settings", async (request, reply) => {
       const { name, ip, hostname, screen, firmware: own } = body(request);
-      const { board, version } = Object(own) as Fields;
+      const fields = Object(own) as Fields;
+      const board = shortText(fields.board, 60);
+      const version = shortText(fields.version, 60);
+      if (!board || !version) throw new HttpError(400, "The firmware is not valid.");
       if (typeof ip !== "string" || !isIP(ip)) throw new HttpError(400, "The IP address is not valid.");
       sticks.setDevice(request.stickId, {
         name: shortText(name, 200) ?? "",
         ip,
         hostname: hostnameFrom(hostname),
         screen: screen ? screenFrom(screen) : null,
-        updateBoard: shortText(board, 60),
+        updateBoard: board,
       });
-      const newVersion = shortText(version, 60);
-      if (newVersion) sticks.setFirmware(request.stickId, newVersion);
+      sticks.setFirmware(request.stickId, version);
       sendName(request.stickId);
       return reply.code(204).send();
     });
