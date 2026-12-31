@@ -110,7 +110,7 @@ test("private routes need a session", async () => {
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
     ["PUT", "/api/sticks/1/contents"], ["PUT", "/api/sticks/1/left-out"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
-    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
+    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["GET", "/api/firmware"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
     ["GET", "/api/device/tasks"], ["POST", "/api/device/tasks/1"], ["POST", "/api/device/tasks/1/start"], ["GET", "/api/device/firmware/x"], ["POST", "/api/device/files?path=a"], ["POST", "/api/device/settings"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
     ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"], ["POST", "/api/device/progress"],
@@ -914,10 +914,28 @@ test("the server needs GitHub only for the first stick", async () => {
   assert.equal(json.find((stick: { id: number }) => stick.id === other.id).newFirmware, null);
 });
 
+test("download the newest firmware for the cable", async () => {
+  const s = await startWithFirmware();
+  const { cable } = (await s.call("GET", "/api/firmware")).json;
+  assert.equal(cable.version, "0.3.0");
+  assert.deepEqual(cable.files.map((file: { board: string }) => file.board), ["t_dongle_s3", "generic_8mb"]);
+
+  const statusOf = async (board: string) => {
+    const { json } = await s.call("POST", "/api/sticks", { name: board });
+    await s.call("POST", "/api/device/pair", { code: json.pairCode, board, firmware: "0.2.0" });
+    return (await s.call("GET", "/api/sticks")).json.find((stick: { id: number }) => stick.id === json.stick.id).newFirmware;
+  };
+  assert.equal(await statusOf("ESP32-S3-Zero"), null, "not in this release");
+  assert.equal((await statusOf("ESP32-S3")).cableFile, null, "can be two boards");
+
+  const without = await startServer();
+  assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null });
+});
+
 test("only the right stick can download firmware, also a part of it", async () => {
   const s = await startWithFirmware();
   const { json } = await s.call("POST", "/api/sticks", { name: "Old" });
-  const { token } = (await s.call("POST", "/api/device/pair", { code: json.pairCode, firmware: "0.0.9" })).json;
+  const { token } = (await s.call("POST", "/api/device/pair", { code: json.pairCode, board: "T-Dongle-S3", firmware: "0.0.9" })).json;
   const headers = { authorization: `Bearer ${token}` };
   await s.call("POST", s.url);
   const data = s.releases.firmwareOf("0.3.0");
@@ -925,6 +943,7 @@ test("only the right stick can download firmware, also a part of it", async () =
   assert.equal((await s.call("GET", path, undefined, headers)).status, 404);
   const old = (await s.call("GET", "/api/sticks")).json.find((stick: { id: number }) => stick.id === json.stick.id);
   assert.equal(old.newFirmware.needsCable, true);
+  assert.match(old.newFirmware.cableFile, /\/0\.3\.0\/netstick-t_dongle_s3\.bin$/);
 
   const settings = { name: "Old", ip: "10.0.0.5", hostname: "a", firmware: { board: "t_dongle_s3", version: "0.0.9" } };
   await s.call("POST", "/api/device/settings", settings, headers);

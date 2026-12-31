@@ -27,7 +27,7 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 - See which other files are on a stick, open them, and put them on the server with one click.
 - Change the name, address and screen of a stick from the dashboard.
 - Open the page of a stick from the dashboard, without pressing the button on the stick.
-- Update the firmware of a stick over Wi-Fi with one click.
+- Update the firmware of a stick over Wi-Fi with one click, or download the newest firmware to install it with the cable.
 - Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
 
 ## Install

@@ -61,8 +61,9 @@ input[type=checkbox]:disabled { opacity: .55; cursor: default; }
 .tools { position: relative; display: inline-flex; flex: none; }
 .menu { position: absolute; right: 0; top: 100%; z-index: 5; width: 260px; padding: var(--space-2); border: 1px solid var(--control); background: var(--surface); font: 400 16px/1.5 var(--font-text); }
 .menu p { margin: 4px 12px 6px; }
-.menu button { justify-content: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; background: none; font-weight: 400; text-align: left; overflow-wrap: anywhere; }
-.menu button:enabled:hover { background: var(--soft); }
+.menu button, .menu .item { justify-content: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; background: none; font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+.menu .item { display: flex; align-items: center; color: var(--text); text-decoration: none; }
+.menu button:enabled:hover, .menu .item:hover { background: var(--soft); }
 
 /* Buttons to choose one of a few options. */
 .tabs { display: flex; }

@@ -16,7 +16,7 @@ export function useMenu(area: TemplateRef<HTMLElement>) {
     isOpen.value = true;
     document.addEventListener("mousedown", hideOutside);
     await nextTick();
-    area.value!.querySelector<HTMLElement>(".menu button:enabled")?.focus();
+    area.value!.querySelector<HTMLElement>(".menu button:enabled, .menu a")?.focus();
   }
 
   function hide() {

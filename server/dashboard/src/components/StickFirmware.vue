@@ -3,7 +3,8 @@
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { formatBytes } from "../lib/format.ts";
-import { act, api, startFirmwareUpdate } from "../store.ts";
+import { act, api, INSTALL_HELP, startFirmwareUpdate } from "../store.ts";
+import LineIcon from "./LineIcon.vue";
 import NoticeBox from "./NoticeBox.vue";
 import ProgressBar from "./ProgressBar.vue";
 
@@ -45,10 +46,16 @@ const hide = () => act(stop);
     </NoticeBox>
     <div v-if="stick.newFirmware" class="firmware is-new">
       <p v-if="!update"><strong>Firmware {{ stick.newFirmware.version }} is available</strong></p>
-      <p v-if="stick.newFirmware.needsCable" class="small">
-        You have to install this one with the cable. After that, updates work from here.
-        <a :href="stick.newFirmware.page" target="_blank" rel="noopener">Get the firmware</a>
-      </p>
+      <template v-if="stick.newFirmware.needsCable">
+        <p class="small">
+          You have to install this one with the cable. After that, updates work from here.
+          <template v-if="!stick.newFirmware.cableFile">Download it with the Firmware button at the top.</template>
+          <a :href="INSTALL_HELP" target="_blank" rel="noopener">How to install it</a>
+        </p>
+        <div v-if="stick.newFirmware.cableFile">
+          <a class="button" :href="stick.newFirmware.cableFile" download :aria-label="`Download firmware ${stick.newFirmware.version} for ${stick.name}`"><LineIcon name="download" />Download</a>
+        </div>
+      </template>
       <div v-else class="row">
         <button type="button" :disabled="!stick.online" :aria-label="`${update ? 'Try again to update' : 'Update'} the firmware of ${stick.name}`" @click="startFirmwareUpdate([stick])">
           {{ update ? "Try again" : "Update" }}
@@ -69,7 +76,7 @@ const hide = () => act(stop);
 <style>
 .firmware { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--tint); }
 .notice .hide { margin-top: var(--space-2); }
-.firmware a { color: var(--accent); }
+.firmware p a { color: var(--accent); }
 .firmware summary { cursor: pointer; }
 .firmware .notes { margin-top: var(--space-2); }
 .firmware .notes p { white-space: pre-line; }
