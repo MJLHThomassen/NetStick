@@ -1009,6 +1009,7 @@ test("only this computer can use the page of a mock stick", async () => {
   );
   assert.equal(status, 403);
   assert.equal((await page.call("POST", "/mock/button", {}, { "content-type": "text/plain" })).status, 400, "other websites can't press the button");
+  assert.equal((await page.call("POST", "/mock/open", {}, { "content-type": "text/plain" })).status, 400);
 });
 
 test("draw the screen of a mock stick", async () => {

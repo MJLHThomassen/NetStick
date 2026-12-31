@@ -1,9 +1,9 @@
 // Starts a mock stick: it syncs a folder on this computer, and has the page and the screen of a real stick.
-import { spawn } from "node:child_process";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { SimStick } from "../sim-stick.ts";
 import { loadAssets } from "./assets.ts";
+import { openInBrowser, openWindow } from "./browser.ts";
 import { StickPage } from "./page.ts";
 
 const RETRY_MS = 5000;
@@ -25,26 +25,6 @@ function readArguments() {
   }
   console.error(`Usage: node ${program} <server address> <folder> [pairing code] [--once] [--no-window] [--board=<board>]`);
   process.exit(2);
-}
-
-/** Try to start a program. */
-function run(command: string, args: string[]): Promise<boolean> {
-  return new Promise((resolve) => {
-    const program = spawn(command, args, { stdio: "ignore", detached: true, windowsHide: true });
-    program.on("error", () => resolve(false));
-    program.on("exit", (code) => resolve(code === 0));
-    program.unref();
-  });
-}
-
-/** Open the window with the screen. On Windows it is a small window without an address bar. */
-async function openWindow(address: string): Promise<void> {
-  if (process.platform === "win32") {
-    const isOpen = await run("cmd", ["/c", "start", "", "msedge", `--app=${address}`, "--window-size=460,460"]);
-    if (!isOpen) await run("cmd", ["/c", "start", "", address]);
-  } else {
-    await run(process.platform === "darwin" ? "open" : "xdg-open", [address]);
-  }
 }
 
 async function installFirmware(stick: SimStick): Promise<void> {
@@ -110,7 +90,7 @@ const address = await page.start();
 console.log(`Files:  ${stick.drive}`);
 console.log(`Page:   ${address}`);
 if (page.hasScreen) console.log(`Screen: ${address}/mock`);
-if (hasWindow) await openWindow(page.hasScreen ? `${address}/mock` : address);
+if (hasWindow) await (page.hasScreen ? openWindow(`${address}/mock`) : openInBrowser(address));
 if (!stick.paired) console.log("This stick isn't paired yet. Open its page to add the pairing code from the dashboard.");
 
 let hasSentSettings = false;
