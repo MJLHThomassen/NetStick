@@ -96,7 +96,7 @@ static void send_total(const download_total_t* total)
         .expected_status = SERVER_CLIENT_NO_CONTENT,
     };
 
-    // An older server doesn't know this request. The update also works without it.
+    // The update also works if this fails.
     int status = server_client_send(&request);
     ESP_LOGI(TAG, "%d files to download, status %d", total->file_count, status);
     cJSON_free(text);

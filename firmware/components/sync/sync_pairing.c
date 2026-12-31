@@ -13,7 +13,6 @@
 #include "sync_report.h"
 #include "sync_retry.h"
 #include "sync_state.h"
-#include "sync_tasks.h"
 
 #define ANSWER_SIZE  512
 #define RETRY_WAIT_S 10
@@ -161,7 +160,6 @@ int sync_pairing_run(void)
     sync_report_request();
     sync_own_files_reset();
     sync_about_reset();
-    sync_tasks_reset();
     sync_retry_clear();
     sync_state_set(SYNC_STATE_CONNECTING, "Paired as %s", result.stick_name);
     return 0;

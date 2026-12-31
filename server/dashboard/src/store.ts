@@ -1,6 +1,6 @@
 // The state of the dashboard, and the functions that change it.
 import { computed, reactive, readonly, shallowRef } from "vue";
-import type { Folder, LibraryFile, Selection, ServerStorage, Stick, StickSettings } from "../../src/types.ts";
+import type { CableFirmware, Folder, LibraryFile, Selection, ServerStorage, Stick, StickSettings } from "../../src/types.ts";
 import { messageOf } from "./lib/format.ts";
 import { toggle } from "../../src/selection.ts";
 import { type Item, type Kind, type Place, Tree } from "../../src/tree.ts";
@@ -218,9 +218,19 @@ export function changeDevice(stick: Stick, change: Omit<StickSettings, "name">, 
   return act(() => api("PATCH", `/api/sticks/${stick.id}/device`, change), done);
 }
 
+/** How to install firmware with the cable. */
+export const INSTALL_HELP = "https://github.com/MJLHThomassen/NetStick/blob/main/firmware/README.md#put-it-on-a-board";
+
+/** The newest firmware to install with the cable, or null if there is none. */
+export const cableFirmware = shallowRef<CableFirmware | null>(null);
+
+export async function loadCableFirmware(): Promise<void> {
+  cableFirmware.value = (await api<{ cable: CableFirmware | null }>("GET", "/api/firmware")).cable;
+}
+
 /** Check if the firmware of a stick can be updated now. */
 export const canUpdateFirmware = ({ newFirmware, firmwareUpdate, online }: Stick): boolean =>
-  newFirmware !== null && !newFirmware.needsCable && online && (!firmwareUpdate || firmwareUpdate.state === "failed");
+  newFirmware !== null && online && (!firmwareUpdate || firmwareUpdate.state === "failed");
 
 /** Update the firmware of these sticks. If one fails, the others still update. */
 export function startFirmwareUpdate(chosen: Stick[]): Promise<boolean> {

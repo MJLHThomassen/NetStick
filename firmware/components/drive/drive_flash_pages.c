@@ -20,11 +20,6 @@ bool drive_flash_pages_open(void)
     return partition != NULL && wl_mount(partition, &s_flash) == ESP_OK;
 }
 
-uint32_t drive_flash_pages_get_address(void)
-{
-    return find_partition()->address;
-}
-
 uint32_t drive_flash_pages_get_count(void)
 {
     return wl_size(s_flash) / DRIVE_FLASH_PAGE_SIZE;

@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { BOARDS } from "./boards.ts";
 import { HttpError } from "./errors.ts";
-import type { NewFirmware } from "./types.ts";
+import type { CableFirmware, NewFirmware } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_FIRMWARE_BYTES = 16 * 1024 * 1024;
@@ -22,6 +23,8 @@ interface Release {
   version: string;
   page: string;
   builds: Record<string, Build & { url: string }>;
+  /** The addresses of the files to install with the cable, by board. */
+  cableFiles: Record<string, string>;
   /** The changes in this version and the ones before it, newest first. */
   notes: { version: string; text: string }[];
 }
@@ -70,6 +73,15 @@ function buildsFrom(json: unknown, version: string, assets: GitHubRelease["asset
   return builds;
 }
 
+/** Find the files to install with the cable, for example netstick-t_dongle_s3.bin. */
+function cableFilesFrom(assets: GitHubRelease["assets"]): Release["cableFiles"] {
+  const urls = Object.keys(BOARDS).map((board) => {
+    const asset = assets.find(({ name }) => name === `netstick-${board}.bin`);
+    return [board, asset?.browser_download_url] as const;
+  });
+  return Object.fromEntries(urls.filter((entry): entry is [string, string] => entry[1] !== undefined));
+}
+
 /** Finds new firmware on GitHub, and keeps the files for the sticks. */
 export class Firmware {
   #db: DatabaseSync;
@@ -105,6 +117,7 @@ export class Firmware {
         version: newest.version,
         page: newest.html_url,
         builds: buildsFrom(await (await download(list.browser_download_url)).json(), newest.version, newest.assets),
+        cableFiles: cableFilesFrom(newest.assets),
         notes: releases.slice(0, MAX_NOTES).map(({ version, body }) => ({ version, text: (body ?? "").trim().slice(0, 5000) })),
       };
     } else {
@@ -118,15 +131,24 @@ export class Firmware {
 
   /**
    * Find newer firmware for a stick.
-   * @param board Null if the stick can't update over Wi-Fi
    * @returns The new firmware, or null if there is none
    */
-  newerFor(board: string | null, version: string | null): NewFirmware | null {
+  newerFor(board: string, version: string | null): NewFirmware | null {
     const release = this.#release;
-    if (!release || !version || !isNewer(release.version, version)) return null;
-    if (board !== null && !Object.hasOwn(release.builds, board)) return null;
+    if (!release || !version || !isNewer(release.version, version) || !Object.hasOwn(release.builds, board)) return null;
     const notes = release.notes.filter((note) => note.text && isNewer(note.version, version));
-    return { version: release.version, notes, page: release.page, needsCable: board === null };
+    return { version: release.version, notes, page: release.page };
+  }
+
+  /**
+   * Get the newest firmware as files to install with the cable.
+   * @returns The files, or null if there is no release
+   */
+  forCable(): CableFirmware | null {
+    if (!this.#release) return null;
+    const { version, cableFiles } = this.#release;
+    const files = Object.entries(cableFiles).map(([board, url]) => ({ board, url, name: BOARDS[board]!.name }));
+    return files.length ? { version, files } : null;
   }
 
   /** Get the newest firmware for a board. Downloads it if it isn't here yet. */

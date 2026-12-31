@@ -1,14 +1,15 @@
 // Simulated stick that syncs a folder with the server, see docs/sync-protocol.md.
 //
 // First time, with a pairing code:
-//   node tools/sim-stick.ts http://localhost:8080 ./my-stick ABCD-EFGH
+//   node sim-stick.ts http://localhost:8080 ./my-stick ABCD-EFGH
 // After that:
-//   node tools/sim-stick.ts http://localhost:8080 ./my-stick
+//   node sim-stick.ts http://localhost:8080 ./my-stick
 //
+// The dashboard has this file as a download, with the name mock-stick.ts.
 // Use --once to stop after one sync, and --board=t_dongle_s3 to try the firmware updates of that board.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 interface State {
@@ -69,9 +70,6 @@ export class SimStick {
     this.#state = existsSync(this.#statePath)
       ? (JSON.parse(readFileSync(this.#statePath, "utf8")) as State)
       : { token: "", etag: null, files: {}, settings: newSettings(), firmware: FIRMWARE, update: null };
-    this.#state.settings ??= newSettings();
-    this.#state.firmware ??= FIRMWARE;
-    this.#state.update ??= null;
   }
 
   get settings(): Settings {
@@ -361,7 +359,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const board = process.argv.find((arg) => arg.startsWith("--board="))?.slice("--board=".length);
   const [server, dir, code] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
   if (!server || !dir) {
-    console.error("Usage: node tools/sim-stick.ts <server address> <folder> [pairing code] [--once] [--board=<board>]");
+    console.error(`Usage: node ${basename(process.argv[1])} <server address> <folder> [pairing code] [--once] [--board=<board>]`);
     process.exit(2);
   }
   const stick = new SimStick(server, dir, undefined, board);

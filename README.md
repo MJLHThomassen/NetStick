@@ -9,7 +9,7 @@ Upload files to your server and choose which sticks they go to. The sticks downl
 | Part | State |
 | --- | --- |
 | Server and dashboard | Works, tested with a simulated stick |
-| [Stick firmware](firmware/README.md) (ESP32-S3) | First version, not tested on a real board yet |
+| [Stick firmware](firmware/README.md) (ESP32-S3) | Not tested on a real board yet |
 
 See [firmware](firmware/README.md) to put it on a board. You can also try the server with a [simulated stick](#simulated-stick).
 
@@ -27,7 +27,7 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 - See which other files are on a stick, open them, and put them on the server with one click.
 - Change the name, address and screen of a stick from the dashboard.
 - Open the page of a stick from the dashboard, without pressing the button on the stick.
-- Update the firmware of a stick over Wi-Fi with one click.
+- Update the firmware of a stick over Wi-Fi with one click, or download the newest firmware to install it with the cable.
 - Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
 
 ## Install
@@ -108,9 +108,11 @@ npm run typecheck
 
 To run everything from one address, use `npm run build` and `npm start`, and open http://localhost:8080.
 
-### Simulated stick
+### Mock stick
 
-Click **Add stick** in the dashboard and use the code in this command:
+You can try NetStick without a real stick. Click **Add stick** in the dashboard, get a pairing code and open **Use a mock stick on your computer**. There you find a download and the command to start it.
+
+To run it from the source code, use the pairing code in this command:
 
 ```sh
 cd server
@@ -125,7 +127,7 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 | --- | --- |
 | `server/src` | Server code |
 | `server/dashboard` | Dashboard. Add support for other file types in `src/lib/previews.ts` |
-| `server/tools/sim-stick.ts` | Simulated stick |
+| `server/tools/sim-stick.ts` | Mock stick, also a download in the dashboard |
 | `firmware` | Stick firmware, see [its README](firmware/README.md) |
 | `docs/sync-protocol.md` | Protocol between the sticks and the server |
 

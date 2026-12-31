@@ -27,6 +27,7 @@ export const LINES = {
   password: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   leave: "M14 4h5v16h-5M4 12h11M11 8l4 4-4 4",
   open: "M6 9l6 6 6-6",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
   visit: "M14 4h6v6M20 4l-9 9M10 6H4v14h14v-6",
   list: "M4 6h16M4 12h16M4 18h16",
   icons: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",

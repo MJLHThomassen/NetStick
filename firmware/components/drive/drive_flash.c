@@ -126,11 +126,6 @@ uint32_t drive_flash_get_real_sector_count(void)
     return s_real_sector_count;
 }
 
-uint32_t drive_flash_get_address(void)
-{
-    return drive_flash_pages_get_address();
-}
-
 bool drive_flash_read(uint32_t first_sector, uint32_t count, void* data)
 {
     uint8_t* bytes = data;

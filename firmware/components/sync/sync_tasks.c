@@ -1,13 +1,11 @@
 #include "sync_tasks.h"
 
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include <cJSON.h>
 #include <esp_log.h>
-#include <esp_timer.h>
 
 #include "server_client.h"
 #include "storage.h"
@@ -18,12 +16,10 @@
 #include "sync_upload.h"
 #include "web_page.h"
 
-#define US_PER_SECOND      1000000LL
-#define MAX_WAIT_S         25   // the server doesn't wait longer
-#define WAIT_AFTER_ERROR_S 3600 // an older server doesn't know this request
-#define ANSWER_SIZE        8192
-#define MAX_LOST_COUNT     3
-#define DONT_UNDERSTAND    "The stick doesn't understand this. Update the firmware."
+#define MAX_WAIT_S      25 // the server doesn't wait longer
+#define ANSWER_SIZE     8192
+#define MAX_LOST_COUNT  3
+#define DONT_UNDERSTAND "The stick doesn't understand this. Update the firmware."
 
 static const char* TAG = "sync_tasks";
 
@@ -36,7 +32,6 @@ typedef struct tasks_answer_s
     char text[ANSWER_SIZE];
 } tasks_answer_t;
 
-static int64_t s_retry_at_us;
 static char s_lost_id[SYNC_TASK_ID_SIZE]; // the task where the connection was lost
 static int s_lost_count;
 
@@ -231,11 +226,6 @@ static int request_tasks(int wait_seconds, bool (*should_stop)(void), tasks_answ
 
 bool sync_tasks_run(int max_seconds, bool (*should_stop)(void))
 {
-    if (esp_timer_get_time() < s_retry_at_us)
-    {
-        return false;
-    }
-
     tasks_answer_t* answer = calloc(1, sizeof(*answer));
     if (answer == NULL)
     {
@@ -253,16 +243,7 @@ bool sync_tasks_run(int max_seconds, bool (*should_stop)(void))
         case SERVER_CLIENT_UNAUTHORIZED: // the next sync handles this
             return true;
 
-        case SERVER_CLIENT_NO_ANSWER:
-            return false;
-
         default:
-            s_retry_at_us = esp_timer_get_time() + WAIT_AFTER_ERROR_S * US_PER_SECOND;
             return false;
     }
-}
-
-void sync_tasks_reset(void)
-{
-    s_retry_at_us = 0;
 }

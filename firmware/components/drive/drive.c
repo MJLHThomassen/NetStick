@@ -97,11 +97,6 @@ uint32_t drive_get_real_sector_count(void)
     return s_is_sd_card ? s_sector_count : drive_flash_get_real_sector_count();
 }
 
-uint32_t drive_get_flash_address(void)
-{
-    return drive_flash_get_address();
-}
-
 uint32_t drive_get_sector_size(void)
 {
     return s_sector_size;
