@@ -15,7 +15,7 @@ import ServerSpace from "../components/ServerSpace.vue";
 import StickToggles from "../components/StickToggles.vue";
 import UploadList from "../components/UploadList.vue";
 import { uploadAll } from "../lib/uploads.ts";
-import { api, dragged, layout, library, refresh, showToast, sticks, tree } from "../store.ts";
+import { api, dragged, layout, library, openFileId, refresh, showToast, sticks, tree } from "../store.ts";
 
 /** Without a folder, this is the top of the library. */
 const props = defineProps<{ folder?: Folder }>();
@@ -26,7 +26,6 @@ const above = computed(() => (props.folder ? tree.value.pathTo(props.folder.pare
 
 const picker = useTemplateRef("picker");
 const newFolder = shallowRef<string | null>(null);
-const openFileId = shallowRef<number | null>(null);
 const openFile = computed(() => (openFileId.value === null ? undefined : tree.value.file(openFileId.value)));
 watch(folderId, () => (openFileId.value = null));
 // Forget a deleted file, or its dialog opens again after Undo.

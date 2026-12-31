@@ -16,7 +16,8 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 ## Features
 
 - Upload any type of file and organise them in folders.
-- See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. You can also open pictures, text, audio, video and PDF files.
+- See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. Play how a design is sewn. You can also open pictures, text, web pages, audio, video and PDF files.
+- Edit text files in the browser.
 - Show your files as a list, icons or large pictures.
 - See how much storage space the server has left.
 - Use several sticks. Choose the files and folders for each stick, or mirror the whole server to it and leave out what you don't need.
@@ -137,4 +138,4 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The embroidery previews come from [Embroidery Connect](https://github.com/deantonious/embroidery-connect), see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+MIT, see [LICENSE](LICENSE). The embroidery previews come from [Embroidery Connect](https://github.com/deantonious/embroidery-connect) and the text editor is [CodeMirror](https://codemirror.net), see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

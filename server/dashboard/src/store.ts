@@ -1,6 +1,7 @@
 // The state of the dashboard, and the functions that change it.
-import { computed, reactive, readonly, shallowRef } from "vue";
+import { computed, nextTick, reactive, readonly, shallowRef } from "vue";
 import type { CableFirmware, Folder, LibraryFile, Selection, ServerStorage, Stick, StickSettings } from "../../src/types.ts";
+import { fileFromLink, isFileLink } from "./lib/file-link.ts";
 import { messageOf } from "./lib/format.ts";
 import { toggle } from "../../src/selection.ts";
 import { type Item, type Kind, type Place, Tree } from "../../src/tree.ts";
@@ -13,7 +14,10 @@ const state = reactive({
   hash: location.hash,
 });
 export const session = readonly(state);
-addEventListener("hashchange", () => (state.hash = location.hash));
+addEventListener("hashchange", () => {
+  state.hash = location.hash;
+  if (state.signedIn) void openLink();
+});
 
 interface Library {
   folders: Folder[];
@@ -40,6 +44,22 @@ export const page = computed(() => {
   if (name === "deleted") return { name, stick: undefined, folder: undefined } as const;
   return { name: "library", stick: undefined, folder: tree.value.folder(id) } as const;
 });
+
+/** The file that is open in the library. */
+export const openFileId = shallowRef<number | null>(null);
+/** True on a phone while a file is open. */
+export const showsFilePage = shallowRef(false);
+
+/** Open the file if the address is a link from a stick. */
+async function openLink(): Promise<void> {
+  if (!isFileLink(location.hash)) return;
+  const file = fileFromLink(location.hash, tree.value, sticks.value);
+  history.replaceState(null, "", pageOf(file?.folderId ?? null));
+  state.hash = location.hash;
+  if (!file) return showToast("This file is not in the library anymore.");
+  await nextTick(); // the library closes its file when the folder changes
+  openFileId.value = file.id;
+}
 
 // Layout
 
@@ -87,12 +107,13 @@ export class ApiError extends Error {
 
 /** Send a request to the server. Throws an error with a message for the user if it fails. */
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+  const isBytes = body instanceof Uint8Array;
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: { "X-NetStick": "1", ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { "X-NetStick": "1", ...(body ? { "Content-Type": isBytes ? "application/octet-stream" : "application/json" } : {}) },
+      body: isBytes ? (body as Uint8Array<ArrayBuffer>) : body ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new Error("Can't reach the server.");
@@ -107,6 +128,7 @@ export async function start(): Promise<void> {
   const answer = await api<{ signedIn: boolean; setupNeeded: boolean; version?: string }>("GET", "/api/session");
   if (answer.signedIn) await refresh();
   Object.assign(state, { version: "", ...answer });
+  if (answer.signedIn) await openLink();
 }
 
 export async function signOut(): Promise<void> {
@@ -190,6 +212,14 @@ export async function remove(kind: Kind, item: Item): Promise<void> {
     await api("POST", `/api/trash/${trashId}/restore`);
     if (wasOpen) location.hash = pageOf(item.id);
   });
+}
+
+/** Save new contents for a file. Throws an error with a message for the user if it fails. */
+export async function changeContents(file: LibraryFile, oldBytes: Uint8Array, bytes: Uint8Array): Promise<void> {
+  const put = (old: string, contents: Uint8Array) => api<LibraryFile>("PUT", `/api/files/${file.id}/content?old=${old}`, contents);
+  const { sha256 } = await put(file.sha256, bytes);
+  await refresh();
+  showToast(`${file.name} saved`, () => void act(() => put(sha256, oldBytes)));
 }
 
 /** The item that is being dragged. */

@@ -109,6 +109,7 @@ Use this instead of sleeping between two syncs. The server answers right away if
 - You get at most 8 tasks. You get a task again until you answer it, so ask again after you did them.
 - `settings` only has the settings that have to change. An empty `hostname` means the standard name.
 - `open-page` comes when somebody opens the page of the stick from the dashboard. Keep the `code` in memory for 60 seconds. The dashboard opens `http://<stick>/#open=<code>`, and the page sends the code to `POST /api/access` on the stick. The right code gives the access key once, without a press on the button. Forget the code after 3 wrong tries.
+- The page of the stick can also link to a file in the dashboard: `http://<server>/#file/<hostname>/<path>`. The path is the one on the stick, as one part made with `encodeURIComponent`.
 - Otherwise you get a `204` after `wait` seconds, with a maximum of 25. You get it earlier if something changed for this stick. The server waits until nothing changed for 3 seconds, because each update disconnects the USB drive. After a `204`, get the file list.
 
 ### Answer a task: `POST /api/device/tasks/<id>`

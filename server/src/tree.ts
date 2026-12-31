@@ -1,3 +1,4 @@
+import { nameKey } from "./names.ts";
 import type { Folder, LibraryFile } from "./types.ts";
 
 export type Item = Folder | LibraryFile;
@@ -39,6 +40,22 @@ export class Tree {
 
   filesIn(id: number | null): LibraryFile[] {
     return this.#filesIn.get(id) ?? [];
+  }
+
+  /**
+   * Find a file by its path, for example "Flowers/rose.pes".
+   * @returns The file, or undefined if it doesn't exist
+   */
+  fileAt(path: string): LibraryFile | undefined {
+    const parts = path.split("/").map(nameKey);
+    const name = parts.pop();
+    let folderId: number | null = null;
+    for (const part of parts) {
+      const folder: Folder | undefined = this.foldersIn(folderId).find((other) => nameKey(other.name) === part);
+      if (!folder) return undefined;
+      folderId = folder.id;
+    }
+    return this.filesIn(folderId).find((file) => nameKey(file.name) === name);
   }
 
   /** Get all folders from the top of the library to this folder. */

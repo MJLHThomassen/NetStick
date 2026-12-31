@@ -346,12 +346,13 @@ export async function buildApp(
         trashId: library.deleteFolder(idFrom(request.params.id)),
       }));
 
+      const uploadOptions = {
+        bodyLimit: config.maxUploadBytes,
+        onRequest: async (_request: FastifyRequest, reply: FastifyReply) => void reply.raw.once("close", tasks.startUpload()),
+      };
       signedIn.post<{ Querystring: Record<string, string> }>(
         "/api/files",
-        {
-          bodyLimit: config.maxUploadBytes,
-          onRequest: async (_request, reply) => void reply.raw.once("close", tasks.startUpload()),
-        },
+        uploadOptions,
         async (request, reply) => {
           const [source, limits] = uploadFrom(request, config.maxUploadBytes);
           const { folder = "", name, replace } = request.query;
@@ -362,6 +363,10 @@ export async function buildApp(
       signedIn.get<{ Params: { id: string } }>("/api/files/:id/content", async (request, reply) => {
         const file = library.file(idFrom(request.params.id));
         return sendFile(request, reply, { name: file.name, size: file.size, path: library.blobPath(file.sha256) });
+      });
+      signedIn.put<{ Params: { id: string }; Querystring: { old?: string } }>("/api/files/:id/content", uploadOptions, async (request) => {
+        const [source, limits] = uploadFrom(request, config.maxUploadBytes);
+        return library.changeContents(idFrom(request.params.id), source, request.query.old, limits);
       });
       signedIn.patch<{ Params: { id: string } }>("/api/files/:id", async (request) => {
         const { name, folderId } = body(request);

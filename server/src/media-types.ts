@@ -1,4 +1,4 @@
-// Files that the browser can open by itself. HTML is not in this list, because it can contain scripts.
+// Files that the browser can open by itself.
 const MEDIA = {
   image: {
     png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif",
@@ -10,6 +10,7 @@ const MEDIA = {
   },
   video: { mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogv: "video/ogg", mov: "video/quicktime", mkv: "video/x-matroska" },
   pdf: { pdf: "application/pdf" },
+  page: { html: "text/html", htm: "text/html", xhtml: "application/xhtml+xml" },
 } satisfies Record<string, Record<string, string>>;
 
 export type MediaKind = keyof typeof MEDIA;
