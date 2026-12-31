@@ -156,6 +156,18 @@ The server looks for a new release on GitHub, every 2 minutes while the dashboar
 
 If something goes wrong, also after the restart, answer the same task with `{"error": "Message for the user"}`. If the settings arrive with the old version after `/start`, the update failed too. After 5 minutes without an answer, the dashboard says that the stick didn't come back. The server never tries a failed update again by itself.
 
+### Start the update on the stick
+
+The stick can also ask for new firmware itself. `GET /api/device/firmware` answers `204` if the stick has the newest firmware, or:
+
+```json
+{"version": "0.8.0", "notes": [{"version": "0.8.0", "text": "- What is new"}]}
+```
+
+`notes` has the changes since the version of the stick, newest first. The answer is at most 6 KB, so the oldest changes can be missing. The server looks on GitHub first, if it hasn't in the last 2 minutes. After 5 seconds it answers with what it knows.
+
+To start the update, send `POST /api/device/firmware` with `{"version": "0.8.0"}`. This does the same as a click on **Update** in the dashboard. The answer is `204`, also if the stick is already updating. A `409` means that this isn't the newest version for this stick. The server may have to download the firmware from GitHub first, so the answer can take up to a minute.
+
 ### Releases
 
 A release has the tag `firmware-v0.8.0`. The text of the release is the list of changes. It has these files:

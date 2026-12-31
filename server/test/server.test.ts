@@ -117,7 +117,7 @@ test("private routes need a session", async () => {
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
     ["PUT", "/api/sticks/1/contents"], ["PUT", "/api/sticks/1/left-out"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
     ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["GET", "/api/firmware"], ["GET", "/api/mock-stick"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
-    ["GET", "/api/device/tasks"], ["POST", "/api/device/tasks/1"], ["POST", "/api/device/tasks/1/start"], ["GET", "/api/device/firmware/x"], ["POST", "/api/device/files?path=a"], ["POST", "/api/device/settings"],
+    ["GET", "/api/device/tasks"], ["POST", "/api/device/tasks/1"], ["POST", "/api/device/tasks/1/start"], ["GET", "/api/device/firmware"], ["POST", "/api/device/firmware"], ["GET", "/api/device/firmware/x"], ["POST", "/api/device/files?path=a"], ["POST", "/api/device/settings"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
     ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"], ["POST", "/api/device/progress"],
   ] as const) {
@@ -944,6 +944,46 @@ test("download the newest firmware for the cable", async () => {
 
   const without = await startServer();
   assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null });
+});
+
+test("let a stick ask for new firmware and start the update", async (t) => {
+  const versions: Record<string, string> = { "0.0.9": "- First" };
+  const releases = await startReleases(versions);
+  cleanups.push(releases.close);
+  const s = await startServer({ firmwareUrl: releases.url });
+  const { json } = await s.call("POST", "/api/sticks", { name: "Sewing room" });
+  const { token } = (await s.call("POST", "/api/device/pair", { code: json.pairCode })).json;
+  const headers = { Authorization: `Bearer ${token}` };
+  const ask = () => s.call("GET", "/api/device/firmware", undefined, headers);
+  const update = (version: string) => s.call("POST", "/api/device/firmware", { version }, headers);
+  const about = { name: "Sewing room", ip: "10.0.0.5", hostname: "a", firmware: { board: "t_dongle_s3", version: "0.1.0" } };
+  assert.equal((await ask()).status, 204, "the server doesn't know the version of the stick yet");
+  assert.equal((await s.call("POST", "/api/device/settings", about, headers)).status, 204);
+  assert.equal((await ask()).status, 204, "nothing newer");
+  assert.equal((await update("0.0.9")).status, 409);
+
+  versions["0.2.0"] = "- Second";
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * 60 * 1000 });
+  assert.deepEqual((await ask()).json, { version: "0.2.0", notes: [{ version: "0.2.0", text: "- Second" }] });
+  assert.equal((await update("0.1.9")).status, 409, "another version");
+  assert.deepEqual((await Promise.all([update("0.2.0"), update("0.2.0")])).map(({ status }) => status), [204, 204]);
+  assert.equal((await update("0.2.0")).status, 204, "already updating");
+  assert.equal((await s.call("GET", "/api/sticks")).json[0].firmwareUpdate.state, "copying");
+  const { tasks } = (await s.call("GET", "/api/device/tasks?wait=0", undefined, headers)).json;
+  assert.deepEqual([tasks[0].type, tasks[0].version], ["install-firmware", "0.2.0"]);
+
+  Object.assign(versions, { "0.3.0": "é".repeat(2000), "0.4.0": "- Fourth" });
+  t.mock.timers.tick(2 * 60 * 1000);
+  assert.deepEqual((await ask()).json.notes.map((note: { version: string }) => note.version), ["0.4.0", "0.3.0", "0.2.0"]);
+  versions["0.2.5"] = "é".repeat(2000);
+  t.mock.timers.tick(2 * 60 * 1000);
+  const long = await ask();
+  assert.deepEqual(long.json.notes.map((note: { version: string }) => note.version), ["0.4.0", "0.3.0"], "the oldest changes don't fit");
+  assert.ok(Buffer.byteLength(long.text) <= 6 * 1024);
+
+  releases.setDown(true);
+  t.mock.timers.tick(2 * 60 * 1000);
+  assert.equal((await ask()).json.version, "0.4.0", "without GitHub it answers with what it knows");
 });
 
 test("find new firmware while the dashboard is open", async (t) => {

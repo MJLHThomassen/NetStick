@@ -60,9 +60,14 @@ export class FirmwareUpdates {
     };
   }
 
-  start(stickId: number, build: Build): void {
+  /** Check if an update is going on. */
+  isBusy(stickId: number): boolean {
     const update = this.#get(stickId);
-    if (update && update.state !== "failed") throw new HttpError(409, "The stick is already updating.");
+    return update !== null && update.state !== "failed";
+  }
+
+  start(stickId: number, build: Build): void {
+    if (this.isBusy(stickId)) throw new HttpError(409, "The stick is already updating.");
     this.#bytesDone.delete(stickId);
     this.#save(stickId, { ...build, id: randomBytes(8).toString("hex"), state: "copying", error: null, at: Date.now() });
   }

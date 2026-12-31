@@ -90,6 +90,7 @@ export class Firmware {
   #url: string;
   #release: Release | null;
   #checkedAt = 0;
+  #check: Promise<void> | null = null;
   /** Downloads that are going on, by SHA-256. */
   #downloads = new Map<string, Promise<void>>();
 
@@ -103,10 +104,17 @@ export class Firmware {
     mkdirSync(this.#dir, { recursive: true });
   }
 
-  /** Look for a new release, at most once every 2 minutes. Throws an error if that fails. */
+  /** Look for a new release, at most once every 2 minutes. If the server is already looking, this waits for it. Throws an error if that fails. */
   async check(): Promise<void> {
-    if (!this.#url || Date.now() - this.#checkedAt < CHECK_MS) return;
-    this.#checkedAt = Date.now();
+    if (!this.#url) return;
+    if (!this.#check && Date.now() - this.#checkedAt >= CHECK_MS) {
+      this.#checkedAt = Date.now();
+      this.#check = this.#findNewest().finally(() => (this.#check = null));
+    }
+    await this.#check;
+  }
+
+  async #findNewest(): Promise<void> {
     const releases = ((await (await download(this.#url)).json()) as GitHubRelease[])
       .filter(({ tag_name, draft, prerelease }) => /^firmware-v\d+\.\d+\.\d+$/.test(tag_name) && !draft && !prerelease)
       .map((release) => ({ ...release, version: release.tag_name.slice("firmware-v".length) }))
