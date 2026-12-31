@@ -14,7 +14,7 @@
  */
 typedef enum screen_page_e
 {
-    SCREEN_PAGE_PROBLEM, // changes are waiting, or the last update failed
+    SCREEN_PAGE_PROBLEM, // changes or new firmware are waiting, or the last update failed
     SCREEN_PAGE_LINKS,   // the machine, the Wi-Fi and the server
     SCREEN_PAGE_WIFI,
     SCREEN_PAGE_SETUP, // how to choose another Wi-Fi network

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "firmware_update.h"
+#include "firmware_update_image.h"
 #include "storage.h"
 #include "storage_files.h"
 #include "usb_drive.h"
@@ -63,6 +64,16 @@ static void read_sync(screen_state_t* state)
     }
 }
 
+static void read_firmware(screen_state_t* state)
+{
+    firmware_update_state_t update = firmware_update_get_state();
+    state->is_firmware_busy = firmware_update_is_busy();
+    state->is_firmware_loading = update == FIRMWARE_UPDATE_LOADING;
+    state->is_firmware_waiting = update == FIRMWARE_UPDATE_READY;
+    state->firmware_percent = firmware_update_image_get_percent();
+    firmware_update_get_version(state->firmware_version);
+}
+
 void screen_state_read(screen_state_t* state)
 {
     state->is_machine_connected = usb_drive_is_connected();
@@ -70,12 +81,13 @@ void screen_state_read(screen_state_t* state)
     state->is_drive_taken = storage_is_taken();
     storage_files_get_known_space(&state->total_bytes, &state->free_bytes);
     screen_files_get(&state->files);
-    state->is_firmware_busy = firmware_update_is_busy(state->firmware_version);
+    read_firmware(state);
     read_network(state);
     read_sync(state);
 }
 
 bool screen_state_has_problem(const screen_state_t* state)
 {
-    return state->sync == SYNC_STATE_WAITING || state->sync == SYNC_STATE_FAILED;
+    return state->sync == SYNC_STATE_WAITING || state->sync == SYNC_STATE_FAILED ||
+           state->is_firmware_waiting;
 }

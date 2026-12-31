@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "screen_canvas.h"
+#include "screen_firmware.h"
 #include "screen_icon.h"
 #include "screen_message_update.h"
 #include "screen_qr.h"
@@ -36,7 +37,12 @@ screen_message_t screen_message_choose(const screen_state_t* state, const screen
         return SCREEN_MESSAGE_BAD_DRIVE;
     }
 
-    if (state->is_drive_taken || state->is_firmware_busy)
+    if (state->is_firmware_busy)
+    {
+        return SCREEN_MESSAGE_FIRMWARE_BUSY;
+    }
+
+    if (state->is_drive_taken)
     {
         return SCREEN_MESSAGE_UPDATING;
     }
@@ -44,6 +50,11 @@ screen_message_t screen_message_choose(const screen_state_t* state, const screen
     if (moment->access_seconds > 0 && state->ip[0] != '\0')
     {
         return SCREEN_MESSAGE_ACCESS;
+    }
+
+    if (state->is_firmware_loading)
+    {
+        return SCREEN_MESSAGE_FIRMWARE_LOADING;
     }
 
     if (moment->is_just_updated)
@@ -188,6 +199,12 @@ void screen_message_draw(
             break;
         case SCREEN_MESSAGE_BAD_DRIVE:
             draw_bad_drive(is_upright);
+            break;
+        case SCREEN_MESSAGE_FIRMWARE_BUSY:
+            screen_firmware_draw_busy(state, is_upright);
+            break;
+        case SCREEN_MESSAGE_FIRMWARE_LOADING:
+            screen_firmware_draw_loading(state, is_upright);
             break;
         case SCREEN_MESSAGE_UPDATING:
             screen_message_update_draw_busy(state, is_upright);

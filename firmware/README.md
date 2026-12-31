@@ -94,7 +94,7 @@ These pages take turns, 5 seconds each. The bar at the bottom shows which page y
 | QR code | Scan it to open the page of the stick |
 | Name | The name of the stick |
 
-If something needs your attention, a message fills the screen or takes a turn between the pages. Orange means that the stick keeps trying by itself. Red means that you may have to do something. During an update you see how many files are done. Hold the button to see the countdown to the factory reset.
+If something needs your attention, a message fills the screen or takes a turn between the pages. Orange means that the stick keeps trying by itself. Red means that you may have to do something. During an update you see how many files are done. An update of the firmware shows the new version, first with the progress of the download, and then until the stick has restarted. Hold the button to see the countdown to the factory reset.
 
 ## Status light
 
@@ -131,8 +131,9 @@ The first build downloads [esbuild](https://esbuild.github.io). It puts the scri
 ## Release
 
 1. Raise `PROJECT_VER` in `CMakeLists.txt`, and write what is new in `CHANGELOG.md`.
-2. Merge this to `main`.
-3. Open [Release firmware](https://github.com/MJLHThomassen/NetStick/actions/workflows/release-firmware.yml) and choose **Run workflow**.
+2. Merge this to `main`. GitHub then makes the release by itself, in about 5 minutes. You can follow it under [Release firmware](https://github.com/MJLHThomassen/NetStick/actions/workflows/release-firmware.yml).
+
+A merge that doesn't raise the version doesn't make a release. If a release failed, open the same page and choose **Run workflow**.
 
 GitHub signs the firmware with the secret `FIRMWARE_SIGNING_KEY`. The sticks have the public key that belongs to it, in `components/firmware_update/firmware_update_key.h`. Keep a copy of the secret key in a safe place. Without it, every stick needs the cable to get a new key.
 

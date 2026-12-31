@@ -4,6 +4,7 @@ if(CONFIG_NETSTICK_SCREEN)
         "screen_canvas.c"
         "screen_file_type.c"
         "screen_files.c"
+        "screen_firmware.c"
         "screen_icon.c"
         "screen_letters.c"
         "screen_mask.c"

@@ -1,16 +1,42 @@
 # Makes a release of the firmware, so that sticks can update over Wi-Fi.
-# Start it by hand: Actions > Release firmware > Run workflow.
+# It does nothing if the version on main is not higher than the newest release.
 name: Release firmware
 on:
+  # GitHub refuses a release if a merge changes a workflow during the build. That merge starts this
+  # again, and then it works. So don't limit this to changes in firmware/.
+  push:
+    branches: [main]
   workflow_dispatch:
+concurrency: release-firmware
 permissions:
   contents: read
 env:
   # s3_zero and generic follow when their small drive is tested on real machines.
   BOARDS: t_dongle_s3 generic_8mb
 jobs:
-  release:
+  check:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      is-new: ${{ steps.compare.outputs.is-new }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the version with the newest release
+        id: compare
+        shell: bash # this one also stops if the first command of a pipe fails
+        run: |
+          version=$(firmware/tools/release_notes.sh --version)
+          released=$(gh release list --limit 1000 --json tagName --jq '.[].tagName | select(startswith("firmware-v")) | ltrimstr("firmware-v")' | sort -V | tail -n 1)
+          echo "Version on main: $version. Newest release: ${released:-none}."
+          highest=$(printf '%s\n' "$version" "$released" | sort -V | tail -n 1)
+          if [ "$version" != "$released" ] && [ "$version" = "$highest" ]; then
+            echo "is-new=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+  release:
+    needs: check
+    if: needs.check.outputs.is-new == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -19,18 +45,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Check the version and the key
+      - name: Read the version and check the key
         run: |
           version=$(firmware/tools/release_notes.sh --version)
           firmware/tools/release_notes.sh > notes.md
-          if gh release view "firmware-v$version" > /dev/null 2>&1; then
-            echo "Version $version is already released. Raise PROJECT_VER in firmware/CMakeLists.txt."
-            exit 1
-          fi
           node firmware/tools/sign.mjs
           echo "VERSION=$version" >> "$GITHUB_ENV"
         env:
-          GH_TOKEN: ${{ github.token }}
           FIRMWARE_SIGNING_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
       - name: Build
         run: |

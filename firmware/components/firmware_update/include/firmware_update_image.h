@@ -62,6 +62,13 @@ bool firmware_update_image_open(const firmware_update_image_t* image, uint32_t* 
 bool firmware_update_image_write(const void* data, size_t size);
 
 /**
+ * @brief Get how much of the firmware is written.
+ *
+ * @return From 0 to 100
+ */
+int firmware_update_image_get_percent(void);
+
+/**
  * @brief Finish writing, and forget what was written if it is not complete or not right.
  *
  * @return true if the firmware is ready

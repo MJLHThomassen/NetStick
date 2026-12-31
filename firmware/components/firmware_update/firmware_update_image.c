@@ -141,8 +141,8 @@ bool firmware_update_image_open(const firmware_update_image_t* image, uint32_t* 
     if (!can_continue)
     {
         stop_writing();
-        s_image = *image;
         s_written = 0;
+        s_image = *image;
 
         // This erases the slot in small steps. Erasing all of it at once would stop the USB drive
         // for seconds.
@@ -173,6 +173,12 @@ bool firmware_update_image_write(const void* data, size_t size)
 
     s_written += size;
     return true;
+}
+
+int firmware_update_image_get_percent(void)
+{
+    uint32_t size = s_image.size;
+    return size > 0 ? (int)((uint64_t)s_written * 100 / size) : 0;
 }
 
 bool firmware_update_image_finish(void)

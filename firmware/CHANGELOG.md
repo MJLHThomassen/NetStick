@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.9.5
+
+- The screen shows the download of new firmware, and when it waits until the drive is not used
+
 ## 0.9.4
 
 - The Wi-Fi icon on the screen shows how strong the signal is
