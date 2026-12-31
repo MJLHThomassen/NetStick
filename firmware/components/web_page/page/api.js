@@ -4,12 +4,21 @@ const KEY = "netstick-key";
 let key = "";
 try { key = localStorage.getItem(KEY) || ""; } catch {}
 
-// After a change of the hostname, the link to the new address has the key.
-const sentKey = location.hash.match(/^#key=([0-9a-f]+)$/);
-if (sentKey) {
+let openCode = ""; // from the dashboard of the server. It gives access without the button, and works once.
+
+/**
+ * Take the key or code out of the address, so that it doesn't stay in the history.
+ * After a change of the hostname, the link to the new address has the key.
+ */
+function readAddress() {
+  const [, name, value] = location.hash.match(/^#(key|open)=([0-9a-f]+)$/) || [];
+  if (!name) return;
   history.replaceState(null, "", "/");
-  saveKey(sentKey[1]);
+  if (name === "key") saveKey(value);
+  else openCode = value;
 }
+readAddress();
+addEventListener("hashchange", readAddress);
 
 /** Remember the key for the next visit. */
 function saveKey(newKey) {
@@ -74,14 +83,17 @@ export function getMediaUrl(path) {
 export const readFile = async (path) => (await send(filePath(path))).blob();
 
 /**
- * Ask for access. Works after a press on the button of the stick.
+ * Ask for access. Works after a press on the button of the stick, or with a code from the dashboard.
  * @returns true if this phone or computer has access now
  */
 export async function askAccess() {
+  const code = openCode;
+  openCode = "";
   try {
-    saveKey((await post("/api/access")).key);
+    saveKey((await post("/api/access", code ? { code } : {})).key);
   } catch (error) {
     if (error.status === 403) return false;
+    if (error instanceof TypeError) openCode = code; // the stick didn't answer, so try the code again
     throw error;
   }
   return true;
