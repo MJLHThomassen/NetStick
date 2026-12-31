@@ -6,18 +6,19 @@
 #include "screen_text.h"
 
 #define SIZE_TEXT_SIZE 24
-#define UNIT           1000 // makers of SD cards count like this too
+#define UNIT           1024   // Windows and the dashboards count like this too
+#define MAX_NUMBER     999.5F // there is no room for 4 numbers, so 1000 MB becomes 1.0 GB
 
 /**
  * @brief Write a size, like "24 GB" or "2.4 MB".
  */
 static void write_size(uint64_t bytes, char text[SIZE_TEXT_SIZE])
 {
-    static const char* const UNITS[] = {"kB", "MB", "GB", "TB"};
+    static const char* const UNITS[] = {"KB", "MB", "GB", "TB"};
     float size = (float)bytes / UNIT;
     int unit = 0;
 
-    while (size >= UNIT - 0.5F && unit < 3)
+    while (size >= MAX_NUMBER && unit < 3)
     {
         size /= UNIT;
         unit++;

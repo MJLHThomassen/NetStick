@@ -32,11 +32,12 @@ export function bar(part) {
 /** @returns A text field or list with a label above it */
 export const field = (label, input) => h("label", { class: "field" }, label, input);
 
+/** @returns For example "1.8 GB". The server and the screen of the stick write sizes the same way. */
 export function formatSize(bytes) {
   const units = ["B", "KB", "MB", "GB"];
   let unit = 0;
   for (; bytes >= 1024 && unit < 3; unit++) bytes /= 1024;
-  return bytes.toFixed(unit === 3 || (unit > 0 && bytes < 10) ? 1 : 0) + " " + units[unit];
+  return bytes.toFixed(unit > 0 && bytes < 10 ? 1 : 0) + " " + units[unit];
 }
 
 const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;

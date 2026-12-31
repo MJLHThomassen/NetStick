@@ -2,6 +2,13 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.9.4
+
+- The Wi-Fi icon on the screen shows how strong the signal is
+- The screen shows the same free space as the dashboard
+- The page of the stick shows the number of thread colours on one line, and no sewing time
+- The page of the stick calls the machine "USB Host"
+
 ## 0.9.3
 
 - The page of the stick shows the right number of files during an update

@@ -106,12 +106,6 @@ def wifi_arc(radius):
     return lambda p: p.arc(20, 35, radius, 5, 226, 314)
 
 
-def wifi(p):
-    wifi_dot(p)
-    for radius in (13, 21.5, 30):
-        wifi_arc(radius)(p)
-
-
 def sync(p):
     p.arc(20, 20, 15, 4.5, 200, 335)
     p.arc(20, 20, 15, 4.5, 20, 155)
@@ -249,7 +243,10 @@ ICONS = {  # name: (function, scale)
     "LARGE_WIFI_ARC_1": (wifi_arc(13), 1.6),
     "LARGE_WIFI_ARC_2": (wifi_arc(21.5), 1.6),
     "LARGE_WIFI_ARC_3": (wifi_arc(30), 1.6),
-    "SMALL_WIFI": (wifi, 0.86),
+    "SMALL_WIFI_DOT": (wifi_dot, 0.86),
+    "SMALL_WIFI_ARC_1": (wifi_arc(13), 0.86),
+    "SMALL_WIFI_ARC_2": (wifi_arc(21.5), 0.86),
+    "SMALL_WIFI_ARC_3": (wifi_arc(30), 0.86),
     "SMALL_SERVER": (server, 0.88),
     "SMALL_SYNC": (sync, 0.6),
     "CROSS": (cross(11), 1),

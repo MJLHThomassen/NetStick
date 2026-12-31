@@ -151,9 +151,9 @@ label.upload input { position: absolute; inset: 0; height: 100%; opacity: 0; cur
 .player input::-moz-range-track { height: 8px; background: var(--soft); outline: 1px solid var(--control); outline-offset: -1px; }
 .player input::-moz-range-progress { height: 8px; background: var(--accent); }
 .player input::-moz-range-thumb { width: 12px; height: 24px; background: var(--accent); border: 0; border-radius: 0; }
-.facts { display: grid; gap: 12px; grid-template-columns: repeat(3, 1fr); }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 32px; }
 .facts dt { font-size: 14px; line-height: 20px; color: var(--muted); }
-.threads { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.threads { display: flex; align-items: center; gap: 4px; }
 .threads i { width: 18px; height: 18px; border: 1px solid var(--control); }
 
 /* Settings and setup */

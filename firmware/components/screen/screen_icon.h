@@ -41,6 +41,13 @@ void screen_icon_draw_small_cross(int x, int y, screen_color_t color, screen_col
 void screen_icon_draw_wifi(int x, int y, int arcs, screen_color_t color, screen_color_t off_color);
 
 /**
+ * @brief Draw a small Wi-Fi icon with a number of arcs, for the bar at the top.
+ */
+void screen_icon_draw_small_wifi(
+    int x, int y, int arcs, screen_color_t color, screen_color_t off_color
+);
+
+/**
  * @brief Draw a large Wi-Fi icon with a number of arcs.
  */
 void screen_icon_draw_large_wifi(

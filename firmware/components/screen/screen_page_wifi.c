@@ -10,6 +10,7 @@
 
 #define ADDRESS_SIZE 48
 #define QR_TEXT_SIZE 64
+#define ALL_ARCS     3
 
 static const screen_text_size_t NAME_SIZES[] = {
     {SCREEN_FONT_BOLD_26, 1},
@@ -68,10 +69,19 @@ static screen_color_t get_color(const screen_state_t* state)
     }
 }
 
+/**
+ * @brief Get how many arcs of the Wi-Fi icon are dark. More arcs is a better signal.
+ */
+static int get_arcs(const screen_state_t* state)
+{
+    return state->network == NETWORK_STATE_ONLINE ? screen_signal_get_arcs(state->signal_dbm)
+                                                  : ALL_ARCS;
+}
+
 static void draw_wide(const screen_state_t* state, screen_color_t color, const char* signal)
 {
     screen_canvas_fill(0, 0, 160, 36, color);
-    screen_icon_draw(SCREEN_ICON_SMALL_WIFI, 5, 1, SCREEN_COLOR_INK);
+    screen_icon_draw_small_wifi(5, 1, get_arcs(state), SCREEN_COLOR_INK, SCREEN_COLOR_DARK_BLUE);
 
     const screen_text_place_t name = {80, 48, 154, SCREEN_ALIGN_CENTER, SCREEN_COLOR_TEXT};
     screen_text_block_draw(&name, NAME_SIZES, SCREEN_TEXT_SIZE_COUNT(NAME_SIZES), state->wifi_name);
@@ -105,9 +115,7 @@ static void draw_wide(const screen_state_t* state, screen_color_t color, const c
 static void draw_upright(const screen_state_t* state, screen_color_t color, const char* signal)
 {
     screen_canvas_fill(0, 0, 80, 80, color);
-    int arcs =
-        state->network == NETWORK_STATE_ONLINE ? screen_signal_get_arcs(state->signal_dbm) : 3;
-    screen_icon_draw_wifi(18, -2, arcs, SCREEN_COLOR_INK, SCREEN_COLOR_DARK_BLUE);
+    screen_icon_draw_wifi(18, -2, get_arcs(state), SCREEN_COLOR_INK, SCREEN_COLOR_DARK_BLUE);
 
     const screen_text_place_t name = {40, 104, 78, SCREEN_ALIGN_CENTER, SCREEN_COLOR_TEXT};
     screen_text_block_draw(
