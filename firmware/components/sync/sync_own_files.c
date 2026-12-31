@@ -52,6 +52,7 @@ static bool send_list(sync_own_files_writer_t* writer)
         .path = "/api/device/own-files",
         .send = sync_own_files_writer_send,
         .send_size = writer->size,
+        .send_type = SERVER_CLIENT_TYPE_LINES,
         .expected_status = SERVER_CLIENT_NO_CONTENT,
         .argument = writer,
     };

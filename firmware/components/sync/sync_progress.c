@@ -8,6 +8,7 @@
 #include <esp_log.h>
 
 #include "server_client.h"
+#include "storage_files.h"
 #include "sync_file.h"
 #include "sync_manifest.h"
 #include "sync_path.h"
@@ -75,6 +76,13 @@ static void send_total(const download_total_t* total)
     cJSON* json = cJSON_CreateObject();
     cJSON_AddNumberToObject(json, "files", total->file_count);
     cJSON_AddNumberToObject(json, "bytes", (double)total->bytes);
+
+    uint64_t total_bytes;
+    uint64_t free_bytes;
+    storage_files_get_space(&total_bytes, &free_bytes);
+    cJSON_AddNumberToObject(json, "totalBytes", (double)total_bytes);
+    cJSON_AddNumberToObject(json, "freeBytes", (double)free_bytes);
+
     char* text = cJSON_PrintUnformatted(json);
     cJSON_Delete(json);
     if (text == NULL)

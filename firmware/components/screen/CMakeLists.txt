@@ -37,10 +37,14 @@ endif()
 idf_component_register(
     SRCS
         "screen_settings.c"
+        "screen_settings_json.c"
         ${SCREEN_SRCS}
 
     INCLUDE_DIRS
         "include"
+
+    REQUIRES
+        cjson
 
     PRIV_REQUIRES
         esp_driver_gpio

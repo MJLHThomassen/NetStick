@@ -41,6 +41,15 @@ typedef struct screen_settings_s
 screen_settings_t screen_settings_read(void);
 
 /**
+ * @brief Check if the turn and the seconds are allowed.
+ *
+ * @param[in] settings The settings
+ *
+ * @return true if they are
+ */
+bool screen_settings_is_valid(const screen_settings_t* settings);
+
+/**
  * @brief Save the settings of the screen. The screen uses them right away.
  *
  * @param[in] settings The settings

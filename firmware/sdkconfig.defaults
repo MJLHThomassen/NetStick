@@ -18,3 +18,23 @@ CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 CONFIG_HTTPD_MAX_URI_LEN=1024
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
 CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+
+# ---- Leave out what the stick doesn't use, to save space
+
+# The certificates of the most used providers, like Let's Encrypt. All others together need 50 KB.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
+# The stick only connects to HTTPS servers. It is not one itself.
+CONFIG_MBEDTLS_TLS_CLIENT_ONLY=y
+CONFIG_MBEDTLS_X509_CRL_PARSE_C=n
+CONFIG_MBEDTLS_X509_CSR_PARSE_C=n
+CONFIG_MBEDTLS_PEM_WRITE_C=n
+CONFIG_MBEDTLS_SELF_TEST=n
+# Wi-Fi with a user name, like in offices. The setup network has no password.
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+CONFIG_ESP_WIFI_SOFTAP_SAE_SUPPORT=n
+CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_SOFTAP=n
+# The stick tells its .local name, but doesn't look for other devices.
+CONFIG_MDNS_ENABLE_BROWSE=n
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+# A debugger over the serial port.
+CONFIG_ESP_GDBSTUB_ENABLED=n

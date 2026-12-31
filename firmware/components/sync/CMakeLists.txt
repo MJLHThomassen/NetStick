@@ -1,6 +1,8 @@
 idf_component_register(
     SRCS
         "sync.c"
+        "sync_about.c"
+        "sync_change_settings.c"
         "sync_conflicts.c"
         "sync_download.c"
         "sync_error.c"
@@ -23,9 +25,12 @@ idf_component_register(
         "sync_remove.c"
         "sync_report.c"
         "sync_retry.c"
+        "sync_send.c"
         "sync_state.c"
         "sync_synced.c"
+        "sync_tasks.c"
         "sync_update.c"
+        "sync_upload.c"
 
     INCLUDE_DIRS
         "include"
@@ -36,6 +41,7 @@ idf_component_register(
         esp_timer
         mbedtls
         network
+        screen
         server_client
         settings
         storage

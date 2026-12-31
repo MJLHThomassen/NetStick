@@ -47,7 +47,9 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 
 ## How it works
 
-- The stick asks the server for changes every 30 seconds.
+- The stick stays connected to the server, so changes in the dashboard reach it within a few seconds. With an older server it asks for changes every 30 seconds.
+- In the dashboard you can open your own files on the stick and put them on the server. The machine can keep reading the drive.
+- In the dashboard you can also change the name, the `.local` address and the screen. You can only change the Wi-Fi network and the server on the page of the stick, because with a mistake there the stick can't be reached anymore.
 - During an update the machine can't use the drive. The stick only starts when the machine has not used the drive for 10 seconds. Don't start an update while the machine is stitching from the drive.
 - After an update the stick disconnects and connects again, so the machine reads the new files. You don't have to unplug it. On some machines you have to open the USB menu again.
 - The stick never changes or removes your own files by itself. If one has the same name as a file from the server, the page of the stick asks if you want to keep both or use the file from the server.
@@ -56,7 +58,7 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 - If you change a synced file on the machine, the stick keeps your version under a new name, like `Rose 2.pes`, before it copies a new version from the server. If your version has a different size, this also happens with the next change of another file.
 - The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
 - The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.
-- The connection to an `https://` server needs a normal certificate, like one from Let's Encrypt. Self-signed certificates don't work.
+- The connection to an `https://` server needs a normal certificate, like one from Let's Encrypt. Self-signed certificates don't work, and certificates from small, rarely used providers may not work either.
 
 ## Button
 
@@ -109,6 +111,8 @@ docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.
 ```
 
 The result is `build-t_dongle_s3/netstick-t_dongle_s3.bin`.
+
+The first build downloads [esbuild](https://esbuild.github.io). It puts the scripts of the web page in one small file. The files in `components/web_page/page/` stay readable.
 
 ## Files
 

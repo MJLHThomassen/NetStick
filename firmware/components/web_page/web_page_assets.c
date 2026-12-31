@@ -1,5 +1,6 @@
 #include "web_page_assets.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -19,45 +20,19 @@ typedef struct asset_s
 {
     const char* url;
     const char* type;
+    bool is_gzip; // the browser has to unpack it
     const char* start;
     const char* end; // just after the last byte
 } asset_t;
 
-// The build puts the files in the firmware. This is where they start and end.
-extern const char s_index_html[] asm("_binary_index_html_start");
-extern const char s_index_html_end[] asm("_binary_index_html_end");
-extern const char s_style_css[] asm("_binary_style_css_start");
-extern const char s_style_css_end[] asm("_binary_style_css_end");
-extern const char s_api_js[] asm("_binary_api_js_start");
-extern const char s_api_js_end[] asm("_binary_api_js_end");
-extern const char s_app_js[] asm("_binary_app_js_start");
-extern const char s_app_js_end[] asm("_binary_app_js_end");
-extern const char s_cards_js[] asm("_binary_cards_js_start");
-extern const char s_cards_js_end[] asm("_binary_cards_js_end");
-extern const char s_changes_js[] asm("_binary_changes_js_start");
-extern const char s_changes_js_end[] asm("_binary_changes_js_end");
-extern const char s_designs_js[] asm("_binary_designs_js_start");
-extern const char s_designs_js_end[] asm("_binary_designs_js_end");
-extern const char s_dom_js[] asm("_binary_dom_js_start");
-extern const char s_dom_js_end[] asm("_binary_dom_js_end");
-extern const char s_files_js[] asm("_binary_files_js_start");
-extern const char s_files_js_end[] asm("_binary_files_js_end");
-extern const char s_icons_js[] asm("_binary_icons_js_start");
-extern const char s_icons_js_end[] asm("_binary_icons_js_end");
-extern const char s_preview_js[] asm("_binary_preview_js_start");
-extern const char s_preview_js_end[] asm("_binary_preview_js_end");
-extern const char s_restart_js[] asm("_binary_restart_js_start");
-extern const char s_restart_js_end[] asm("_binary_restart_js_end");
-extern const char s_screen_preview_js[] asm("_binary_screen_preview_js_start");
-extern const char s_screen_preview_js_end[] asm("_binary_screen_preview_js_end");
-extern const char s_screen_js[] asm("_binary_screen_js_start");
-extern const char s_screen_js_end[] asm("_binary_screen_js_end");
-extern const char s_settings_js[] asm("_binary_settings_js_start");
-extern const char s_settings_js_end[] asm("_binary_settings_js_end");
-extern const char s_setup_js[] asm("_binary_setup_js_start");
-extern const char s_setup_js_end[] asm("_binary_setup_js_end");
-extern const char s_tree_js[] asm("_binary_tree_js_start");
-extern const char s_tree_js_end[] asm("_binary_tree_js_end");
+// The build puts the files in the firmware. This is where they start and end. Files with "gz" are
+// compressed with gzip, see make_page.py.
+extern const char s_index_html[] asm("_binary_index_html_gz_start");
+extern const char s_index_html_end[] asm("_binary_index_html_gz_end");
+extern const char s_style_css[] asm("_binary_style_css_gz_start");
+extern const char s_style_css_end[] asm("_binary_style_css_gz_end");
+extern const char s_app_js[] asm("_binary_app_js_gz_start");
+extern const char s_app_js_end[] asm("_binary_app_js_gz_end");
 extern const char s_barlow_condensed_bold_woff2[] asm("_binary_barlow_condensed_bold_woff2_start");
 extern const char s_barlow_condensed_bold_woff2_end[] asm(
     "_binary_barlow_condensed_bold_woff2_end"
@@ -68,30 +43,22 @@ extern const char s_barlow_semibold_woff2[] asm("_binary_barlow_semibold_woff2_s
 extern const char s_barlow_semibold_woff2_end[] asm("_binary_barlow_semibold_woff2_end");
 
 static const asset_t s_assets[] = {
-    {"/", TYPE_HTML, s_index_html, s_index_html_end},
-    {"/style.css", TYPE_CSS, s_style_css, s_style_css_end},
-    {"/api.js", TYPE_JS, s_api_js, s_api_js_end},
-    {"/app.js", TYPE_JS, s_app_js, s_app_js_end},
-    {"/cards.js", TYPE_JS, s_cards_js, s_cards_js_end},
-    {"/changes.js", TYPE_JS, s_changes_js, s_changes_js_end},
-    {"/designs.js", TYPE_JS, s_designs_js, s_designs_js_end},
-    {"/dom.js", TYPE_JS, s_dom_js, s_dom_js_end},
-    {"/files.js", TYPE_JS, s_files_js, s_files_js_end},
-    {"/icons.js", TYPE_JS, s_icons_js, s_icons_js_end},
-    {"/preview.js", TYPE_JS, s_preview_js, s_preview_js_end},
-    {"/restart.js", TYPE_JS, s_restart_js, s_restart_js_end},
-    {"/screen-preview.js", TYPE_JS, s_screen_preview_js, s_screen_preview_js_end},
-    {"/screen.js", TYPE_JS, s_screen_js, s_screen_js_end},
-    {"/settings.js", TYPE_JS, s_settings_js, s_settings_js_end},
-    {"/setup.js", TYPE_JS, s_setup_js, s_setup_js_end},
-    {"/tree.js", TYPE_JS, s_tree_js, s_tree_js_end},
+    {"/", TYPE_HTML, true, s_index_html, s_index_html_end},
+    {"/style.css", TYPE_CSS, true, s_style_css, s_style_css_end},
+    {"/app.js", TYPE_JS, true, s_app_js, s_app_js_end},
     {"/fonts/barlow-condensed-bold.woff2",
      TYPE_FONT,
+     false,
      s_barlow_condensed_bold_woff2,
      s_barlow_condensed_bold_woff2_end},
-    {"/fonts/barlow-regular.woff2", TYPE_FONT, s_barlow_regular_woff2, s_barlow_regular_woff2_end},
+    {"/fonts/barlow-regular.woff2",
+     TYPE_FONT,
+     false,
+     s_barlow_regular_woff2,
+     s_barlow_regular_woff2_end},
     {"/fonts/barlow-semibold.woff2",
      TYPE_FONT,
+     false,
      s_barlow_semibold_woff2,
      s_barlow_semibold_woff2_end},
 };
@@ -146,5 +113,10 @@ esp_err_t web_page_assets_handle_get(httpd_req_t* request)
     }
 
     httpd_resp_set_type(request, asset->type);
+    if (asset->is_gzip)
+    {
+        httpd_resp_set_hdr(request, "Content-Encoding", "gzip");
+    }
+
     return httpd_resp_send(request, asset->start, asset->end - asset->start);
 }
