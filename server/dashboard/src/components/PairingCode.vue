@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The box with the pairing code, or a button to get one.
+// The box with the pairing code. A new stick gets a button to ask for one.
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { act, newPairCode, pairCodes } from "../store.ts";
@@ -19,16 +19,16 @@ const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
     <div class="row">
       <span class="muted">Valid for 15 minutes</span>
       <span class="spacer"></span>
-      <button type="button" class="quiet" @click="pairCodes.delete(stick.id)">Hide</button>
+      <button type="button" class="quiet" :aria-label="`Hide the pairing code for ${stick.name}`" @click="pairCodes.delete(stick.id)">Hide</button>
     </div>
   </div>
-  <div v-else>
-    <button type="button" @click="act(() => newPairCode(stick))">{{ stick.paired ? "Pair again" : "Get pairing code" }}</button>
+  <div v-else-if="!stick.paired">
+    <button type="button" :aria-label="`Get pairing code for ${stick.name}`" @click="act(() => newPairCode(stick))">Get pairing code</button>
   </div>
 </template>
 
 <style>
-.pairing { display: grid; gap: 8px; padding: 14px; border-radius: 10px; background: var(--soft); }
-.pairing .address { font-size: 16px; overflow-wrap: anywhere; }
-.pairing .code { font: 700 28px/1.2 ui-monospace, monospace; letter-spacing: 2px; }
+.pairing { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--new-tint); }
+.pairing .address { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.pairing .code { font: 700 28px/34px var(--font-code); letter-spacing: 2px; }
 </style>

@@ -4,7 +4,7 @@ import { computed, shallowRef, watch } from "vue";
 import type { OwnFile, Stick } from "../../../src/types.ts";
 import { count, formatBytes, messageOf } from "../lib/format.ts";
 import { api } from "../store.ts";
-import FileIcon from "./FileIcon.vue";
+import ItemIcon from "./ItemIcon.vue";
 
 const props = defineProps<{ stick: Stick; find: string }>();
 const MAX_SHOWN = 200;
@@ -49,7 +49,7 @@ const hidden = computed(() => {
     <p v-else-if="!stick.ownFiles" class="small muted">This stick hasn't sent a list of its files yet. It may need newer firmware.</p>
     <div v-else-if="own" class="tree">
       <div v-for="file in shown" :key="file.path" class="line own">
-        <FileIcon />
+        <ItemIcon :file="file.name" />
         <div class="label">
           <span class="name" :title="file.path">{{ file.name }}</span>
           <span v-if="file.folder" class="name small muted">{{ file.folder }}</span>
@@ -64,6 +64,6 @@ const hidden = computed(() => {
 </template>
 
 <style>
-.own { gap: 10px; padding: 8px 14px; }
+.own { gap: var(--space-3); padding: 8px 14px; }
 .own .label { flex: 1; min-width: 0; }
 </style>

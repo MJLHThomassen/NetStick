@@ -31,6 +31,6 @@ function closeOutside(event: MouseEvent) {
 </template>
 
 <style>
-dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 22px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); }
+dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: var(--space-5); border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 </style>

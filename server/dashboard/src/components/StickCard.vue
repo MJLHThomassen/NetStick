@@ -2,15 +2,24 @@
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { ago, count, formatBytes } from "../lib/format.ts";
-import { act, api, tree, updateStick } from "../store.ts";
+import { stateOf } from "../lib/stick-state.ts";
+import { act, api, newPairCode, tree, updateStick } from "../store.ts";
 import EditableText from "./EditableText.vue";
 import IconButton from "./IconButton.vue";
 import MirrorSwitch from "./MirrorSwitch.vue";
 import PairingCode from "./PairingCode.vue";
-import StickStatus from "./StickStatus.vue";
+import ProgressBar from "./ProgressBar.vue";
+import SolidIcon from "./SolidIcon.vue";
 import StickWarnings from "./StickWarnings.vue";
+import SyncProgress from "./SyncProgress.vue";
 
 const props = defineProps<{ stick: Stick }>();
+const state = computed(() => stateOf(props.stick));
+/** The part of the storage that is used, from 0 to 1. */
+const used = computed(() => {
+  const { totalBytes, freeBytes } = props.stick;
+  return totalBytes && freeBytes !== null ? 1 - freeBytes / totalBytes : null;
+});
 
 const facts = computed(() => {
   const { board, firmware, lastSeenAt, syncedAt } = props.stick;
@@ -43,23 +52,27 @@ function remove() {
 </script>
 
 <template>
-  <article class="card stack">
-    <div class="stick-title">
-      <span class="dot" :class="{ on: stick.online }" role="img" :aria-label="stick.online ? 'Online' : 'Offline'"></span>
-      <EditableText
-        :action="`Rename ${stick.name}`" label="New name" :value="stick.name" required maxlength="60"
-        :save="(name) => updateStick(stick, { name }, `Renamed to ${name}`)"
-      >
-        <h3>{{ stick.name }}</h3>
-        <template #tools><IconButton icon="delete" :label="`Remove ${stick.name}`" @click="remove" /></template>
-      </EditableText>
+  <article class="card stick">
+    <!-- The bar only has a color if the stick needs attention. Otherwise that one would not stand out. -->
+    <div class="band" :class="state.type && state.type !== 'good' && `is-${state.type}`">
+      <SolidIcon name="usb" :size="32" />
+      <div class="band-text">
+        <EditableText
+          :action="`Rename ${stick.name}`" label="New name" :value="stick.name" required maxlength="60"
+          :save="(name) => updateStick(stick, { name }, `Renamed to ${name}`)"
+        >
+          <h3>{{ stick.name }}</h3>
+          <template #tools>
+            <IconButton v-if="stick.paired" icon="pair" :label="`Pair ${stick.name} again`" @click="act(() => newPairCode(stick))" />
+            <IconButton icon="delete" :label="`Remove ${stick.name}`" @click="remove" />
+          </template>
+        </EditableText>
+        <p class="state" :class="state.type === 'good' && 'good'"><SolidIcon v-if="state.type" :name="state.icon" :size="18" />{{ state.text }}</p>
+      </div>
     </div>
-    <StickStatus :stick="stick" />
-    <PairingCode v-if="!stick.paired" :stick="stick" />
-    <div v-if="stick.totalBytes !== null && stick.freeBytes !== null">
-      <meter min="0" :max="stick.totalBytes" :value="stick.totalBytes - stick.freeBytes" aria-label="Space used"></meter>
-      <p class="small muted">{{ formatBytes(stick.freeBytes) }} free of {{ formatBytes(stick.totalBytes) }}</p>
-    </div>
+    <PairingCode :stick="stick" />
+    <SyncProgress v-if="stick.progress" :progress="stick.progress" />
+    <StickWarnings :stick="stick" />
     <section class="part">
       <div class="contents">
         <div>
@@ -70,7 +83,13 @@ function remove() {
       </div>
       <div class="contents"><span>Mirror the whole server</span><MirrorSwitch :stick="stick" /></div>
       <p v-if="stick.ownFiles?.count" class="small muted">{{ count(stick.ownFiles.count, "other file") }} on the stick</p>
-      <StickWarnings :stick="stick" />
+    </section>
+    <section v-if="stick.paired" class="part storage" :class="used !== null && used > .9 && 'is-warn'">
+      <template v-if="used !== null">
+        <ProgressBar label="Space used" :part="used" />
+        <p class="small muted">{{ formatBytes(stick.freeBytes!) }} free of {{ formatBytes(stick.totalBytes!) }}</p>
+      </template>
+      <p v-else class="small muted">You can see the storage space after the first sync.</p>
     </section>
     <section v-if="facts.length" class="part">
       <dl class="facts">
@@ -88,24 +107,26 @@ function remove() {
         </EditableText>
         <p class="small muted hint">Only needed if your machine reads files from a fixed folder, like EMB/Embf on some Janome machines.</p>
       </div>
-      <PairingCode v-if="stick.paired" :stick="stick" />
     </section>
   </article>
 </template>
 
 <style>
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
-.dot.on { background: var(--good); }
-meter { width: 100%; height: 12px; }
-.stick-title { display: flex; align-items: center; gap: 10px; }
-.stick-title > :last-child { flex: 1; }
-.stick-title h3 { font-size: 18px; margin-right: 6px; }
+.stick { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.band { display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: 56px; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; padding: var(--space-2) var(--space-2) var(--space-3) var(--space-4); background: var(--soft); }
+.band[class*="is-"] { background: var(--fill); color: var(--ink); }
+.band[class*="is-"] .editable button.icon { color: inherit; }
+.band form.edit input { font: 700 20px/24px var(--font-title); }
+.band + section.part { padding-top: 0; border-top: 0; }
+.band-text { flex: 1; min-width: 0; }
+.band .editable h3 { flex: 1; }
+.state { display: flex; align-items: center; gap: 6px; font-weight: 600; line-height: 20px; }
+.storage { gap: var(--space-1); }
 .base .hint { display: none; margin-top: 4px; }
 .base:has(form) .hint { display: block; }
 .contents { display: flex; align-items: center; gap: 10px; }
 .contents > :first-child { flex: 1; min-width: 0; }
 .contents .button { flex: none; }
 .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.facts dd { overflow-wrap: anywhere; }
 .facts dd::first-letter { text-transform: uppercase; }
 </style>

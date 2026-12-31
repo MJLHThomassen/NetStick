@@ -2,6 +2,7 @@
 import { computed, shallowRef, useTemplateRef, watch } from "vue";
 import type { Folder } from "../../../src/types.ts";
 import CrumbLink from "../components/CrumbLink.vue";
+import EmptyBox from "../components/EmptyBox.vue";
 import FileDialog from "../components/FileDialog.vue";
 import FileTile from "../components/FileTile.vue";
 import FolderRow from "../components/FolderRow.vue";
@@ -68,7 +69,7 @@ function drop(event: DragEvent) {
 </script>
 
 <template>
-  <div class="stack" :class="{ drop: isDropTarget }" @dragover="dragOver" @dragleave="dragLeave" @drop="drop">
+  <div class="stack page" :class="{ drop: isDropTarget }" @dragover="dragOver" @dragleave="dragLeave" @drop="drop">
     <div class="row">
       <div class="crumbs">
         <template v-if="folder">
@@ -100,9 +101,9 @@ function drop(event: DragEvent) {
     <div v-if="files.length" class="grid">
       <FileTile v-for="file in files" :key="file.id" :file="file" @open="openFileId = file.id" />
     </div>
-    <div v-if="!folders.length && !files.length" class="empty muted">
+    <EmptyBox v-if="!folders.length && !files.length" icon="folder">
       {{ folder ? "This folder is empty." : "Your library is empty." }} Drop files here or click Upload files.
-    </div>
+    </EmptyBox>
     <div v-if="!folder"><button type="button" class="quiet muted small" @click="trashOpen = true">Recently deleted</button></div>
 
     <FormDialog v-if="newFolder !== null" title="New folder" action="Create" :save="createFolder" @close="newFolder = null">
@@ -115,18 +116,17 @@ function drop(event: DragEvent) {
 
 <style>
 .crumbs .editable form { margin-left: 6px; }
-.crumbs .editable form input { font-weight: 700; width: 260px; }
-.on-sticks { padding: 0 8px; }
-.folders { display: grid; gap: 10px; }
-.root { margin-top: 10px; padding: 0 14px 0 8px; justify-content: space-between; }
-.root h2 { font-size: 16px; }
-.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.crumbs .editable form input { width: 260px; font: 700 24px/28px var(--font-title); }
+.folders { display: grid; gap: 1px; border: 1px solid var(--border); background: var(--border); }
+.root { justify-content: space-between; padding-right: 15px; }
+.grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.root + .grid { margin-top: calc(-1 * var(--space-2)); }
 .dragging { opacity: .4; }
-.folder.target, .crumbs > a.target { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: 0 0 0 2px var(--accent); }
-.drop { outline: 3px dashed var(--accent); outline-offset: 8px; border-radius: 8px; }
+.folder.target, .crumbs > a.target { position: relative; background: var(--accent-tint); outline: 2px solid var(--accent); }
+.drop { outline: 3px dashed var(--accent); outline-offset: 8px; }
 
 @media (max-width: 560px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crumbs .editable form input { width: 100%; }
 }
 </style>
