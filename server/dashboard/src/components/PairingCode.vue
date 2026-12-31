@@ -2,7 +2,9 @@
 // The box with the pairing code. A new stick gets a button to ask for one.
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
+import { isMock } from "../lib/stick-state.ts";
 import { act, newPairCode, pairCodes } from "../store.ts";
+import MockStick from "./MockStick.vue";
 
 const props = defineProps<{ stick: Stick }>();
 const code = computed(() => (props.stick.pairing ? pairCodes.get(props.stick.id) : undefined));
@@ -21,6 +23,7 @@ const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
       <span class="spacer"></span>
       <button type="button" class="quiet" :aria-label="`Hide the pairing code for ${stick.name}`" @click="pairCodes.delete(stick.id)">Hide</button>
     </div>
+    <MockStick v-if="!stick.board || isMock(stick)" :stick="stick" :code="code" />
   </div>
   <div v-else-if="!stick.paired">
     <button type="button" :aria-label="`Get pairing code for ${stick.name}`" @click="act(() => newPairCode(stick))">Get pairing code</button>
