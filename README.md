@@ -71,7 +71,7 @@ Set these as environment variables in Portainer, or in a `.env` file next to `do
 | `NETSTICK_PUBLISH` | `8080` | Port on your server |
 | `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
-| `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks once a day for new stick firmware. Leave it empty to turn that off |
+| `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
 
 ### Use it over the internet
 

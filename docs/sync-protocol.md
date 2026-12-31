@@ -141,7 +141,7 @@ If the stick has a folder on the dashboard, like `EMB/Embf`, and the file is not
 
 ## 9. Update the firmware
 
-The server looks once a day for a new release on GitHub. After a click on **Update**, the stick gets this task:
+The server looks for a new release on GitHub, every 2 minutes while the dashboard is open. After a click on **Update**, the stick gets this task:
 
 ```json
 {"id": "82c3d4e5f6071829", "type": "install-firmware", "version": "0.8.0", "size": 1390000, "sha256": "...", "signature": "..."}

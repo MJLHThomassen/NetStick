@@ -929,6 +929,27 @@ test("download the newest firmware for the cable", async () => {
   assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null });
 });
 
+test("find new firmware while the dashboard is open", async (t) => {
+  const versions: Record<string, string> = { "0.1.0": "- First" };
+  const releases = await startReleases(versions);
+  cleanups.push(releases.close);
+  const s = await startServer({ firmwareUrl: releases.url });
+  const newest = async () => (await s.call("GET", "/api/firmware")).json.cable?.version;
+  const waitFor = async (version: string) => {
+    for (let i = 0; i < 100 && (await newest()) !== version; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(await newest(), version);
+  };
+  await waitFor("0.1.0");
+
+  versions["0.2.0"] = "- Second";
+  await s.call("GET", "/api/sticks");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(await newest(), "0.1.0", "not too often");
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * 60 * 1000 });
+  await s.call("GET", "/api/sticks");
+  await waitFor("0.2.0");
+});
+
 test("download the mock stick and run it", async () => {
   await import("../tools/mock-stick/build.ts");
   const s = await startServer();
