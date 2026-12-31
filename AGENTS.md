@@ -34,3 +34,5 @@ For changes in `firmware/`, follow `firmware/CODE-STYLE.md`, run `firmware/tools
 ## Version
 
 The dashboard shows the version from `server/package.json`, so people can see if an update worked. Raise it in every pull request that changes the server: `npm version minor --no-git-tag-version` for something new, `patch` for a fix.
+
+For changes in `firmware/`, raise `PROJECT_VER` in `firmware/CMakeLists.txt` and say what is new in `firmware/CHANGELOG.md`. The dashboard shows those lines before an update.

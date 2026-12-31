@@ -52,6 +52,7 @@ idf_component_register(
         esp_lcd
         esp_rom
         esp_timer
+        firmware_update
         network
         qrcode
         settings

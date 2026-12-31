@@ -1,5 +1,6 @@
 #include "status_light_color.h"
 
+#include "firmware_update.h"
 #include "network.h"
 #include "storage.h"
 #include "sync.h"
@@ -66,7 +67,8 @@ status_light_color_t status_light_color_get(uint32_t time_ms, bool is_button_hel
         return RED;
     }
 
-    if (storage_is_taken())
+    char version[SETTINGS_FIRMWARE_VERSION_SIZE];
+    if (storage_is_taken() || firmware_update_is_busy(version))
     {
         return ORANGE;
     }

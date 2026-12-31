@@ -7,16 +7,28 @@ on:
 permissions:
   contents: read
 jobs:
+  release-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: firmware/tools/release_notes.sh
+      # Pull requests from other people don't get the key.
+      - run: if [ -n "$FIRMWARE_SIGNING_KEY" ]; then node firmware/tools/sign.mjs; else echo "No key, so it is not checked."; fi
+        env:
+          FIRMWARE_SIGNING_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
   build:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        board: [t_dongle_s3, s3_zero, generic]
+        board: [t_dongle_s3, s3_zero, generic, generic_8mb]
     steps:
       - uses: actions/checkout@v4
       - run: docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1.1 firmware/tools/build.sh ${{ matrix.board }}
       - uses: actions/upload-artifact@v4
         with:
           name: netstick-${{ matrix.board }}
-          path: firmware/build-${{ matrix.board }}/netstick-${{ matrix.board }}.bin
+          path: firmware/build-${{ matrix.board }}/netstick-*.bin
           if-no-files-found: error

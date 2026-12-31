@@ -3,7 +3,9 @@
 #include <stdint.h>
 
 #include <cJSON.h>
+#include <esp_app_desc.h>
 #include <esp_timer.h>
+#include <sdkconfig.h>
 
 #include "network.h"
 #include "screen.h"
@@ -37,6 +39,11 @@ static char* make_text(void)
     cJSON_AddStringToObject(json, "ip", ip);
     cJSON* screen = screen_is_available() ? screen_settings_to_json() : cJSON_CreateNull();
     cJSON_AddItemToObject(json, "screen", screen);
+
+    // Without this, the server says that the stick needs the cable for new firmware.
+    cJSON* firmware = cJSON_AddObjectToObject(json, "firmware");
+    cJSON_AddStringToObject(firmware, "board", CONFIG_NETSTICK_BOARD_ID);
+    cJSON_AddStringToObject(firmware, "version", esp_app_get_description()->version);
 
     char* text = cJSON_PrintUnformatted(json);
     cJSON_Delete(json);

@@ -6,17 +6,20 @@ Firmware for ESP32-S3 boards. The board looks like a normal USB drive to your ma
 
 | Board | Build | Drive | State |
 | --- | --- | --- | --- |
-| LilyGO T-Dongle-S3 | `t_dongle_s3` | SD card, or 12 MB of internal flash without a card | Not tested on a real board yet |
-| Waveshare ESP32-S3-Zero | `s3_zero` | 2.4 MB of internal flash | Not tested on a real board yet |
-| Other ESP32-S3 boards with 4 MB of flash or more | `generic` | 2.4 MB of internal flash | Not tested on a real board yet |
+| LilyGO T-Dongle-S3 | `t_dongle_s3` | SD card, or 13 MB of internal flash without a card | Not tested on a real board yet |
+| Waveshare ESP32-S3-Zero | `s3_zero` | 0.9 MB of internal flash | Not tested on a real board yet |
+| Other ESP32-S3 boards with 8 MB of flash or more | `generic_8mb` | 5 MB of internal flash | Not tested on a real board yet |
+| Other ESP32-S3 boards with 4 MB of flash | `generic` | 0.9 MB of internal flash | Not tested on a real board yet |
 
 The USB plug has to be connected to the USB pins of the ESP32-S3 itself (GPIO19 and GPIO20). Does your board have an SD card slot or a status light? Set the pins under **NetStick** in `idf.py menuconfig`. A screen works if it has 160 x 80 pixels and an ST7735 chip.
 
 SD cards have to be FAT32. Windows formats cards of 64 GB and larger as exFAT, which doesn't work.
 
+The drive is small on boards with 4 MB, because the flash has to fit the firmware twice. That is needed for updates over Wi-Fi. Your PC shows such a drive as 2.4 MB with 0.9 MB free. The rest doesn't exist, and is marked as broken so that nothing uses it.
+
 ## Put it on a board
 
-You need the file `netstick-<board>.bin`. GitHub makes one for every change: open the latest run of the [Firmware workflow](https://github.com/MJLHThomassen/NetStick/actions/workflows/firmware.yml) and download it under **Artifacts**.
+You need the file `netstick-<board>.bin`. Get it from the latest firmware release under [Releases](https://github.com/MJLHThomassen/NetStick/releases). GitHub also makes one for every change: open the latest run of the [Firmware workflow](https://github.com/MJLHThomassen/NetStick/actions/workflows/firmware.yml) and download it under **Artifacts**.
 
 1. Hold the BOOT button while you plug the board into your PC. On the T-Dongle-S3 this is the only button.
 2. Open [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge. Choose **Connect** and select the board.
@@ -26,6 +29,17 @@ You need the file `netstick-<board>.bin`. GitHub makes one for every change: ope
 The stick keeps its Wi-Fi network, pairing, name and files. Don't use **Erase Flash**, because that removes the settings.
 
 Updating from version 0.2 or older? Then you have to set up Wi-Fi and pair the stick one more time, because the settings have moved to another place.
+
+Updating a board with 4 or 8 MB of flash from version 0.8 or older? Then the files in its internal flash are erased one time, because the drive has moved. Copy your own files to your PC first. The files from the server come back by themselves.
+
+## Update over Wi-Fi
+
+From version 0.9 on, you can update a stick in the dashboard. Put version 0.9 on the stick with the cable first.
+
+- The stick downloads the new firmware while the machine keeps using the drive.
+- It restarts when the machine has not used the drive for a minute. The drive disconnects for a few seconds.
+- The new firmware has to reach your server within 3 minutes. If it can't, or if it crashes, the stick goes back to the old firmware, and the dashboard shows why.
+- The stick only accepts firmware that is signed with the key of this project, and never an older version.
 
 ## Set it up
 
@@ -92,7 +106,7 @@ If something needs your attention, a message fills the screen or takes a turn be
 | --- | --- |
 | Green | Everything works |
 | Green, slow blinking | There are changes, but the machine is using the drive |
-| Orange | Updating the drive. Don't unplug the stick |
+| Orange | Updating the drive or the firmware. Don't unplug the stick |
 | Orange, slow blinking | The server can't be reached, or the last update failed. The web page and the dashboard show why |
 | Purple, slow blinking | Not paired with a server |
 | Blue, fast blinking | Connecting to Wi-Fi |
@@ -111,9 +125,20 @@ cd firmware
 docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.sh t_dongle_s3
 ```
 
-The result is `build-t_dongle_s3/netstick-t_dongle_s3.bin`.
+This makes two files in `build-t_dongle_s3/`:
+
+- `netstick-t_dongle_s3.bin` is for the cable.
+- `netstick-t_dongle_s3-update.bin` is for updates over Wi-Fi. Don't write it to address `0x0`.
 
 The first build downloads [esbuild](https://esbuild.github.io). It puts the scripts of the web page in one small file. The files in `components/web_page/page/` stay readable.
+
+## Release
+
+1. Raise `PROJECT_VER` in `CMakeLists.txt`, and write what is new in `CHANGELOG.md`.
+2. Merge this to `main`.
+3. Open [Release firmware](https://github.com/MJLHThomassen/NetStick/actions/workflows/release-firmware.yml) and choose **Run workflow**.
+
+GitHub signs the firmware with the secret `FIRMWARE_SIGNING_KEY`. The sticks have the public key that belongs to it, in `components/firmware_update/firmware_update_key.h`. Keep a copy of the secret key in a safe place. Without it, every stick needs the cable to get a new key.
 
 ## Files
 
@@ -128,6 +153,7 @@ Every part of the stick is a folder in `components/`. The files in its `include/
 | `network` | Wi-Fi and the setup network |
 | `server_client` | Sends requests to the server |
 | `sync` | Keeps the drive the same as the server, see [the protocol](../docs/sync-protocol.md) |
+| `firmware_update` | Installs new firmware, and goes back to the old one if the new one doesn't work |
 | `web_page` | The web page of the stick. The page itself is in `web_page/page/` |
 | `status_light` | The status light |
 | `screen` | The small screen. `tools/screen_assets.py` makes its letters and icons |

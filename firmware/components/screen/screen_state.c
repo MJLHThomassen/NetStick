@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "firmware_update.h"
 #include "storage.h"
 #include "storage_files.h"
 #include "usb_drive.h"
@@ -69,6 +70,7 @@ void screen_state_read(screen_state_t* state)
     state->is_drive_taken = storage_is_taken();
     storage_files_get_known_space(&state->total_bytes, &state->free_bytes);
     screen_files_get(&state->files);
+    state->is_firmware_busy = firmware_update_is_busy(state->firmware_version);
     read_network(state);
     read_sync(state);
 }

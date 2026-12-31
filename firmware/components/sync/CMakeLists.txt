@@ -7,6 +7,7 @@ idf_component_register(
         "sync_download.c"
         "sync_error.c"
         "sync_file.c"
+        "sync_firmware.c"
         "sync_list.c"
         "sync_list_write.c"
         "sync_manifest.c"
@@ -28,6 +29,7 @@ idf_component_register(
         "sync_send.c"
         "sync_state.c"
         "sync_synced.c"
+        "sync_task_answer.c"
         "sync_tasks.c"
         "sync_update.c"
         "sync_upload.c"
@@ -39,6 +41,7 @@ idf_component_register(
         cjson
         esp_app_format
         esp_timer
+        firmware_update
         mbedtls
         network
         screen

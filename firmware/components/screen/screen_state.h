@@ -46,6 +46,10 @@ typedef struct screen_state_s
     int downloaded_count;
     int download_count; // or 0
     screen_files_t files;
+
+    // Firmware
+    bool is_firmware_busy; // the stick starts or checks new firmware
+    char firmware_version[SETTINGS_FIRMWARE_VERSION_SIZE]; // of the new firmware
 } screen_state_t;
 
 /**
