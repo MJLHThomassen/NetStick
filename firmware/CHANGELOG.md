@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.11.1
+
+- There is now firmware for boards with 4 MB of flash too, like the Waveshare ESP32-S3-Zero
+
 ## 0.11.0
 
 - The stick gets new firmware from GitHub, so it also updates without a server
