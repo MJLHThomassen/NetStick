@@ -1,4 +1,4 @@
-# Sync protocol, version 1
+# Sync protocol
 
 This is how a stick syncs its files with the server. The stick sends all requests, over HTTP or HTTPS. See `server/tools/sim-stick.ts` for an example.
 
@@ -40,7 +40,7 @@ First tell the server how much you are going to download, with `POST /api/device
 {"files": 12, "bytes": 523000, "totalBytes": 31000000, "freeBytes": 29000000}
 ```
 
-Only count what you are going to download, so not the files that are blocked by the user's own files. The server uses this to show the progress on the dashboard. It counts the downloads itself, so you don't have to send anything else. `totalBytes` and `freeBytes` are the size of the drive and the free space on it. They are optional, but without them the dashboard can't show the storage space until the first sync is done. Skip this request if there is nothing to download. The response is `204`. If it fails, continue with the sync. An older server answers `404`.
+Only count what you are going to download, so not the files that are blocked by the user's own files. The server uses this to show the progress on the dashboard. It counts the downloads itself, so you don't have to send anything else. `totalBytes` and `freeBytes` are the size of the drive and the free space on it. They are optional, but without them the dashboard can't show the storage space until the first sync is done. Skip this request if there is nothing to download. The response is `204`. If it fails, continue with the sync.
 
 Then update the drive:
 
@@ -75,7 +75,7 @@ The dashboard also shows the files on the stick that NetStick didn't put there. 
 - If there are no files, only send the last line.
 - Send the list after starting, after pairing, and after each sync if it changed. Also send it if the sync failed.
 
-The response is `204`. If the list is incomplete or the connection is lost, the server keeps the old list. You get a `400` for an incomplete list. An older server answers `404`, which you can ignore.
+The response is `204`. If the list is incomplete or the connection is lost, the server keeps the old list. You get a `400` for an incomplete list.
 
 ## 6. Send the settings of the stick: `POST /api/device/settings`
 
@@ -91,7 +91,7 @@ People can change these settings on the dashboard too:
 - `screen` is `null` if the stick has no screen. `turn` is 0, 90, 180 or 270. `seconds` is 3 to 60. The pages for `hidden` are `links`, `wifi`, `server`, `space`, `file`, `open` and `name`.
 - Only send `firmware` if the stick can update itself over Wi-Fi. `board` is the name in the release: `t_dongle_s3`, `s3_zero`, `generic` or `generic_8mb`. After an update, send this only when the new firmware checked itself.
 
-The response is `204`. An older server answers `404`, also to the requests below.
+The response is `204`.
 
 ## 7. Wait for tasks: `GET /api/device/tasks?wait=25`
 

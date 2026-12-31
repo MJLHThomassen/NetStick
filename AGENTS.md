@@ -9,6 +9,7 @@ This applies to all text: comments, docs, dashboard text, error messages, commit
 - Start a function comment with one simple sentence that says what the function does.
 - Use JSDoc, or the equivalent in other languages, to describe the return value.
 - Leave the comment out if the name already says enough.
+- NetStick is in prerelease. Until 1.0.0, docs only describe how it works now. Don't write things like "since version 0.9" or "an older server". Version numbers that the software needs, like in `firmware/CHANGELOG.md` and the release files, stay.
 
 Good:
 

@@ -28,13 +28,9 @@ You need the file `netstick-<board>.bin`. Get it from the latest firmware releas
 
 The stick keeps its Wi-Fi network, pairing, name and files. Don't use **Erase Flash**, because that removes the settings.
 
-Updating from version 0.2 or older? Then you have to set up Wi-Fi and pair the stick one more time, because the settings have moved to another place.
-
-Updating a board with 4 or 8 MB of flash from version 0.8 or older? Then the files in its internal flash are erased one time, because the drive has moved. Copy your own files to your PC first. The files from the server come back by themselves.
-
 ## Update over Wi-Fi
 
-From version 0.9 on, you can update a stick in the dashboard. Put version 0.9 on the stick with the cable first.
+You can update a stick in the dashboard.
 
 - The stick downloads the new firmware while the machine keeps using the drive.
 - It restarts when the machine has not used the drive for a minute. The drive disconnects for a few seconds.
@@ -62,7 +58,7 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 
 ## How it works
 
-- The stick stays connected to the server, so changes in the dashboard reach it within a few seconds. With an older server it asks for changes every 30 seconds.
+- The stick stays connected to the server, so changes in the dashboard reach it within a few seconds.
 - In the dashboard you can open your own files on the stick and put them on the server. The machine can keep reading the drive.
 - In the dashboard you can also change the name, the `.local` address and the screen. You can only change the Wi-Fi network and the server on the page of the stick, because with a mistake there the stick can't be reached anymore.
 - During an update the machine can't use the drive. The stick only starts when the machine has not used the drive for 10 seconds. Don't start an update while the machine is stitching from the drive.
