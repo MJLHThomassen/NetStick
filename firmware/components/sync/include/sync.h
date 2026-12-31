@@ -58,14 +58,6 @@ sync_state_t sync_get_state(void);
 sync_state_t sync_get_message(char* message, size_t size);
 
 /**
- * @brief Get how far the update is.
- *
- * @param[out] done_count Gets the number of files that are checked
- * @param[out] total_count Gets the number of all files, or 0 if this is not known yet
- */
-void sync_get_progress(int* done_count, int* total_count);
-
-/**
  * @brief Get how many files the stick has downloaded in this update.
  *
  * @param[out] done_count Gets the number of new files that are on the drive now

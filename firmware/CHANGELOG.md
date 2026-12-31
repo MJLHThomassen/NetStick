@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.9.1
+
+- The page of the stick shows the right number of files during an update
+
 ## 0.9.0
 
 - Update the stick from the dashboard, without a cable

@@ -21,14 +21,6 @@ void sync_state_set(sync_state_t state, const char* format, ...)
     __attribute__((format(printf, 2, 3)));
 
 /**
- * @brief Set how many files are checked. sync_get_progress() is for the user.
- *
- * @param[in] done_count The files that are checked
- * @param[in] total_count All files, or 0 if this is not known yet
- */
-void sync_state_set_progress(int done_count, int total_count);
-
-/**
  * @brief Set how many files have to be downloaded, and start to count from 0.
  *
  * @param[in] total_count The number of files
