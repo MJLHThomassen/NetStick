@@ -278,6 +278,19 @@ export class Sticks {
     return { token, name: String(row.name) };
   }
 
+  /** Disconnect a stick. It keeps its choice of files, and can be paired again. */
+  disconnect(id: number): void {
+    this.#progress.delete(id);
+    this.#given.delete(id);
+    this.#sentNames.delete(id);
+    this.#db
+      .prepare(
+        `UPDATE sticks SET token_hash = NULL, error = NULL, own_files = NULL, own_count = NULL, own_at = NULL,
+         device = NULL, firmware_update = NULL WHERE id = ?`,
+      )
+      .run(id);
+  }
+
   /**
    * Find the stick for a token and update when it was last seen.
    * @returns The stick id, or null if the token is unknown

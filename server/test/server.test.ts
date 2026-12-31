@@ -361,6 +361,25 @@ test("pairing codes work once and replace the old pairing", async () => {
   assert.equal((await s.call("GET", "/api/device/manifest", undefined, old)).status, 401);
 });
 
+test("a stick disconnects itself and is paired again", async () => {
+  const s = await startServer();
+  const folder = (await s.call("POST", "/api/folders", { name: "Flowers" })).json.id;
+  const { json } = await s.call("POST", "/api/sticks", { name: "One" });
+  await s.call("PUT", `/api/sticks/${json.stick.id}/folders/${folder}`);
+  const { token } = (await s.call("POST", "/api/device/pair", { code: json.pairCode })).json;
+  const auth = { authorization: `Bearer ${token}` };
+  assert.equal((await s.call("POST", "/api/device/disconnect", {}, auth)).status, 204);
+  assert.equal((await s.call("POST", "/api/device/disconnect", {}, auth)).status, 401);
+  const find = async () => (await s.call("GET", "/api/sticks")).json.find((stick: { id: number }) => stick.id === json.stick.id);
+  const gone = await find();
+  assert.equal(gone.paired, false);
+  assert.ok(gone.lastSeenAt);
+  assert.deepEqual(gone.folderIds, [folder]);
+  const { pairCode } = (await s.call("POST", `/api/sticks/${json.stick.id}/pair-code`)).json;
+  assert.equal((await s.call("POST", "/api/device/pair", { code: pairCode })).status, 200);
+  assert.deepEqual((await find()).folderIds, [folder]);
+});
+
 test("folders on the stick, base folder and skipped files", async () => {
   const s = await startServer();
   const a = await s.folder("a");

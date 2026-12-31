@@ -533,6 +533,11 @@ export async function buildApp(
       request.stickId = id;
     });
 
+    device.post("/api/device/disconnect", async (request, reply) => {
+      sticks.disconnect(request.stickId);
+      return reply.code(204).send();
+    });
+
     device.get("/api/device/manifest", async (request, reply) => {
       const { revision, files } = sticks.giveManifest(request.stickId);
       const etag = `"${revision}-${config.pollSeconds}"`;
