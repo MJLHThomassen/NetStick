@@ -14,6 +14,22 @@
 uint32_t drive_flash_open(void);
 
 /**
+ * @brief Get how many sectors really exist.
+ *
+ * A very small drive says that it is larger, see drive_flash.c.
+ *
+ * @return The number of sectors
+ */
+uint32_t drive_flash_get_real_sector_count(void);
+
+/**
+ * @brief Get the place of the "storage" partition.
+ *
+ * @return The address in the flash
+ */
+uint32_t drive_flash_get_address(void);
+
+/**
  * @brief Read sectors.
  *
  * @return true if it worked

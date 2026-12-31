@@ -9,7 +9,9 @@ config NETSTICK_BOARD_T_DONGLE_S3
 config NETSTICK_BOARD_S3_ZERO
     bool "Waveshare ESP32-S3-Zero"
 config NETSTICK_BOARD_GENERIC
-    bool "Other ESP32-S3 board"
+    bool "Other ESP32-S3 board with 4 MB of flash"
+config NETSTICK_BOARD_GENERIC_8MB
+    bool "Other ESP32-S3 board with 8 MB of flash"
 endchoice
 
 config NETSTICK_BOARD_NAME
@@ -17,6 +19,16 @@ config NETSTICK_BOARD_NAME
     default "T-Dongle-S3" if NETSTICK_BOARD_T_DONGLE_S3
     default "ESP32-S3-Zero" if NETSTICK_BOARD_S3_ZERO
     default "ESP32-S3"
+
+config NETSTICK_BOARD_ID
+    string
+    default "t_dongle_s3" if NETSTICK_BOARD_T_DONGLE_S3
+    default "s3_zero" if NETSTICK_BOARD_S3_ZERO
+    default "generic_8mb" if NETSTICK_BOARD_GENERIC_8MB
+    default "generic"
+    help
+        The name in the files of a release. A stick only installs firmware with its own name. It
+        is the same as the name of the file in boards/.
 
 choice NETSTICK_LED
     prompt "Status light"
