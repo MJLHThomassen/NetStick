@@ -30,7 +30,7 @@ const aside = h("aside", { class: "card", "aria-label": "Preview" });
 const tools = h("div", { class: "row tools" });
 const filters = h("div", { class: "row", role: "group", "aria-label": "Show" });
 const hint = h("p", { class: "small" }, "Drag files from your computer onto a folder to put them on the stick. Drag a file in the list to move it.");
-const page = [top, h("div", { class: "columns" }, h("section", { class: "stack", "aria-label": "Files" }, tools, filters, list, hint), aside)];
+const page = [top, h("div", { class: "columns" }, h("section", { class: "stack files", "aria-label": "Files" }, tools, filters, list, hint), aside)];
 
 const canChange = () => status.storageOk && status.state !== "updating";
 
@@ -201,7 +201,7 @@ function moveMenu(path) {
 function makeButtons({ path, name }, isFile) {
   return h("span", { class: "buttons" },
     iconButton("rename", "Rename " + name, () => { sendHeld(); [editing, menu] = [path, ""]; drawFiles(); }),
-    isFile && iconButton("move", "Move " + name, () => { menu = menu === path ? "" : path; drawFiles(); }),
+    isFile && iconButton("move", "Move " + name, () => { menu = menu === path ? "" : path; drawFiles(); document.querySelector(".menu")?.scrollIntoView({ block: "nearest" }); }),
     iconButton("delete", "Delete " + name, () => { menu = ""; remove(path); }, "bad"),
     menu === path && moveMenu(path));
 }
