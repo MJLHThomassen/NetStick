@@ -3,7 +3,7 @@ import { computed } from "vue";
 import type { LibraryFile } from "../../../src/types.ts";
 import { useDraggable } from "../lib/dragging.ts";
 import { count, formatBytes } from "../lib/format.ts";
-import { placeOnStick } from "../lib/selection.ts";
+import { placeOnStick } from "../../../src/selection.ts";
 import { sticks, tree } from "../store.ts";
 import FileArt from "./FileArt.vue";
 

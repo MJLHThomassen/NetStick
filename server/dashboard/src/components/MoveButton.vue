@@ -2,7 +2,7 @@
 // A button that opens a list of folders. One click moves the item to that folder.
 import { computed, shallowRef, useTemplateRef } from "vue";
 import { useMenu } from "../lib/menu.ts";
-import type { Item, Kind } from "../lib/tree.ts";
+import type { Item, Kind } from "../../../src/tree.ts";
 import { move, tree } from "../store.ts";
 import IconButton from "./IconButton.vue";
 import ItemIcon from "./ItemIcon.vue";

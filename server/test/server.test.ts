@@ -103,6 +103,8 @@ test("private routes need a session", async () => {
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
     ["PUT", "/api/sticks/1/contents"], ["PUT", "/api/sticks/1/left-out"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
+    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
+    ["GET", "/api/device/tasks"], ["POST", "/api/device/tasks/1"], ["POST", "/api/device/files?path=a"], ["POST", "/api/device/settings"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
     ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"], ["POST", "/api/device/progress"],
   ] as const) {
@@ -249,7 +251,8 @@ test("a database from the first version is upgraded", () => {
     ALTER TABLE sticks DROP COLUMN root;
     ALTER TABLE sticks DROP COLUMN mirror; ALTER TABLE sticks DROP COLUMN deleted_at;
     DROP TABLE stick_folders_left_out; DROP TABLE stick_files_left_out;
-    ALTER TABLE sticks DROP COLUMN root_left_out; ALTER TABLE sticks DROP COLUMN own_files; ALTER TABLE sticks DROP COLUMN own_count; ALTER TABLE sticks DROP COLUMN own_at; PRAGMA user_version = 1;
+    ALTER TABLE sticks DROP COLUMN root_left_out; ALTER TABLE sticks DROP COLUMN own_files; ALTER TABLE sticks DROP COLUMN own_count; ALTER TABLE sticks DROP COLUMN own_at;
+    ALTER TABLE sticks DROP COLUMN device; PRAGMA user_version = 1;
     CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key);
     CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key);
     INSERT INTO folders (name, name_key) VALUES ('Roses', 'roses');
@@ -657,4 +660,165 @@ test("show the progress of a sync", async () => {
   // Sticks with older firmware don't send the totals.
   await (await device(`files/${a.sha256}`)).text();
   assert.deepEqual(await progressAfter(1), { files: null, bytes: null, filesDone: 1, bytesDone: 1000, path: "a.pes" });
+});
+
+const put = (sim: SimStick, path: string, text: string) => {
+  mkdirSync(join(sim.drive, path, ".."), { recursive: true });
+  writeFileSync(join(sim.drive, path), text);
+};
+
+/** Wait until a copy is ready or failed. */
+async function copyDone(s: Awaited<ReturnType<typeof startServer>>, id: string) {
+  for (let i = 0; i < 100; i++) {
+    const { json } = await s.call("GET", `/api/copies/${id}`);
+    if (json.ready || json.error) return json;
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  throw new Error("The copy takes too long");
+}
+
+test("show a file that is only on a stick, and put it in the library", async () => {
+  const s = await startServer({ maxUploadBytes: 1000 });
+  const { id, sim } = await s.pairedStick("One");
+  put(sim, "Flowers/old.txt", "from the stick");
+  put(sim, "big.txt", "x".repeat(1001));
+  await sim.sync();
+  const start = (path: string) => s.call("POST", `/api/sticks/${id}/copies`, { path });
+  assert.match((await start("Flowers/old.txt")).json.error, /newer firmware/);
+  await sim.sendSettings();
+  assert.equal((await start("Flowers/other.txt")).status, 404);
+  assert.equal((await start("big.txt")).status, 413);
+
+  const waiting = sim.doTasks(20);
+  const copy = (await start("Flowers/old.txt")).json;
+  assert.deepEqual([copy.size, copy.ready], [14, false]);
+  assert.equal(await waiting, 1, "the stick gets the task while it is waiting");
+  assert.equal((await copyDone(s, copy.id)).ready, true);
+  const shown = await s.call("GET", `/api/copies/${copy.id}/content`);
+  assert.equal(shown.text, "from the stick");
+
+  assert.equal((await s.call("POST", `/api/copies/${copy.id}/library`, {})).status, 201);
+  assert.equal((await s.call("POST", `/api/copies/${copy.id}/library`, {})).status, 201, "a second time changes nothing");
+  const { folders, files } = (await s.call("GET", "/api/library")).json;
+  assert.deepEqual(folders.map((folder: { name: string }) => folder.name), ["Flowers"]);
+  assert.deepEqual(files.map((file: { name: string }) => file.name), ["old.txt"]);
+  assert.deepEqual(await sim.sync(), { added: [], removed: [] }, "the stick already has it");
+  assert.equal((await s.call("GET", `/api/sticks/${id}/own-files`)).json.count, 1);
+  assert.equal((await s.call("GET", "/api/sticks")).json[0].upToDate, true);
+
+  await s.call("DELETE", `/api/copies/${copy.id}`);
+  assert.equal((await s.call("GET", `/api/copies/${copy.id}`)).status, 404);
+  assert.deepEqual(readdirSync(join(s.dataDir, "incoming")), []);
+});
+
+test("a file that is gone from the stick gives an error", async () => {
+  const s = await startServer();
+  const { id, sim } = await s.pairedStick("One");
+  put(sim, "old.txt", "old");
+  await sim.sync();
+  await sim.sendSettings();
+  rmSync(join(sim.drive, "old.txt"));
+  const copy = (await s.call("POST", `/api/sticks/${id}/copies`, { path: "old.txt" })).json;
+  assert.equal((await s.call("GET", `/api/copies/${copy.id}/content`)).status, 409);
+  await sim.doTasks(0);
+  assert.match((await copyDone(s, copy.id)).error, /isn't on the stick anymore/);
+});
+
+test("a stick puts its own files on the server", async () => {
+  const s = await startServer();
+  const { id, sim } = await s.pairedStick("One");
+  put(sim, "Flowers/Red/rose.pes", "rose");
+  assert.equal((await sim.putOnServer("Flowers/Red/rose.pes")).status, 204);
+  assert.deepEqual(await sim.sync(), { added: [], removed: [] });
+
+  await s.upload("a.txt", "from the server");
+  put(sim, "A.txt", "from the stick");
+  const refused = await sim.putOnServer("A.txt");
+  assert.equal(refused.status, 409);
+  assert.equal(((await refused.json()) as { canReplace: boolean }).canReplace, true);
+  assert.equal((await sim.putOnServer("A.txt", true)).status, 204);
+  assert.equal((await s.call("GET", "/api/library")).json.files.length, 2);
+
+  put(sim, "netstick.dat", "x");
+  assert.equal((await sim.putOnServer("netstick.dat")).status, 400);
+
+  // Files outside the folder of the stick go to the library, but would get another place on the stick.
+  await s.call("PATCH", `/api/sticks/${id}`, { basePath: "EMB" });
+  put(sim, "EMB/in.txt", "in");
+  put(sim, "out.txt", "out");
+  assert.equal((await sim.putOnServer("EMB/in.txt")).status, 204);
+  assert.equal((await sim.putOnServer("out.txt")).status, 204);
+  const { folders, files } = (await s.call("GET", "/api/library")).json;
+  assert.deepEqual(folders.map((folder: { name: string }) => folder.name), ["Flowers", "Red"]);
+  const idOf = (name: string) => files.find((file: { name: string }) => file.name === name).id;
+  const { fileIds } = (await s.call("GET", "/api/sticks")).json[0];
+  assert.ok(fileIds.includes(idOf("in.txt")) && !fileIds.includes(idOf("out.txt")));
+});
+
+test("a file from a mirroring stick isn't left out anymore", async () => {
+  const s = await startServer();
+  const { id, sim } = await s.pairedStick("One");
+  const flowers = await s.folder("Flowers");
+  const other = (await s.upload("other.txt", "other", flowers)).json;
+  await s.call("PATCH", `/api/sticks/${id}`, { mirror: true });
+  await s.call("PUT", `/api/sticks/${id}/left-out`, { root: false, folderIds: [flowers], fileIds: [] });
+  put(sim, "Flowers/own.txt", "own");
+  assert.equal((await sim.putOnServer("Flowers/own.txt")).status, 204);
+  const [stick] = (await s.call("GET", "/api/sticks")).json;
+  assert.deepEqual(stick.leftOut, { root: false, folderIds: [], fileIds: [other.id] });
+  await sim.sync();
+  assert.deepEqual(drive(sim), ["Flowers/own.txt"]);
+});
+
+test("change the settings of a stick", async () => {
+  const s = await startServer();
+  const { id, sim } = await s.pairedStick("One");
+  const change = (settings: object) => s.call("PATCH", `/api/sticks/${id}/device`, settings);
+  assert.equal((await change({ hostname: "attic" })).status, 409, "older firmware");
+  await sim.sendSettings();
+  const screen = { turn: 90, seconds: 10, hidden: ["wifi"] };
+  for (const wrong of [{ hostname: "a b" }, { hostname: "-a" }, { hostname: "a".repeat(33) }, { screen: { ...screen, turn: 45 } }, { screen: {} }]) {
+    assert.equal((await change(wrong)).status, 400, JSON.stringify(wrong));
+  }
+
+  const work = sim.doTasks(20);
+  const { status, json } = await change({ hostname: "Attic", screen });
+  assert.equal(status, 200);
+  assert.deepEqual(json.device, { name: "One", hostname: "attic", ip: "127.0.0.1", screen });
+  assert.equal(await work, 1);
+  assert.deepEqual(sim.settings, { name: "One", hostname: "attic", screen });
+});
+
+test("send a new name to the stick", async () => {
+  const s = await startServer();
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PATCH", `/api/sticks/${id}`, { name: "Two" });
+  assert.equal(await sim.doTasks(0), 0, "older firmware");
+  await sim.sendSettings();
+  assert.equal(await sim.doTasks(0), 1);
+  assert.equal(sim.settings.name, "Two");
+  assert.equal(await sim.doTasks(0), 0, "only once");
+
+  const work = sim.doTasks(20);
+  await s.call("PATCH", `/api/sticks/${id}`, { name: "Three" });
+  assert.equal(await work, 1);
+  assert.equal(sim.settings.name, "Three");
+});
+
+test("a waiting stick syncs soon after a change", async () => {
+  const s = await startServer();
+  const { id, sim } = await s.pairedStick("One");
+  await sim.sync();
+  await s.call("PATCH", `/api/sticks/${id}`, { mirror: true });
+  const start = Date.now();
+  const work = sim.doTasks(20);
+  await s.upload("a.txt", "a");
+  assert.equal(await work, 0);
+  const seconds = (Date.now() - start) / 1000;
+  assert.ok(seconds > 2.5 && seconds < 10, `${seconds} seconds`);
+  assert.deepEqual((await sim.sync())!.added, ["a.txt"]);
+
+  const removed = sim.doTasks(20);
+  await s.call("DELETE", `/api/sticks/${id}`);
+  await assert.rejects(removed, /401/);
 });

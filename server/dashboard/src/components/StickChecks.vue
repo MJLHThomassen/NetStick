@@ -2,8 +2,8 @@
 // Checkboxes to choose the sticks for a file.
 import { computed, shallowRef } from "vue";
 import type { LibraryFile, Stick } from "../../../src/types.ts";
-import { placeOnStick } from "../lib/selection.ts";
-import type { Place } from "../lib/tree.ts";
+import { placeOnStick } from "../../../src/selection.ts";
+import type { Place } from "../../../src/tree.ts";
 import { assign, sticks, tree } from "../store.ts";
 
 const props = defineProps<{ file: LibraryFile }>();

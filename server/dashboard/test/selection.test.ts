@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { overview, placeOnStick, toggle } from "../src/lib/selection.ts";
-import { type Place, Tree } from "../src/lib/tree.ts";
+import { overview, placeOnStick, toggle } from "../../src/selection.ts";
+import { type Place, Tree } from "../../src/tree.ts";
 import type { Selection } from "../../src/types.ts";
 
 // Christmas (1) has star (1) and the folders Trees (2) with tree1 (2) and tree2 (3), and Snow (3) with flake (4).

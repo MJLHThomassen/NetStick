@@ -10,6 +10,18 @@ import { HttpError } from "./errors.ts";
 import { cleanName, nameKey, numberedName } from "./names.ts";
 import type { Folder, LibraryFile, ServerStorage, TrashItem } from "./types.ts";
 
+/** A file that was received, but is not in the library yet. */
+export interface Upload {
+  temp: string;
+  size: number;
+  sha256: string;
+}
+
+export interface UploadLimits {
+  maxBytes: number;
+  expectedBytes?: number;
+}
+
 const FILE_COLUMNS = 'id, folder_id AS "folderId", name, size, sha256, updated_at AS "updatedAt"';
 const FOLDER_COLUMNS = 'id, parent_id AS "parentId", name';
 
@@ -191,59 +203,97 @@ export class Library {
   /** Add an uploaded file. The library only changes when the upload is complete. */
   async addFile(
     source: Readable,
-    options: { folderId: number | null; name: unknown; replace: boolean; maxBytes: number; expectedBytes?: number },
+    options: { folderId: number | null; name: unknown; replace: boolean } & UploadLimits,
   ): Promise<LibraryFile> {
     const name = cleanName(options.name);
     this.#checkUploadTarget(options.folderId, name, options.replace);
+    const upload = await this.receive(source, options);
+    try {
+      return this.#store(upload, options.folderId, name, options.replace);
+    } finally {
+      await rm(upload.temp, { force: true });
+    }
+  }
 
+  /**
+   * Save an upload in a temporary file. The caller has to delete it.
+   * @param onPart Is called with the number of bytes of each part
+   */
+  async receive(source: Readable, limits: UploadLimits, onPart?: (bytes: number) => void): Promise<Upload> {
     const temp = join(this.#tempDir, randomUUID());
     const hash = createHash("sha256");
     let size = 0;
     const meter = new Transform({
       transform(chunk: Buffer, _encoding, done) {
         size += chunk.length;
-        if (size > options.maxBytes) {
-          done(new HttpError(413, `The file is too large. The maximum is ${Math.floor(options.maxBytes / 1048576)} MB.`));
+        if (size > limits.maxBytes) {
+          done(new HttpError(413, `The file is too large. The maximum is ${Math.floor(limits.maxBytes / 1048576)} MB.`));
           return;
         }
         hash.update(chunk);
+        onPart?.(chunk.length);
         done(null, chunk);
       },
     });
     try {
       await pipeline(source, meter, createWriteStream(temp, { flags: "wx" }));
-      if (options.expectedBytes !== undefined && size !== options.expectedBytes) {
+      if (limits.expectedBytes !== undefined && size !== limits.expectedBytes) {
         throw new HttpError(400, "The upload was interrupted. Try again.");
       }
       // Write to disk before updating the database, in case the power goes out.
       const handle = await open(temp, "r+");
       await handle.sync().finally(() => handle.close());
-
-      // Don't use await below, another request could change the library in between.
-      const old = this.#checkUploadTarget(options.folderId, name, options.replace);
-      const sha256 = hash.digest("hex");
-      mkdirSync(join(this.#blobDir, sha256.slice(0, 2)), { recursive: true });
-      renameSync(temp, this.blobPath(sha256));
-      const id = transaction(this.#db, () => {
-        if (old) {
-          this.#db
-            .prepare("UPDATE files SET name = ?, size = ?, sha256 = ?, updated_at = ? WHERE id = ?")
-            .run(name, size, sha256, Date.now(), old.id);
-          return old.id;
-        }
-        const { lastInsertRowid } = this.#db
-          .prepare("INSERT INTO files (folder_id, name, name_key, size, sha256, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-          .run(options.folderId, name, nameKey(name), size, sha256, Date.now());
-        return Number(lastInsertRowid);
-      });
-      if (old) this.#dropBlobIfUnused(old.sha256);
-      return this.file(id);
+      return { temp, size, sha256: hash.digest("hex") };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOSPC") throw new HttpError(507, "The server is full.");
-      throw error;
-    } finally {
       await rm(temp, { force: true });
+      throw (error as NodeJS.ErrnoException).code === "ENOSPC" ? new HttpError(507, "The server is full.") : error;
     }
+  }
+
+  /** Move an upload into the library. This doesn't wait for anything, so another request can't change the library in between. */
+  #store({ temp, size, sha256 }: Upload, folderId: number | null, name: string, replace: boolean): LibraryFile {
+    const old = this.#checkUploadTarget(folderId, name, replace);
+    mkdirSync(join(this.#blobDir, sha256.slice(0, 2)), { recursive: true });
+    renameSync(temp, this.blobPath(sha256));
+    const id = transaction(this.#db, () => {
+      if (old) {
+        this.#db
+          .prepare("UPDATE files SET name = ?, size = ?, sha256 = ?, updated_at = ? WHERE id = ?")
+          .run(name, size, sha256, Date.now(), old.id);
+        return old.id;
+      }
+      const { lastInsertRowid } = this.#db
+        .prepare("INSERT INTO files (folder_id, name, name_key, size, sha256, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .run(folderId, name, nameKey(name), size, sha256, Date.now());
+      return Number(lastInsertRowid);
+    });
+    if (old) this.#dropBlobIfUnused(old.sha256);
+    return this.file(id);
+  }
+
+  /**
+   * Move an upload to a path in the library, for example "Flowers/rose.pes". Makes the folders that don't exist yet.
+   * If the same file is already there, nothing changes.
+   */
+  storeAt(upload: Upload, path: string, replace: boolean): LibraryFile {
+    const folders = path.split("/").map(cleanName);
+    const name = folders.pop()!;
+    let folderId: number | null = null;
+    const missing: string[] = [];
+    for (const folder of folders) {
+      const found: Folder | undefined = missing.length
+        ? undefined
+        : this.folders().find((other) => other.parentId === folderId && nameKey(other.name) === nameKey(folder));
+      if (found) folderId = found.id;
+      else missing.push(folder);
+    }
+    if (!missing.length) {
+      const old = this.files().find((file) => file.folderId === folderId && nameKey(file.name) === nameKey(name));
+      if (old?.sha256 === upload.sha256) return old;
+      if (old && !replace) throw new HttpError(409, `The library already has a different file called "${old.name}" here.`, { canReplace: true });
+    }
+    for (const folder of missing) folderId = this.createFolder(folderId, folder).id;
+    return this.#store(upload, folderId, name, replace);
   }
 
   /**

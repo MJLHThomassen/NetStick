@@ -4,8 +4,11 @@ import { cleanCode, newCode, newToken, sha256, showCode } from "./auth.ts";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import type { Library } from "./library.ts";
-import { cleanBasePath, cleanName, nameKey, pathProblem } from "./names.ts";
-import type { Folder, LibraryFile, OwnFile, Progress, Selection, Stick } from "./types.ts";
+import type { Upload } from "./library.ts";
+import { checkStickPath, cleanBasePath, cleanName, nameKey, pathProblem } from "./names.ts";
+import { toggle } from "./selection.ts";
+import { Tree } from "./tree.ts";
+import type { Folder, LibraryFile, OwnFile, Progress, Selection, Stick, StickDevice } from "./types.ts";
 
 const PAIR_MS = 15 * 60 * 1000;
 
@@ -29,6 +32,8 @@ interface StickRow {
   own_files: string | null;
   own_count: number | null;
   own_at: number | null;
+  /** The settings on the stick, as JSON. */
+  device: string | null;
 }
 
 export interface ManifestFile {
@@ -75,6 +80,10 @@ export class Sticks {
   #pollSeconds: number;
   /** Downloads that are going on, by stick id. */
   #progress = new Map<number, Downloads>();
+  /** The revision of the last file list that each stick got. */
+  #given = new Map<number, string>();
+  /** The last name that was sent to each stick, and the name that the stick reported after that. */
+  #sentNames = new Map<number, { name: string; reported: string | null }>();
 
   constructor(db: DatabaseSync, library: Library, pollSeconds: number) {
     this.#db = db;
@@ -86,6 +95,11 @@ export class Sticks {
     const row = this.#db.prepare("SELECT * FROM sticks WHERE id = ? AND deleted_at IS NULL").get(id);
     if (!row) throw new HttpError(404, "This stick doesn't exist anymore.");
     return row as unknown as StickRow;
+  }
+
+  /** Check if a stick wasn't removed. */
+  exists(id: number): boolean {
+    return this.#db.prepare("SELECT 1 FROM sticks WHERE id = ? AND deleted_at IS NULL").get(id) !== undefined;
   }
 
   #selection(row: StickRow, list: List): Selection {
@@ -140,6 +154,7 @@ export class Sticks {
       fileBytes: manifest.files.reduce((sum, file) => sum + file.size, 0),
       skipped: manifest.skipped,
       ownFiles: row.own_at === null ? null : { count: row.own_count ?? 0, at: row.own_at },
+      device: row.device === null ? null : JSON.parse(row.device),
     };
   }
 
@@ -241,11 +256,13 @@ export class Sticks {
     if (!row) return null;
     const token = newToken();
     this.#progress.delete(Number(row.id));
+    this.#given.delete(Number(row.id));
+    this.#sentNames.delete(Number(row.id));
     this.#db
       .prepare(
         `UPDATE sticks SET token_hash = ?, pair_code_hash = NULL, pair_expires_at = NULL, board = ?, firmware = ?,
          last_seen_at = ?, synced_revision = NULL, synced_at = NULL, total_bytes = NULL, free_bytes = NULL, error = NULL,
-         own_files = NULL, own_count = NULL, own_at = NULL
+         own_files = NULL, own_count = NULL, own_at = NULL, device = NULL
          WHERE id = ?`,
       )
       .run(sha256(token), about.board ?? null, about.firmware ?? null, Date.now(), Number(row.id));
@@ -282,6 +299,70 @@ export class Sticks {
     const library = { folders: this.#library.folders(), files: this.#library.files() };
     const row = this.#row(id);
     return buildManifest(row.base_path, this.#assigned(row), library);
+  }
+
+  /** Get the file list for a stick, and remember that the stick has it. */
+  giveManifest(id: number): Manifest {
+    const manifest = this.manifest(id);
+    this.#given.set(id, manifest.revision);
+    return manifest;
+  }
+
+  /** Check if the file list of a stick changed since it asked for it. */
+  hasOldManifest(id: number): boolean {
+    const given = this.#given.get(id);
+    return given !== undefined && given !== this.manifest(id).revision;
+  }
+
+  /** Save the settings that a stick has. */
+  setDevice(id: number, device: StickDevice): void {
+    this.#row(id);
+    this.#db.prepare("UPDATE sticks SET device = ? WHERE id = ?").run(JSON.stringify(device), id);
+    const sent = this.#sentNames.get(id);
+    if (sent) sent.reported ??= device.name;
+  }
+
+  /**
+   * Get the name to send to a stick.
+   * @returns The name, or null if the stick already has it
+   */
+  nameToSend(id: number): string | null {
+    const { name, device } = this.get(id);
+    if (!device || device.name === name) return null;
+    // A stick can shorten a long name, so don't send the same name again and again.
+    const sent = this.#sentNames.get(id);
+    if (sent?.name === name && (sent.reported === null || sent.reported === device.name)) return null;
+    this.#sentNames.set(id, { name, reported: null });
+    return name;
+  }
+
+  /** Send the name again the next time. */
+  forgetSentName(id: number): void {
+    this.#sentNames.delete(id);
+  }
+
+  /** Find a file on a stick that NetStick didn't put there. */
+  ownFile(id: number, path: unknown): OwnFile {
+    const file = this.ownFiles(id).files.find((own) => own.path === path);
+    if (!file) throw new HttpError(404, "This file isn't on the stick anymore.");
+    return file;
+  }
+
+  /** Put a file from a stick in the library at the same path, and choose it for that stick. */
+  addFromStick(id: number, upload: Upload, stickPath: unknown, replace: boolean): LibraryFile {
+    const path = checkStickPath(stickPath);
+    const base = this.#row(id).base_path;
+    const isInBase = !base || nameKey(path).startsWith(`${nameKey(base)}/`);
+    const file = this.#library.storeAt(upload, base && isInBase ? path.slice(base.length + 1) : path, replace);
+    // A file outside the folder of the stick would go to another place on the stick, so don't choose it.
+    if (!isInBase) return file;
+    const tree = new Tree(this.#library.folders(), this.#library.files());
+    const stick = this.#assigned(this.#row(id));
+    const { files } = buildManifest(base, stick, tree);
+    if (!files.some((other) => nameKey(other.path) === nameKey(path))) {
+      this.choose(id, stick.mirror ? "leftOut" : "chosen", toggle(tree, stick, { kind: "file", id: file.id }).list);
+    }
+    return file;
   }
 
   /** Get the progress of a stick, or null if it isn't downloading. */
