@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "server_client.c"
+        "server_client_clock.c"
         "server_client_connection.c"
 
     INCLUDE_DIRS

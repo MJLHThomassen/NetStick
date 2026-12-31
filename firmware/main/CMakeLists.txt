@@ -6,6 +6,7 @@ idf_component_register(
         button
         esp_app_format
         network
+        screen
         settings
         status_light
         storage

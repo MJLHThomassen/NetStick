@@ -219,6 +219,7 @@ static file_result_t update_file(
     if (!make_room(file, full_path, old_size))
     {
         sync_error_set(error, "Not enough room for %s", file->path);
+        sync_state_set_drive_full(true);
         return FILE_RESULT_PROBLEM;
     }
 
@@ -288,6 +289,7 @@ static sync_update_result_t update_files(
 
             case FILE_RESULT_ADDED:
                 added_count++;
+                sync_state_add_download();
                 sync_state_set(
                     SYNC_STATE_UPDATING, "Updating: %d of %d files checked", i + 1, file_count
                 );

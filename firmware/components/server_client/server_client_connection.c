@@ -7,6 +7,7 @@
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 
+#include "server_client_clock.h"
 #include "settings.h"
 
 #define TIMEOUT_MS          20000
@@ -21,13 +22,23 @@ static char s_token[SETTINGS_TOKEN_SIZE];
 static char s_etag[ETAG_SIZE];
 
 /**
- * @brief Remember the ETag. ESP-IDF calls this for every header of the answer.
+ * @brief Use two headers of the answer. ESP-IDF calls this for every header.
  */
 static esp_err_t handle_event(esp_http_client_event_t* event)
 {
-    if (event->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(event->header_key, "ETag") == 0)
+    if (event->event_id != HTTP_EVENT_ON_HEADER)
+    {
+        return ESP_OK;
+    }
+
+    if (strcasecmp(event->header_key, "ETag") == 0)
     {
         strlcpy(s_etag, event->header_value, sizeof(s_etag));
+    }
+
+    if (strcasecmp(event->header_key, "Date") == 0)
+    {
+        server_client_clock_set(event->header_value);
     }
 
     return ESP_OK;

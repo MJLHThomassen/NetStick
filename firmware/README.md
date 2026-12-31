@@ -10,7 +10,7 @@ Firmware for ESP32-S3 boards. The board looks like a normal USB drive to your ma
 | Waveshare ESP32-S3-Zero | `s3_zero` | 2.4 MB of internal flash | Not tested on a real board yet |
 | Other ESP32-S3 boards with 4 MB of flash or more | `generic` | 2.4 MB of internal flash | Not tested on a real board yet |
 
-The USB plug has to be connected to the USB pins of the ESP32-S3 itself (GPIO19 and GPIO20). Does your board have an SD card slot or a status light? Set the pins under **NetStick** in `idf.py menuconfig`.
+The USB plug has to be connected to the USB pins of the ESP32-S3 itself (GPIO19 and GPIO20). Does your board have an SD card slot or a status light? Set the pins under **NetStick** in `idf.py menuconfig`. A screen works if it has 160 x 80 pixels and an ST7735 chip.
 
 SD cards have to be FAT32. Windows formats cards of 64 GB and larger as exFAT, which doesn't work.
 
@@ -42,6 +42,7 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 - You can upload, rename, move and delete your own files. Files from the server can only be changed in the dashboard.
 - A change waits 6 seconds, so you can undo it. If the machine is using the drive, it waits until the machine is done. Keep the page open until then.
 - After a change, the drive disconnects from the machine and connects again.
+- On a stick with a screen, you choose the direction of the screen, the pages and their time under **Settings**. A preview next to it shows how the screen looks.
 - You can change the Wi-Fi network and the server under **Settings**. You can also give the stick another name for its address there, like `http://sewing-room.local`.
 
 ## How it works
@@ -64,6 +65,24 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 | Short | Sync now, and give one phone or computer access to the page of the stick. For the next 5 minutes you can also pair the stick with another server on its web page. |
 | 5 seconds | Reset the stick to factory settings. This removes the Wi-Fi network, the server, the names and the access of every phone and computer. The files on the drive are kept. After this, set up the stick again. |
 
+## Screen
+
+The T-Dongle-S3 has a small screen. Boards without a screen work the same.
+
+These pages take turns, 5 seconds each. The bar at the bottom shows which page you see and how long it stays.
+
+| Page | What you see |
+| --- | --- |
+| Connections | A block for the machine, the Wi-Fi and the server. Green works |
+| Wi-Fi | The network, the strength of the signal in dBm, and the address of the stick. Closer to 0 dBm is better |
+| Server | The address of the server, and how long ago the last sync was |
+| Free space | How much is free, and the number of files |
+| Newest file | Its name, type, date and folder. The date is in GMT |
+| QR code | Scan it to open the page of the stick |
+| Name | The name of the stick |
+
+If something needs your attention, a message fills the screen or takes a turn between the pages. Orange means that the stick keeps trying by itself. Red means that you may have to do something. During an update you see how many files are done. Hold the button to see the countdown to the factory reset.
+
 ## Status light
 
 | Light | Meaning |
@@ -76,6 +95,7 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 | Blue, fast blinking | Connecting to Wi-Fi |
 | Blue, slow blinking | The setup network is open |
 | Red, slow blinking | Can't connect to the saved Wi-Fi network. The setup network is open |
+| Red, slow blinking | The server never answered while pairing. Check the address |
 | Red | The drive can't be read |
 | White, fast blinking | You are holding the button |
 
@@ -105,6 +125,7 @@ Every part of the stick is a folder in `components/`. The files in its `include/
 | `sync` | Keeps the drive the same as the server, see [the protocol](../docs/sync-protocol.md) |
 | `web_page` | The web page of the stick. The page itself is in `web_page/page/` |
 | `status_light` | The status light |
+| `screen` | The small screen. `tools/screen_assets.py` makes its letters and icons |
 | `button` | The button |
 
 `boards/` has the settings per board. [CODE-STYLE.md](CODE-STYLE.md) explains how we write the code.

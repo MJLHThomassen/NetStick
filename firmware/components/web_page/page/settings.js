@@ -4,6 +4,7 @@ import { makeServerState } from "./cards.js";
 import { field, formatSignal, formatTime, h, toast } from "./dom.js";
 import { icon } from "./icons.js";
 import { showRestart } from "./restart.js";
+import { makeScreenPanel } from "./screen.js";
 
 const OTHER = "\n";
 let status;
@@ -120,6 +121,7 @@ const ask = (action, text) => async () => {
 };
 
 const page = h("div", { class: "settings" });
+let screenPanel; // made once, so a change in another form doesn't restart the preview
 const values = {}; // texts that change while the page is open
 
 function draw() {
@@ -141,7 +143,8 @@ function draw() {
       row("Board", status.board),
       row("Firmware", status.firmware),
       row("On for", values.uptime),
-    ], open === "hostname" && hostnameForm()));
+    ], open === "hostname" && hostnameForm()),
+    status.screen && (screenPanel ||= makeScreenPanel(status.screen)));
   fillValues();
 }
 
@@ -158,6 +161,7 @@ export function updateSettings(view, newStatus) {
   const before = status;
   status = newStatus;
   const changed = !before || ["server", "ssid", "name", "ip", "hostname"].some((key) => before[key] !== status[key]);
+  if (view.firstChild !== page) screenPanel = null;
   if (view.firstChild !== page || (changed && !open)) draw();
   else fillValues();
   if (view.firstChild !== page) view.replaceChildren(page);

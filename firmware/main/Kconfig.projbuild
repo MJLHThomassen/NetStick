@@ -89,6 +89,42 @@ config NETSTICK_SD_D3
     range 0 48
     default 18
 
+config NETSTICK_SCREEN
+    bool "The board has a screen of 160 x 80 pixels with an ST7735 chip"
+    default y if NETSTICK_BOARD_T_DONGLE_S3
+    default n
+
+config NETSTICK_SCREEN_DATA_GPIO
+    int "Screen data pin (MOSI)"
+    depends on NETSTICK_SCREEN
+    range 0 48
+    default 3
+config NETSTICK_SCREEN_CLK_GPIO
+    int "Screen clock pin"
+    depends on NETSTICK_SCREEN
+    range 0 48
+    default 5
+config NETSTICK_SCREEN_CS_GPIO
+    int "Screen CS pin"
+    depends on NETSTICK_SCREEN
+    range 0 48
+    default 4
+config NETSTICK_SCREEN_DC_GPIO
+    int "Screen DC pin"
+    depends on NETSTICK_SCREEN
+    range 0 48
+    default 2
+config NETSTICK_SCREEN_RESET_GPIO
+    int "Screen reset pin"
+    depends on NETSTICK_SCREEN
+    range 0 48
+    default 1
+config NETSTICK_SCREEN_LIGHT_GPIO
+    int "Screen light pin (0 turns the light on)"
+    depends on NETSTICK_SCREEN
+    range 0 48
+    default 38
+
 config NETSTICK_IDLE_SECONDS
     int "Seconds without USB traffic before the drive is updated"
     default 10

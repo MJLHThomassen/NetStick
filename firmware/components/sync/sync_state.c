@@ -18,6 +18,9 @@ static volatile sync_state_t s_state = SYNC_STATE_CONNECTING;
 static char s_message[SYNC_MESSAGE_SIZE];
 static volatile int s_done_count;
 static volatile int s_total_count;
+static volatile int s_downloaded_count;
+static volatile int s_download_count;
+static volatile bool s_is_drive_full;
 static volatile int64_t s_synced_at_us = NEVER;
 
 // Makes sure that nobody reads the message while it changes.
@@ -48,6 +51,22 @@ void sync_state_set_progress(int done_count, int total_count)
     s_total_count = total_count;
 }
 
+void sync_state_set_download_count(int total_count)
+{
+    s_downloaded_count = 0;
+    s_download_count = total_count;
+}
+
+void sync_state_add_download(void)
+{
+    s_downloaded_count = s_downloaded_count + 1;
+}
+
+void sync_state_set_drive_full(bool is_full)
+{
+    s_is_drive_full = is_full;
+}
+
 void sync_state_set_synced(void)
 {
     s_synced_at_us = esp_timer_get_time();
@@ -57,6 +76,17 @@ void sync_get_progress(int* done_count, int* total_count)
 {
     *done_count = s_done_count;
     *total_count = s_total_count;
+}
+
+void sync_get_download_progress(int* done_count, int* total_count)
+{
+    *done_count = s_downloaded_count;
+    *total_count = s_download_count;
+}
+
+bool sync_is_drive_full(void)
+{
+    return s_is_drive_full;
 }
 
 int sync_get_seconds_since_sync(void)
