@@ -3,19 +3,18 @@
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { isMock } from "../lib/stick-state.ts";
-import { act, newPairCode, pairCodes } from "../store.ts";
+import { act, newPairCode, pairCodes, stickServer } from "../store.ts";
 import MockStick from "./MockStick.vue";
 
 const props = defineProps<{ stick: Stick }>();
 const code = computed(() => (props.stick.pairing ? pairCodes.get(props.stick.id) : undefined));
-const address = location.origin;
 const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 </script>
 
 <template>
   <div v-if="code" class="pairing small">
     <p>Enter this address and code on the stick:</p>
-    <p class="address">{{ address }}</p>
+    <p class="address">{{ stickServer }}</p>
     <p v-if="isLocal" class="warn">This address only works on this computer. Use the IP address of your server on the stick.</p>
     <strong class="code">{{ code }}</strong>
     <div class="row">

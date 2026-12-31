@@ -327,12 +327,14 @@ export async function buildApp(
         return signIn(request, reply);
       });
 
-      signedIn.get("/api/library", async () => ({
+      signedIn.get("/api/library", async (request) => ({
         folders: library.folders(),
         files: library.files(),
         maxUploadBytes: config.maxUploadBytes,
         storage: library.storage(),
         trashCount: library.trashCount(),
+        // Sticks don't accept the certificate of the server itself, so they need the http address.
+        stickPort: isOwnHttps(request) && !request.headers["x-forwarded-for"] ? config.publicPort : null,
       }));
 
       signedIn.post("/api/folders", async (request, reply) => {

@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { text } from "node:stream/consumers";
 import { after, test } from "node:test";
 import { promisify } from "node:util";
 import { buildApp } from "../src/app.ts";
@@ -43,7 +44,7 @@ async function startServer(options: { signIn?: boolean; maxUploadBytes?: number;
   const dataDir = tempDir();
   let setupCode = "";
   const app = await buildApp(
-    { port: 0, httpsPort: 0, publicHttpsPort: 8443, host: "127.0.0.1", dataDir, maxUploadBytes: options.maxUploadBytes ?? 1 << 20, trustProxyHops: 0, pollSeconds: 30, firmwareUrl: options.firmwareUrl ?? "" },
+    { port: 0, publicPort: 8090, httpsPort: 0, publicHttpsPort: 8443, host: "127.0.0.1", dataDir, maxUploadBytes: options.maxUploadBytes ?? 1 << 20, trustProxyHops: 0, pollSeconds: 30, firmwareUrl: options.firmwareUrl ?? "" },
     { announceSetupCode: (code) => (setupCode = code) },
   );
   cleanups.push(() => app.close());
@@ -1000,7 +1001,7 @@ test("use the dashboard over https", async () => {
 
   let code = "";
   const app = await buildApp(
-    { port: 0, httpsPort: 0, publicHttpsPort: 0, host: "127.0.0.1", dataDir, maxUploadBytes: 1 << 20, trustProxyHops: 1, pollSeconds: 30, firmwareUrl: "" },
+    { port: 0, publicPort: 8090, httpsPort: 0, publicHttpsPort: 0, host: "127.0.0.1", dataDir, maxUploadBytes: 1 << 20, trustProxyHops: 1, pollSeconds: 30, firmwareUrl: "" },
     { announceSetupCode: (value) => (code = value) },
   );
   cleanups.push(() => app.close());
@@ -1024,7 +1025,18 @@ test("use the dashboard over https", async () => {
   // The http address uses the same cookie, so it can't be "secure".
   assert.match(setCookie, /netstick_session=/);
   assert.doesNotMatch(setCookie, /Secure/);
-  const session = await fetch(`${httpUrl}/api/session`, { headers: { cookie: setCookie.split(";")[0]! } });
+  // Sticks don't accept this certificate, so the dashboard shows them the http port.
+  const cookie = setCookie.split(";")[0]!;
+  const overHttps = await new Promise<string>((resolve, reject) => {
+    const { port } = server.address() as AddressInfo;
+    const options = { port, path: "/api/library", agent: false, ca: certificate.cert, checkServerIdentity: () => undefined, headers: { cookie } };
+    httpsRequest(options, (response) => void text(response).then(resolve, reject)).on("error", reject).end();
+  });
+  assert.equal(JSON.parse(overHttps).stickPort, 8090);
+  const overHttp = await fetch(`${httpUrl}/api/library`, { headers: { cookie } });
+  assert.equal(((await overHttp.json()) as { stickPort: number | null }).stickPort, null);
+
+  const session = await fetch(`${httpUrl}/api/session`, { headers: { cookie } });
   assert.equal(((await session.json()) as { signedIn: boolean }).signedIn, true);
 
   const login = await fetch(`${httpUrl}/api/login`, {
