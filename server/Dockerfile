@@ -1,20 +1,20 @@
+# Build this from the root of the repository, because the mock stick has the page and the screen of the firmware.
 FROM node:24-alpine AS build
-WORKDIR /app
-COPY package.json package-lock.json ./
+WORKDIR /app/server
+COPY server/package.json server/package-lock.json ./
 RUN npm ci
-COPY vite.config.ts ./
-COPY src ./src
-COPY dashboard ./dashboard
+COPY firmware/components ../firmware/components
+COPY server ./
 RUN npm run build
 
 FROM node:24-alpine
 ENV NODE_ENV=production NETSTICK_DATA=/data
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY src ./src
-COPY tools ./tools
-COPY --from=build /app/dist ./dist
+COPY server/src ./src
+COPY --from=build /app/server/dist ./dist
+COPY --from=build /app/server/dist-mock/mock-stick.mjs ./dist-mock/
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data

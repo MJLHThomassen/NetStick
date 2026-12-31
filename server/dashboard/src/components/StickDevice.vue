@@ -3,6 +3,7 @@
 import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import { SCREEN_PAGES, SCREEN_TURNS } from "../../../src/screen-settings.ts";
 import type { Stick, StickDevice } from "../../../src/types.ts";
+import { addressOf } from "../lib/stick-state.ts";
 import { changeDevice, openStick } from "../store.ts";
 import EditableText from "./EditableText.vue";
 import IconButton from "./IconButton.vue";
@@ -35,7 +36,11 @@ async function stopEditing() {
       :action="`Change the address of ${stick.name}`" label="Name in the address" :value="device.hostname" placeholder="Standard name" maxlength="32"
       autocapitalize="none" spellcheck="false" :save="(hostname) => changeDevice(stick, { hostname }, 'Address changed. The stick restarts now.')"
     >
-      <span>
+      <span v-if="device.port">
+        <a :href="`http://${addressOf(device)}`" target="_blank" :title="`Open the page of ${stick.name}`" @click.exact.prevent="openStick(stick, addressOf(device))">{{ addressOf(device) }}</a><br>
+        <span class="small muted">{{ device.hostname }}, only on the computer with the mock stick</span>
+      </span>
+      <span v-else>
         <a :href="`http://${device.hostname}.local`" target="_blank" :title="`Open the page of ${stick.name}`" @click.exact.prevent="openStick(stick, `${device.hostname}.local`)">{{ device.hostname }}.local</a><br>
         <a class="small" :href="`http://${device.ip}`" target="_blank" :title="`Open the page of ${stick.name}`" @click.exact.prevent="openStick(stick, device.ip)">{{ device.ip }}</a>
       </span>

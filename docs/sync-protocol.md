@@ -88,6 +88,7 @@ People can change these settings on the dashboard too:
 - Send this after starting, after pairing, after a change, and when the IP address changes.
 - `name` is the name that the stick has now. If the dashboard has another name, the server sends it as a task.
 - `hostname` is without `.local`.
+- `port` is optional. The mock stick sends it, because its page is not on port 80.
 - `screen` is `null` if the stick has no screen. `turn` is 0, 90, 180 or 270. `seconds` is 3 to 60. The pages for `hidden` are `links`, `wifi`, `server`, `space`, `file`, `open` and `name`.
 - In `firmware`, `board` is the name in the release: `t_dongle_s3`, `s3_zero`, `generic` or `generic_8mb`. After an update, send this only when the new firmware checked itself.
 

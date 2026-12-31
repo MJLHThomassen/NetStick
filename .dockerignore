@@ -1,0 +1,7 @@
+.git
+firmware/build*
+server/node_modules
+server/data
+server/dist
+server/dist-mock
+server/test

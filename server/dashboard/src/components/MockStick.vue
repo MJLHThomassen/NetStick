@@ -10,23 +10,23 @@ const props = defineProps<{
   code?: string;
 }>();
 const folder = computed(() => `mock-stick-${props.stick.id}`);
-const command = computed(() => ["node mock-stick.ts", location.origin, folder.value, props.code].filter(Boolean).join(" "));
+const command = computed(() => ["node mock-stick.mjs", location.origin, folder.value, props.code].filter(Boolean).join(" "));
 </script>
 
 <template>
   <details class="mock small">
     <summary>{{ code ? "Use a mock stick on your computer" : "Start this mock stick" }}</summary>
-    <p>A mock stick is a small program that syncs with a folder on your computer, like a real stick.</p>
+    <p>A mock stick is a small program that syncs with a folder on your computer, like a real stick. It opens a window with the screen of the stick, and it has its own page too.</p>
     <ol>
-      <li>Install <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a> 22.18 or later.</li>
+      <li>Install <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a> 22 or later.</li>
       <li>
-        <a class="button" href="/api/mock-stick" download="mock-stick.ts" :aria-label="`Download the mock stick for ${stick.name}`">
-          <LineIcon name="download" />Download mock-stick.ts
+        <a class="button" href="/api/mock-stick" download="mock-stick.mjs" :aria-label="`Download the mock stick for ${stick.name}`">
+          <LineIcon name="download" />Download mock-stick.mjs
         </a>
       </li>
       <li>Open a terminal in the folder with the download and run:<code class="command">{{ command }}</code></li>
     </ol>
-    <p class="muted">The files go to {{ folder }}/drive. Keep the terminal open to stay in sync.</p>
+    <p class="muted">The files go to {{ folder }}/drive. Keep the terminal open. The page of the stick only works on that computer.</p>
   </details>
 </template>
 

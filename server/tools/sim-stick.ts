@@ -1,19 +1,15 @@
 // Simulated stick that syncs a folder with the server, see docs/sync-protocol.md.
-//
-// First time, with a pairing code:
-//   node sim-stick.ts http://localhost:8080 ./my-stick ABCD-EFGH
-// After that:
-//   node sim-stick.ts http://localhost:8080 ./my-stick
-//
-// The dashboard has this file as a download, with the name mock-stick.ts.
-// Use --once to stop after one sync, and --board=t_dongle_s3 to try the firmware updates of that board.
+// mock-stick/main.ts adds the page and the screen.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join, relative } from "node:path";
+import type { SyncState } from "./mock-stick/screen.ts";
 
 interface State {
+  server: string;
   token: string;
+  /** Browsers with this key can use the page of the stick. */
+  accessKey: string;
   etag: string | null;
   /** SHA-256 per path of the files from the server. Other files on the drive belong to the user. */
   files: Record<string, string>;
@@ -41,16 +37,39 @@ interface InstallTask {
 }
 
 const HOSTNAME = "netstick-sim";
-const newSettings = (): Settings => ({ name: "", hostname: HOSTNAME, screen: { turn: 0, seconds: 5, hidden: [] } });
+const newState = (): State => ({
+  server: "",
+  token: "",
+  accessKey: randomBytes(16).toString("hex"),
+  etag: null,
+  files: {},
+  settings: { name: "", hostname: HOSTNAME, screen: { turn: 0, seconds: 5, hidden: [] } },
+  firmware: FIRMWARE,
+  update: null,
+});
 
 const FIRMWARE = "0.1.0";
 const CODE_MS = 60 * 1000;
 const digest = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
 
+/** The server gave an answer that is not OK. */
+class AnswerError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`The server answered ${status}`);
+    this.status = status;
+  }
+}
+
+/** Add "http://" if it is missing, and remove slashes from the end. */
+function cleanAddress(address: string): string {
+  return (address.includes("://") ? address : `http://${address}`).trim().replace(/\/+$/, "");
+}
+
 export class SimStick {
   readonly drive: string;
   readonly capacity: number;
-  #server: string;
   #statePath: string;
   #state: State;
   /** The last list of own files that was sent. */
@@ -59,21 +78,78 @@ export class SimStick {
   /** The code from the server to open the page of the stick once. */
   #openCode: { code: string; until: number } | null = null;
   readonly board: string;
+  /** Stops the wait for a task. */
+  #waiting: AbortController | null = null;
+  /** The port of the page of the stick, if it has one. */
+  port: number | null = null;
+
+  // What the stick is doing, for its page and its screen.
+  syncState: SyncState = "connecting";
+  message = "";
+  /** When the last sync was done, or null. */
+  syncedAt: number | null = null;
+  progress = { done: 0, total: 0 };
+  /** A file of the user that has the same name as a file from the server. */
+  conflict: string | null = null;
+  isFull = false;
 
   constructor(server: string, dir: string, capacity = 64 * 1024 * 1024, board = "simulator") {
-    this.#server = server.replace(/\/+$/, "");
     this.drive = join(dir, "drive");
     this.capacity = capacity;
     this.board = board;
     this.#statePath = join(dir, "state.json");
     mkdirSync(this.drive, { recursive: true });
-    this.#state = existsSync(this.#statePath)
-      ? (JSON.parse(readFileSync(this.#statePath, "utf8")) as State)
-      : { token: "", etag: null, files: {}, settings: newSettings(), firmware: FIRMWARE, update: null };
+    const saved = existsSync(this.#statePath) ? (JSON.parse(readFileSync(this.#statePath, "utf8")) as Partial<State>) : {};
+    this.#state = { ...newState(), ...saved };
+    if (server) this.#state.server = cleanAddress(server);
+    this.#save();
+    if (!this.paired) this.#setNotPaired();
+  }
+
+  get server(): string {
+    return this.#state.server;
+  }
+
+  get accessKey(): string {
+    return this.#state.accessKey;
+  }
+
+  /** The space of the drive that is not used. */
+  get freeBytes(): number {
+    return this.#storage().freeBytes;
+  }
+
+  /** Check if a file on the drive comes from the server. */
+  isFromServer(path: string): boolean {
+    return path in this.#state.files;
+  }
+
+  /** Stop waiting for tasks, and sync now. */
+  wake(): void {
+    this.#waiting?.abort();
+  }
+
+  /** Remove all settings. The files on the drive are kept. */
+  reset(): void {
+    this.#state = { ...newState(), files: this.#state.files };
+    this.#save();
+    this.syncedAt = null;
+    this.#setNotPaired();
+    this.wake();
+  }
+
+  #setNotPaired(): void {
+    this.syncState = "not_paired";
+    this.message = "The stick is not paired with a server.";
   }
 
   get settings(): Settings {
     return this.#state.settings;
+  }
+
+  /** The version of the firmware that is ready to install, or null. */
+  get newFirmware(): string | null {
+    return this.#state.update?.version ?? null;
   }
 
   get firmware(): string {
@@ -95,24 +171,32 @@ export class SimStick {
   }
 
   #fetch(path: string, options: RequestInit = {}): Promise<Response> {
-    return fetch(this.#server + path, {
+    return fetch(this.server + path, {
       ...options,
       headers: { authorization: `Bearer ${this.#state.token}`, ...options.headers },
-      signal: AbortSignal.timeout(60_000),
+      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000),
     });
   }
 
-  async pair(code: string): Promise<string> {
-    const response = await fetch(`${this.#server}/api/device/pair`, {
+  /**
+   * Pair with a server.
+   * @returns The name of the stick
+   */
+  async pair(code: string, server = this.server): Promise<string> {
+    const address = cleanAddress(server);
+    const response = await fetch(`${address}/api/device/pair`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code, board: "Simulated stick", firmware: this.firmware }),
     });
     const answer = (await response.json()) as { token: string; name: string; error?: string };
     if (!response.ok) throw new Error(answer.error);
-    this.#state = { ...this.#state, token: answer.token, etag: null, settings: { ...this.#state.settings, name: answer.name } };
+    this.#state = { ...this.#state, server: address, token: answer.token, etag: null, settings: { ...this.#state.settings, name: answer.name } };
     this.#save();
     this.#sentOwnFiles = "";
+    this.syncState = "connecting";
+    this.message = "The stick connects to the server.";
+    this.wake();
     return answer.name;
   }
 
@@ -122,9 +206,29 @@ export class SimStick {
    */
   async sync(): Promise<{ added: string[]; removed: string[] } | null> {
     try {
-      return await this.#update();
+      const changes = await this.#update();
+      this.syncState = "ok";
+      this.message = "The files are up to date.";
+      this.syncedAt = Date.now();
+      return changes;
+    } catch (error) {
+      this.#setFailed(error);
+      throw error;
     } finally {
-      await this.#reportOwnFiles().catch(() => {});
+      await this.reportOwnFiles().catch(() => {});
+    }
+  }
+
+  #setFailed(error: unknown): void {
+    this.message = error instanceof Error ? error.message : String(error);
+    if (error instanceof AnswerError && error.status === 401) {
+      this.syncState = "removed";
+      this.message = "The server doesn't know this stick anymore.";
+    } else if (error instanceof TypeError) {
+      this.syncState = "offline";
+      this.message = "The stick can't reach the server.";
+    } else {
+      this.syncState = "failed";
     }
   }
 
@@ -133,13 +237,15 @@ export class SimStick {
       headers: this.#state.etag ? { "if-none-match": this.#state.etag } : {},
     });
     if (response.status === 304) return null;
-    if (!response.ok) throw new Error(`The server answered ${response.status}`);
+    if (!response.ok) throw new AnswerError(response.status);
     const [header, ...entries] = (await response.text()).trimEnd().split("\n").map((line) => JSON.parse(line));
     // With an incomplete list we would delete files that are still assigned.
     if (header.netstick !== 1 || header.files !== entries.length) throw new Error("The file list arrived incomplete");
     this.pollSeconds = header.pollSeconds;
 
     const wanted = new Map<string, { path: string; size: number; sha256: string }>(entries.map((e) => [e.path, e]));
+    this.conflict = null;
+    this.isFull = false;
     const added: string[] = [];
     const removed: string[] = [];
     try {
@@ -150,6 +256,9 @@ export class SimStick {
         removed.push(path);
       }
       const missing = [...wanted.values()].filter((file) => this.#state.files[file.path] !== file.sha256 || !existsSync(join(this.drive, file.path)));
+      if (missing.length > 0 || removed.length > 0) this.syncState = "updating";
+      this.message = "The stick updates its files.";
+      this.progress = { done: 0, total: missing.length };
       if (missing.length > 0) await this.#sendProgress(missing).catch(() => {});
       for (const file of wanted.values()) {
         const target = join(this.drive, file.path);
@@ -157,12 +266,17 @@ export class SimStick {
         if (existsSync(target) && !(file.path in this.#state.files)) {
           // The user put this file here. Don't overwrite it, unless it is the same file.
           if (statSync(target).isDirectory() || digest(readFileSync(target)) !== file.sha256) {
+            this.conflict = file.path;
             throw new Error(`${file.path} is already on the stick and was not put there by NetStick`);
           }
         } else {
-          if (this.#used() + file.size > this.capacity) throw new Error(`Not enough room for ${file.path}`);
+          if (this.#used() + file.size > this.capacity) {
+            this.isFull = true;
+            throw new Error(`Not enough room for ${file.path}`);
+          }
           await this.#download(file, target);
           added.push(file.path);
+          this.progress.done++;
         }
         this.#state.files[file.path] = file.sha256;
         this.#save();
@@ -220,7 +334,7 @@ export class SimStick {
   }
 
   /** Send the files that NetStick didn't put on the drive, if the list changed. */
-  async #reportOwnFiles(): Promise<void> {
+  async reportOwnFiles(): Promise<void> {
     const own = readdirSync(this.drive, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name))
@@ -244,7 +358,7 @@ export class SimStick {
     await this.#fetch("/api/device/settings", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...this.#state.settings, ip: "127.0.0.1", firmware: { board: this.board, version: this.firmware } }),
+      body: JSON.stringify({ ...this.#state.settings, ip: "127.0.0.1", ...(this.port && { port: this.port }), firmware: { board: this.board, version: this.firmware } }),
     });
   }
 
@@ -253,9 +367,15 @@ export class SimStick {
    * @returns The number of tasks. With 0, it is time to sync.
    */
   async doTasks(waitSeconds: number): Promise<number> {
-    const response = await this.#fetch(`/api/device/tasks?wait=${waitSeconds}`);
+    this.#waiting = new AbortController();
+    const { signal } = this.#waiting;
+    const response = await this.#fetch(`/api/device/tasks?wait=${waitSeconds}`, { signal }).catch((error: unknown) => {
+      if (signal.aborted) return null;
+      throw error;
+    });
+    if (!response) return 0;
     if (response.status === 204) return 0;
-    if (!response.ok) throw new Error(`The server answered ${response.status}`);
+    if (!response.ok) throw new AnswerError(response.status);
     const { tasks } = (await response.json()) as { tasks: Task[] };
     for (const task of tasks) await this.#do(task);
     return tasks.length;
@@ -272,14 +392,23 @@ export class SimStick {
       return this.#answer(task, "application/json", "{}");
     }
     if (task.type === "install-firmware") return this.#copyFirmware(task);
-    const { name, hostname, screen } = task;
+    this.#change(task);
+    await this.#answer(task, "application/json", "{}");
+    await this.sendSettings();
+  }
+
+  #change({ name, hostname, screen }: Partial<Settings>): void {
     const { settings } = this.#state;
     if (name !== undefined) settings.name = name;
     if (hostname !== undefined) settings.hostname = hostname || HOSTNAME;
     if (screen !== undefined) settings.screen = screen;
     this.#save();
-    await this.#answer(task, "application/json", "{}");
-    await this.sendSettings();
+  }
+
+  /** Change settings on the stick itself, and tell the server. */
+  changeSettings(settings: Partial<Settings>): void {
+    this.#change(settings);
+    if (this.paired) this.sendSettings().catch(() => {});
   }
 
   async #copyFirmware(task: InstallTask & { id: string }): Promise<void> {
@@ -323,7 +452,7 @@ export class SimStick {
     if (!open || Date.now() > open.until || code.length !== open.code.length) return null;
     if (!timingSafeEqual(Buffer.from(code), Buffer.from(open.code))) return null;
     this.#openCode = null;
-    return randomBytes(16).toString("hex");
+    return this.accessKey;
   }
 
   async #answer(task: { id: string }, type: string, body: string | Uint8Array<ArrayBuffer>): Promise<void> {
@@ -351,46 +480,5 @@ export class SimStick {
       }),
     });
     if (!response.ok) throw new Error(`The server answered ${response.status} to the status report`);
-  }
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const once = process.argv.includes("--once");
-  const board = process.argv.find((arg) => arg.startsWith("--board="))?.slice("--board=".length);
-  const [server, dir, code] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-  if (!server || !dir) {
-    console.error(`Usage: node ${basename(process.argv[1])} <server address> <folder> [pairing code] [--once] [--board=<board>]`);
-    process.exit(2);
-  }
-  const stick = new SimStick(server, dir, undefined, board);
-  if (code) console.log(`Paired as "${await stick.pair(code)}"`);
-  if (!stick.paired) {
-    console.error("This stick isn't paired yet. Add the pairing code from the dashboard.");
-    process.exit(2);
-  }
-  console.log(`Files go to ${stick.drive}`);
-  await stick.sendSettings();
-  for (;;) {
-    let failed = false;
-    try {
-      const result = await stick.sync();
-      if (result) console.log(`Synced: ${result.added.length} added, ${result.removed.length} removed`);
-    } catch (error) {
-      console.error(`Sync failed: ${error instanceof Error ? error.message : error}`);
-      if (once) process.exit(1);
-      failed = true;
-    }
-    if (once) break;
-    try {
-      while (await stick.doTasks(25)) {
-        if (!stick.isReadyToUpdate) continue;
-        console.log("New firmware is ready. It is installed in 5 seconds.");
-        await new Promise((resolve) => setTimeout(resolve, 5000));
-        console.log((await stick.installFirmware()) ? `The firmware is ${stick.firmware} now` : "The update was cancelled");
-      }
-    } catch {
-      failed = true;
-    }
-    if (failed) await new Promise((resolve) => setTimeout(resolve, 5000));
   }
 }
