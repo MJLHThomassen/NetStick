@@ -8,6 +8,7 @@ The dashboard shows these lines on its "What's new" page. Write them for people 
 - You can zoom in on a design, and go one stitch back or forward
 - A design is shown on cotton, and you can choose another background color
 - Use "Open stick" to go to the page of a stick
+- The top bar has a link to NetStick on GitHub
 - You can see what is new after an update, or by clicking the version in the top bar
 
 ## 0.14.1
