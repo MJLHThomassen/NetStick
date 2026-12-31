@@ -385,8 +385,9 @@ export async function buildApp(
     });
 
     device.post("/api/device/progress", async (request, reply) => {
-      const { files, bytes } = body(request);
+      const { files, bytes, totalBytes, freeBytes } = body(request);
       sticks.startProgress(request.stickId, byteCount(files), byteCount(bytes));
+      sticks.setStorage(request.stickId, byteCount(totalBytes), byteCount(freeBytes));
       return reply.code(204).send();
     });
 

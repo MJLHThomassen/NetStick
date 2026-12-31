@@ -300,6 +300,12 @@ export class Sticks {
     };
   }
 
+  /** Save the storage space of a stick. Older firmware only sends it after a sync, so skip it if it is missing. */
+  setStorage(id: number, totalBytes: number | null, freeBytes: number | null): void {
+    if (totalBytes === null || freeBytes === null) return;
+    this.#db.prepare("UPDATE sticks SET total_bytes = ?, free_bytes = ? WHERE id = ?").run(totalBytes, freeBytes, id);
+  }
+
   /** Remember how much a stick is going to download. */
   startProgress(id: number, files: number | null, bytes: number | null): void {
     this.#progress.set(id, { files, bytes, path: null, at: Date.now(), downloads: new Map() });

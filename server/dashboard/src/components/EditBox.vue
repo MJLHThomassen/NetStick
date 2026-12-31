@@ -37,5 +37,5 @@ function submit() {
 
 <style>
 form.edit { display: flex; align-items: center; min-width: 0; }
-form.edit input { flex: 1; min-width: 0; padding: 6px 8px; border: 2px solid var(--accent); background: var(--surface); }
+form.edit input { flex: 1; min-width: 0; border: 2px solid var(--accent); outline-width: 1px; outline-offset: 0; }
 </style>

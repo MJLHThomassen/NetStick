@@ -17,14 +17,15 @@ const onSticks = computed(() => sticks.value.filter((stick) => placeOnStick(tree
   <a class="tile" :class="{ dragging: isDragged }" :href="`/api/files/${file.id}/content`" draggable="true" v-on="events" @click.prevent="emit('open')">
     <FileArt :file="file" />
     <span class="label">
-      <span class="name" :title="file.name">{{ file.name }}</span>
+      <span class="name strong" :title="file.name">{{ file.name }}</span>
       <span class="small muted">{{ formatBytes(file.size) }}{{ onSticks ? ` · ${count(onSticks, "stick")}` : "" }}</span>
     </span>
   </a>
 </template>
 
 <style>
-.tile { display: flex; flex-direction: column; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-width: 0; }
-.tile:hover { border-color: var(--muted); }
-.tile .label { padding: 10px 12px; min-width: 0; width: 100%; }
+.tile { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border); background: var(--surface); color: inherit; text-decoration: none; }
+.tile:hover { border-color: var(--control); }
+.tile .label { width: 100%; min-width: 0; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); }
+.tile .strong { font-weight: 600; }
 </style>
