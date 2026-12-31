@@ -113,7 +113,7 @@ To run everything from one address, use `npm run build` and `npm start`, and ope
 
 You can try NetStick without a real stick. Click **Add stick** in the dashboard, get a pairing code and open **Use a mock stick on your computer**. There you find a download and the command to start it.
 
-A window opens with the screen of the stick, drawn by the code of the real screen. Its button works like the one on a real stick. The mock stick also has the page of a real stick, but only on the computer where it runs. To try a firmware update, add `--board=t_dongle_s3` to the command.
+A window opens with the screen of the stick, drawn by the code of the real screen. Its button works like the one on a real stick. The mock stick also has the page of a real stick, but only on the computer where it runs. To try a firmware update, add `--board=t_dongle_s3` to the command. To try a stick without a server, open its page and choose **Settings** and **Disconnect**.
 
 To run it from the source code, use the pairing code in this command:
 

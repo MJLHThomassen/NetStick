@@ -67,10 +67,10 @@ const stick = new SimStick(server, folder, undefined, board);
 
 if (code) {
   try {
-    console.log(`Paired as "${await stick.pair(code)}"`);
+    console.log(`Paired as "${await stick.pair(code, server)}"`);
   } catch (error) {
-    // The stick can already be paired, if someone runs the same command again.
-    if (!stick.paired || once) {
+    // Someone can run the same command again. Then the code is already used.
+    if (once || !(stick.paired || stick.isAlone)) {
       console.error(`The stick can't pair with the server. ${messageOf(error)}`);
       process.exit(2);
     }
@@ -97,13 +97,15 @@ console.log(`Files:  ${stick.drive}`);
 console.log(`Page:   ${address}`);
 if (page.hasScreen) console.log(`Screen: ${address}/mock`);
 if (hasWindow) await (page.hasScreen ? openWindow(`${address}/mock`) : openInBrowser(address));
-if (!stick.paired) console.log("This stick isn't paired yet. Open its page to add the pairing code from the dashboard.");
+if (stick.isAlone) console.log("This stick has no server. Open its page to connect it again.");
+else if (!stick.paired) console.log("This stick isn't paired yet. Open its page to add the pairing code from the dashboard.");
 
 let hasSentSettings = false;
 let hasCheckedFirmware = false;
 for (;;) {
   if (!stick.paired) {
     hasSentSettings = false;
+    hasCheckedFirmware = false;
     await wait(500);
     continue;
   }

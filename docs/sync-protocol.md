@@ -155,6 +155,7 @@ The server looks for a new release on GitHub, every 2 minutes while the dashboar
 ```
 
 1. Download the firmware with `GET /api/device/firmware/<sha256>`. This works like a file, also with `Range: bytes=<start>-`. If it breaks off, wait a few seconds before you ask for tasks again, because you get this task again right away.
+   If you download it from another place, send `POST /api/device/tasks/<id>/progress` with `{"bytesDone": 123456}` about every 5 seconds, so the dashboard can show the progress. A `404` means that somebody cancelled the update.
 2. Check the size, SHA-256 and signature. Refuse a version that is older than the one on the stick.
 3. Answer the task with `{}`. The dashboard shows that the stick waits for the machine. Save the task id, so you can go on after a restart.
 4. Wait until the machine hasn't used the drive for 1 minute. Then send `POST /api/device/tasks/<id>/start`. After a `204`, restart with the new firmware. After a `404`, somebody cancelled the update.

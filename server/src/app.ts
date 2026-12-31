@@ -652,6 +652,12 @@ export async function buildApp(
       return reply.code(204).send();
     });
 
+    device.post<{ Params: { id: string } }>("/api/device/tasks/:id/progress", async (request, reply) => {
+      updates.setProgress(request.stickId, request.params.id, byteCount(body(request).bytesDone));
+      tasks.active(request.stickId);
+      return reply.code(204).send();
+    });
+
     device.post<{ Params: { id: string } }>("/api/device/tasks/:id/start", async (request, reply) => {
       updates.restart(request.stickId, request.params.id);
       return reply.code(204).send();

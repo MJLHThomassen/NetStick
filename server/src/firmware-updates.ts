@@ -99,6 +99,14 @@ export class FirmwareUpdates {
     this.#bytesDone.set(stickId, bytes);
   }
 
+  /** Save how much of the firmware a stick downloaded. */
+  setProgress(stickId: number, taskId: string, bytes: number | null): void {
+    const { state, size } = this.#withTask(stickId, taskId);
+    if (state !== "copying") throw new HttpError(404, "This isn't needed anymore.");
+    if (bytes === null || bytes > size) throw new HttpError(400, "The progress is not valid.");
+    this.setBytesDone(stickId, bytes);
+  }
+
   /** Check if a task is a firmware update. */
   hasTask(stickId: number, taskId: string): boolean {
     return this.#get(stickId)?.id === taskId;

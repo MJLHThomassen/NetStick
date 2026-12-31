@@ -19,11 +19,12 @@ const RESET_MS = 5000;
 /** The window sends every 200 ms that the button is held. */
 const BUTTON_LOST_MS = 1000;
 const MAX_UPLOAD = 256 * 1024 * 1024;
+const MAX_NAME_BYTES = 128;
 const WIFI = "Mock Wi-Fi";
 const SIGNAL = -52;
 
 const TYPES: Record<string, string> = {
-  html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript", woff2: "font/woff2",
+  html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript", md: "text/plain; charset=utf-8", woff2: "font/woff2",
   mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", weba: "audio/webm",
   mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", webm: "video/webm", ogv: "video/ogg",
 };
@@ -171,6 +172,14 @@ export class StickPage {
       this.#stick.wake();
       return {};
     },
+    "POST /api/name": ({ json }) => {
+      if (!this.#stick.isAlone) throw new PageError(400, "The name comes from the server. Change it there.");
+      const name = typeof json.name === "string" ? json.name : "";
+      if (Buffer.byteLength(name) > MAX_NAME_BYTES) throw new PageError(400, "This name is too long.");
+      this.#stick.changeSettings({ name });
+      return {};
+    },
+    "POST /api/disconnect": () => this.#change(() => void this.#stick.disconnect()),
     "POST /api/hostname": ({ json }) => {
       const hostname = readHostname(json.hostname);
       if (hostname === null) throw new PageError(400, "Use only letters, numbers and dashes, and at most 32 of them.");
@@ -273,7 +282,9 @@ export class StickPage {
   }
 
   #mayPair(): boolean {
-    return !this.#stick.paired || this.#stick.syncState === "removed" || Date.now() < this.#pairingUntil;
+    // Without a server, others must not be able to connect the stick to theirs.
+    const needsServer = !this.#stick.paired && !this.#stick.isAlone;
+    return needsServer || this.#stick.syncState === "removed" || Date.now() < this.#pairingUntil;
   }
 
   async #pair({ server, code }: Json, headers: IncomingMessage["headers"]): Promise<Json> {
