@@ -21,8 +21,12 @@ export function sendFile(request: FastifyRequest, reply: FastifyReply, file: { n
   reply.header("Content-Disposition", `${media ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
   reply.header("Cache-Control", "private, no-cache");
   reply.header("Accept-Ranges", "bytes");
-  // Lets our own page show a PDF in a frame. The file itself can't load anything, and an SVG can't run its scripts.
-  if (media) reply.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'");
+  // Lets our own page show a PDF or web page in a frame. The file itself can't load anything or run scripts.
+  if (media) {
+    // Without the sandbox, a web page has the same rights as the dashboard. A PDF doesn't open with it.
+    const sandbox = media.kind === "page" ? "sandbox; " : "";
+    reply.header("Content-Security-Policy", `${sandbox}default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'`);
+  }
 
   const range = rangeOf(request.headers.range, file.size);
   if (range && (range.start > range.end || range.start >= file.size)) {

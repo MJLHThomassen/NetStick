@@ -250,8 +250,11 @@ function measure(design: Design): { minX: number; minY: number; width: number; h
   return { minX, minY, width: maxX - minX, height: maxY - minY };
 }
 
-/** Draw a design in the center of a canvas. */
-function drawDesign(canvas: HTMLCanvasElement, design: Design): void {
+/**
+ * Draw a design in the center of a canvas.
+ * @param limit Number of stitches to draw, in the order the machine sews them
+ */
+function drawDesign(canvas: HTMLCanvasElement, design: Design, limit = Infinity): void {
   const ctx = canvas.getContext("2d")!;
   const W = canvas.width, H = canvas.height;
   const { minX, minY, width, height } = measure(design);
@@ -261,12 +264,16 @@ function drawDesign(canvas: HTMLCanvasElement, design: Design): void {
   ctx.clearRect(0, 0, W, H);
   ctx.lineCap = ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(W / 300, scale * 3.5); // roughly the width of a thread
+  let left = limit;
   for (const block of design.blocks) {
     ctx.strokeStyle = block.color;
     ctx.beginPath();
     for (const line of block.lines) {
+      if (left <= 0) break;
       ctx.moveTo(line[0]! * scale + offsetX, line[1]! * scale + offsetY);
-      for (let i = 2; i < line.length; i += 2) ctx.lineTo(line[i]! * scale + offsetX, line[i + 1]! * scale + offsetY);
+      for (let i = 2; i < line.length && left > 0; i += 2, left--) {
+        ctx.lineTo(line[i]! * scale + offsetX, line[i + 1]! * scale + offsetY);
+      }
     }
     ctx.stroke();
   }
@@ -280,7 +287,8 @@ export const embroidery: PreviewAddon = {
     if (!design) return null;
     const { width, height } = measure(design);
     return {
-      draw: (canvas) => drawDesign(canvas, design),
+      draw: (canvas, stitches) => drawDesign(canvas, design, stitches),
+      stitches: design.stitches,
       facts: [
         ["Design size", `${(width / 10).toFixed(1)} × ${(height / 10).toFixed(1)} mm`],
         ["Stitches", design.stitches.toLocaleString("en")],

@@ -3,6 +3,7 @@
 import { mediaOf } from "../../../src/media-types.ts";
 import type { LibraryFile } from "../../../src/types.ts";
 import { embroidery } from "./designs.ts";
+import { readText } from "./text-files.ts";
 
 /** A file to show. It can be in the library or on a stick. */
 export interface Source {
@@ -14,7 +15,10 @@ export interface Source {
 }
 
 export interface Preview {
-  draw: (canvas: HTMLCanvasElement) => void;
+  /** Draw the preview. A design can stop after a number of stitches. */
+  draw: (canvas: HTMLCanvasElement, stitches?: number) => void;
+  /** Number of stitches, for a design that can be played. */
+  stitches?: number;
   facts?: [label: string, value: string][];
   /** Colours to show under the preview, like "#ff0000". */
   colors?: string[];
@@ -91,33 +95,14 @@ export function openPreview(source: Source): Promise<Preview | null> {
 }
 
 /**
- * Turn the bytes of a file into text.
- * @param isCut True if this is only the start of the file
- * @returns The text, or null if it is not a text file
- */
-export function textFrom(bytes: Uint8Array, isCut: boolean): string | null {
-  const isUtf16 = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff);
-  if (isUtf16) return new TextDecoder(bytes[0] === 0xff ? "utf-16le" : "utf-16be").decode(bytes);
-  if (bytes.includes(0)) return null;
-  try {
-    // With "stream" it is no problem if the last letter is cut in half.
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: isCut });
-  } catch {
-    // Old text files from Windows. Other files have many control characters.
-    const strange = bytes.filter((byte) => byte < 32 && ![9, 10, 12, 13, 27].includes(byte)).length;
-    return strange === 0 ? new TextDecoder("windows-1252").decode(bytes) : null;
-  }
-}
-
-/**
  * Read the start of a text file.
  * @returns The text and if there is more, or null if it is not a text file
  */
 export async function openText(source: Source): Promise<{ text: string; more: boolean } | null> {
-  if (!source.size) return null;
+  if (!source.size) return { text: "", more: false };
   const response = await fetch(source.url, { headers: { Range: `bytes=0-${MAX_TEXT_BYTES - 1}` } });
   if (!response.ok) throw new Error("Couldn't fetch the file");
   const more = source.size > MAX_TEXT_BYTES;
-  const text = textFrom(new Uint8Array(await response.arrayBuffer()), more);
-  return text === null ? null : { text, more };
+  const found = readText(new Uint8Array(await response.arrayBuffer()), more);
+  return found && { text: found.text, more };
 }

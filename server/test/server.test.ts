@@ -610,11 +610,28 @@ test("send a part of a file, and only let the browser open safe types", async ()
   assert.match(song.get("content-disposition")!, /^inline/);
   assert.match((await get("guide.pdf")).headers.get("content-security-policy")!, /default-src 'none'.*frame-ancestors 'self'/);
   assert.match((await get("drawing.svg")).headers.get("content-security-policy")!, /default-src 'none'/, "no scripts");
-  for (const headers of [(await get("page.html")).headers, (await get("song.mp3", undefined, "")).headers]) {
+  const page = (await get("page.html")).headers;
+  assert.equal(page.get("content-type"), "text/html");
+  assert.match(page.get("content-security-policy")!, /^sandbox; default-src 'none'/, "no scripts, and no access to the dashboard");
+  for (const headers of [(await get("page.html", undefined, "")).headers, (await get("song.mp3", undefined, "")).headers]) {
     assert.equal(headers.get("content-type"), "application/octet-stream");
     assert.match(headers.get("content-disposition")!, /^attachment/);
     assert.match(headers.get("content-security-policy")!, /frame-ancestors 'none'/);
   }
+});
+
+test("edit a file", async () => {
+  const s = await startServer();
+  const { id, sha256: old } = (await s.upload("notes.txt", "one")).json;
+  const save = (text: string, sha256: string, headers = {}) => s.call("PUT", `/api/files/${id}/content?old=${sha256}`, Buffer.from(text), headers);
+  const contents = async () => (await s.call("GET", `/api/files/${id}/content`)).text;
+  assert.equal((await save("two", old, { cookie: "" })).status, 401);
+  const { json: file } = await save("two", old);
+  assert.deepEqual([file.id, file.name, file.size, await contents()], [id, "notes.txt", 3, "two"]);
+  assert.equal((await save("three", old)).status, 409, "somebody else changed it");
+  assert.equal(await contents(), "two");
+  assert.equal((await save("", file.sha256)).status, 200);
+  assert.equal(await contents(), "");
 });
 
 test("show the storage space of the server", async () => {

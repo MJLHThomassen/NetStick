@@ -216,6 +216,28 @@ export class Library {
   }
 
   /**
+   * Replace the contents of a file.
+   * @param oldSha256 The contents that the user started with
+   */
+  async changeContents(id: number, source: Readable, oldSha256: unknown, limits: UploadLimits): Promise<LibraryFile> {
+    this.#unchangedFile(id, oldSha256);
+    const upload = await this.receive(source, limits);
+    try {
+      const { folderId, name } = this.#unchangedFile(id, oldSha256);
+      return this.#store(upload, folderId, name, true);
+    } finally {
+      await rm(upload.temp, { force: true });
+    }
+  }
+
+  /** Get a file, but only if it still has these contents. */
+  #unchangedFile(id: number, sha256: unknown): LibraryFile {
+    const file = this.file(id);
+    if (file.sha256 !== sha256) throw new HttpError(409, "Somebody else changed this file. Open it again to see the changes.");
+    return file;
+  }
+
+  /**
    * Save an upload in a temporary file. The caller has to delete it.
    * @param onPart Is called with the number of bytes of each part
    */
