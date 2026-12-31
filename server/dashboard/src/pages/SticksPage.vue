@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, shallowRef } from "vue";
+import { computed, onMounted, shallowRef } from "vue";
 import type { Stick } from "../../../src/types.ts";
+import CableFirmware from "../components/CableFirmware.vue";
 import EditBox from "../components/EditBox.vue";
 import EmptyBox from "../components/EmptyBox.vue";
 import SolidIcon from "../components/SolidIcon.vue";
 import StickCard from "../components/StickCard.vue";
-import { act, api, canUpdateFirmware, pairCodes, startFirmwareUpdate, sticks } from "../store.ts";
+import { act, api, canUpdateFirmware, loadCableFirmware, pairCodes, startFirmwareUpdate, sticks } from "../store.ts";
 
+// The page works without this, so an error isn't shown.
+onMounted(() => loadCableFirmware().catch(() => {}));
 const adding = shallowRef(false);
 const updatable = computed(() => sticks.value.filter(canUpdateFirmware));
 
@@ -24,6 +27,7 @@ function add(name: string) {
     <div class="row">
       <h2 class="page-title">Sticks</h2>
       <span class="spacer"></span>
+      <CableFirmware />
       <button v-if="updatable.length > 1" type="button" title="Update the firmware of all sticks" @click="startFirmwareUpdate(updatable)">Update all sticks</button>
       <button type="button" class="primary" @click="adding = true">Add stick</button>
     </div>

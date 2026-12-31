@@ -20,7 +20,7 @@ export async function startReleases(versions: Record<string, string>, board = "t
     if (!version) {
       const releases = Object.entries(versions).map(([version, body]) => ({
         tag_name: `firmware-v${version}`, draft: false, prerelease: false, body, html_url: `${origin}/${version}`,
-        assets: ["firmware.json", "update.bin"].map((name) => ({ name, browser_download_url: `${origin}/${version}/${name}` })),
+        assets: ["firmware.json", "update.bin", `netstick-${board}.bin`, "netstick-generic_8mb.bin"].map((name) => ({ name, browser_download_url: `${origin}/${version}/${name}` })),
       }));
       return response.end(JSON.stringify([{ tag_name: "v9.9.9", assets: [] }, ...releases]));
     }

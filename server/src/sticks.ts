@@ -162,7 +162,7 @@ export class Sticks {
       skipped: manifest.skipped,
       ownFiles: row.own_at === null ? null : { count: row.own_count ?? 0, at: row.own_at },
       device,
-      newFirmware: this.#firmware.newerFor(device?.updateBoard ?? null, row.firmware),
+      newFirmware: this.#firmware.newerFor(device?.updateBoard ?? null, row.board, row.firmware),
       firmwareUpdate: this.#updates.describe(row.id),
     };
   }

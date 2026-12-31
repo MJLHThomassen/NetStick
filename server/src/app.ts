@@ -382,6 +382,7 @@ export async function buildApp(
         library.restore(idFrom(request.params.id)),
       );
 
+      signedIn.get("/api/firmware", async () => ({ cable: firmware.forCable() }));
       signedIn.get("/api/sticks", async () => sticks.list());
       signedIn.post("/api/sticks", async (request, reply) => reply.code(201).send(sticks.create(body(request).name)));
       signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id", async (request) => {

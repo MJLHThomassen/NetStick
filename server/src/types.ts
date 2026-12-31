@@ -81,6 +81,15 @@ export interface NewFirmware {
   page: string;
   /** True if the firmware on the stick is too old to update over Wi-Fi. */
   needsCable: boolean;
+  /** The address of the file to install with the cable, or null if we don't know which one is right for this stick. */
+  cableFile: string | null;
+}
+
+/** The newest firmware, as files to install with the cable. */
+export interface CableFirmware {
+  version: string;
+  /** `erases` is true if installing it over firmware 0.8 or older erases the files in the board itself. */
+  files: { board: string; name: string; url: string; erases: boolean }[];
 }
 
 export interface FirmwareUpdate {
