@@ -10,6 +10,7 @@ idf_component_register(
     PRIV_REQUIRES
         cjson
         esp_http_client
+        esp_timer
         mbedtls
         settings
 )

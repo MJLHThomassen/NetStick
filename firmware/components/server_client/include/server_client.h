@@ -9,12 +9,18 @@
 // Is returned instead of a status code if there was no complete answer.
 #define SERVER_CLIENT_NO_ANSWER (-1)
 
+// The kinds of data that the stick sends.
+#define SERVER_CLIENT_TYPE_LINES "application/x-ndjson" // lines with JSON
+#define SERVER_CLIENT_TYPE_FILE  "application/octet-stream"
+
 // Status codes that the server uses.
 #define SERVER_CLIENT_OK           200
 #define SERVER_CLIENT_NO_CONTENT   204 // it worked, and there is nothing to send back
 #define SERVER_CLIENT_PARTIAL      206 // the last part of a file
 #define SERVER_CLIENT_NOT_CHANGED  304
 #define SERVER_CLIENT_UNAUTHORIZED 401 // the server doesn't know this stick
+#define SERVER_CLIENT_NOT_FOUND    404 // also if an older server doesn't know the request
+#define SERVER_CLIENT_CONFLICT     409 // there is already something else
 
 /**
  * @brief A function that receives a part of the answer.
@@ -46,15 +52,20 @@ typedef struct server_client_request_s
     // To send JSON. Without this and "send", it is a GET request.
     const char* json;
 
-    // To send lines with JSON that are too big to keep in memory.
+    // To send something that is too big to keep in memory.
     server_client_send_t send;
-    size_t send_size; // the exact number of bytes that it sends
+    size_t send_size;      // the exact number of bytes that it sends
+    const char* send_type; // the kind of data, for example SERVER_CLIENT_TYPE_FILE
 
     // To receive the answer, if it has this status code.
     int expected_status;
     server_client_receive_t receive;
 
     void* argument; // is passed to "send" and "receive"
+
+    // For a request where the server waits before it answers.
+    int wait_seconds;          // how long the server can wait
+    bool (*should_stop)(void); // is called while waiting. Returns true to stop the request.
 } server_client_request_t;
 
 /**

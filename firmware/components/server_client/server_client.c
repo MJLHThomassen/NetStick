@@ -45,7 +45,8 @@ static bool send_with_retry(const server_client_request_t* request)
         return true;
     }
 
-    if (!can_be_closed)
+    bool is_stopped = request->should_stop != NULL && request->should_stop();
+    if (!can_be_closed || is_stopped)
     {
         return false;
     }

@@ -10,6 +10,7 @@
 
 #include "server_client.h"
 #include "storage.h"
+#include "sync_about.h"
 #include "sync_error.h"
 #include "sync_list.h"
 #include "sync_manifest.h"
@@ -243,6 +244,7 @@ static void handle_removed(void)
     sync_retry_clear();
     sync_report_request();
     sync_own_files_reset();
+    sync_about_reset();
 }
 
 static void handle_offline(const char* message)

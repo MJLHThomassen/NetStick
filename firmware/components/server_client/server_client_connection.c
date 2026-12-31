@@ -6,14 +6,17 @@
 
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
+#include <esp_log.h>
+#include <esp_timer.h>
 
 #include "server_client_clock.h"
 #include "settings.h"
 
 #define TIMEOUT_MS          20000
 #define RECEIVE_BUFFER_SIZE 2048
-#define SEND_BUFFER_SIZE    1024
-#define PATH_SIZE           128
+#define WAIT_STEP_MS        250
+#define SEND_BUFFER_SIZE    1536 // the address has to fit
+#define PATH_SIZE           1024 // it can have the path of a file
 #define ETAG_SIZE           96
 
 static esp_http_client_handle_t s_client; // NULL if there is no connection
@@ -102,7 +105,7 @@ static int set_method(const server_client_request_t* request)
     if (request->send != NULL)
     {
         esp_http_client_set_method(s_client, HTTP_METHOD_POST);
-        esp_http_client_set_header(s_client, "Content-Type", "application/x-ndjson");
+        esp_http_client_set_header(s_client, "Content-Type", request->send_type);
         return (int)request->send_size;
     }
 
@@ -126,8 +129,38 @@ static bool send_body(const server_client_request_t* request)
     return true;
 }
 
+/**
+ * @brief Wait until the answer starts, in small steps. Stops if the request should stop.
+ */
+static bool wait_in_steps(const server_client_request_t* request)
+{
+    const int64_t max_ms = request->wait_seconds * 1000 + TIMEOUT_MS;
+    const int64_t give_up_at_us = esp_timer_get_time() + max_ms * 1000;
+    int64_t result = -ESP_ERR_HTTP_EAGAIN; // there is no answer yet
+
+    esp_http_client_set_timeout_ms(s_client, WAIT_STEP_MS);
+    while (result == -ESP_ERR_HTTP_EAGAIN && esp_timer_get_time() < give_up_at_us &&
+           !request->should_stop())
+    {
+        result = esp_http_client_fetch_headers(s_client);
+    }
+    esp_http_client_set_timeout_ms(s_client, TIMEOUT_MS);
+
+    return result >= 0;
+}
+
+static bool wait_for_answer(const server_client_request_t* request)
+{
+    bool has_answer = request->wait_seconds > 0 ? wait_in_steps(request)
+                                                : esp_http_client_fetch_headers(s_client) >= 0;
+    return has_answer && server_client_connection_get_status() > 0;
+}
+
 void server_client_connection_set_server(const char* address, const char* token)
 {
+    // Waiting in steps gives a warning for every step.
+    esp_log_level_set("HTTP_CLIENT", ESP_LOG_ERROR);
+
     server_client_connection_close();
     strlcpy(s_address, address, sizeof(s_address));
     strlcpy(s_token, token, sizeof(s_token));
@@ -145,8 +178,7 @@ bool server_client_connection_send(const server_client_request_t* request)
     s_etag[0] = '\0';
 
     bool ok = esp_http_client_open(s_client, body_size) == ESP_OK && send_body(request) &&
-              esp_http_client_fetch_headers(s_client) >= 0 &&
-              server_client_connection_get_status() > 0;
+              wait_for_answer(request);
 
     // The next request uses the same connection, and must not get this header.
     if (request->header_name != NULL)
