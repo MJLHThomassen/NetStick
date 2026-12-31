@@ -244,7 +244,8 @@ async function fill(file, picture, extra) {
   picture.replaceChildren(await viewers[kind](file, await load(file), extra));
 }
 
-async function download(file) {
+/** Save a file on the computer or phone. */
+export async function download(file) {
   try {
     const url = URL.createObjectURL(await load(file));
     h("a", { href: url, download: file.name }).click();
@@ -256,24 +257,21 @@ async function download(file) {
 
 /**
  * Show a file.
- * @param server Address of the dashboard
- * @param buttons Extra buttons for the file
+ * @param title An element for the name
+ * @param buttons An element for the buttons
  * @returns The preview with its details
  */
-export function showDetails(file, server, buttons) {
+export function showDetails(file, title, buttons) {
   const picture = h("div", { class: "picture" }, "Loading…");
   const extra = h("div", { class: "stack" });
   fill(file, picture, extra).catch((error) => {
     picture.textContent = error.busy ? "The machine is saving something. Open the file again in a few seconds." : "This file can't be shown.";
   });
   return h("div", { class: "preview" }, picture, h("div", { class: "details stack" },
-    h("h2", {}, file.name),
+    title,
     extra,
-    h("div", { class: "row" },
-      h("button", { type: "button", onclick: () => download(file) }, "Download"),
-      !file.own && server && h("a", { class: "button", href: server }, "Open the server"),
-      buttons),
+    buttons,
     h("p", { class: "small" }, `${formatSize(file.size)}. `, file.own
       ? "This file is only on this stick. The server never changes it."
-      : "This file comes from the server. You can rename, move or delete it on the server.")));
+      : "This file is synced with the server. You can rename, move or delete it on the server.")));
 }

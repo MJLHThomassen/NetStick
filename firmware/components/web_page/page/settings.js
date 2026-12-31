@@ -125,7 +125,7 @@ let screenPanel; // made once, so a change in another form doesn't restart the p
 const values = {}; // texts that change while the page is open
 
 function draw() {
-  const serverLink = status.server && h("a", { class: "button", href: status.server }, "Open the server");
+  const serverLink = status.server && h("a", { class: "button", href: status.server, target: "_blank", rel: "noopener" }, "Open the server");
   for (const name of ["state", "synced", "machine", "uptime", "signal"]) values[name] = h("span");
   page.replaceChildren(
     h("div", { class: "stack" },

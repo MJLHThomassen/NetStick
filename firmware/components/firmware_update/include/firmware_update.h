@@ -18,6 +18,7 @@
 typedef enum firmware_update_state_e
 {
     FIRMWARE_UPDATE_NONE,     // there is no update
+    FIRMWARE_UPDATE_LOADING,  // the new firmware is being downloaded. This is not saved.
     FIRMWARE_UPDATE_READY,    // the new firmware is in the other slot, but not started yet
     FIRMWARE_UPDATE_CHECKING, // the new firmware runs, and checks if everything works
     FIRMWARE_UPDATE_FAILED,   // the old firmware started again
@@ -40,11 +41,17 @@ firmware_update_state_t firmware_update_get_state(void);
 /**
  * @brief Check if the stick is restarting with new firmware, or if new firmware checks itself.
  *
- * @param[out] version Gets the new version. Has room for SETTINGS_FIRMWARE_VERSION_SIZE bytes.
- *
  * @return true if the user should wait
  */
-bool firmware_update_is_busy(char* version);
+bool firmware_update_is_busy(void);
+
+/**
+ * @brief Get the version of the new firmware.
+ *
+ * @param[out] version Gets the version, or "" if there is no update. Has room for
+ *                     SETTINGS_FIRMWARE_VERSION_SIZE bytes.
+ */
+void firmware_update_get_version(char* version);
 
 /**
  * @brief Get the id of the task from the server that started this update.
@@ -60,6 +67,13 @@ void firmware_update_get_task(char* id);
  * @param[in] size Size of message. Use SETTINGS_FIRMWARE_ERROR_SIZE.
  */
 void firmware_update_get_error(char* message, size_t size);
+
+/**
+ * @brief Remember that the download starts. This forgets an older update that didn't start yet.
+ *
+ * @param[in] version The new version
+ */
+void firmware_update_set_loading(const char* version);
 
 /**
  * @brief Remember that the new firmware is in the other slot.

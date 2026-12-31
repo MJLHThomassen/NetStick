@@ -1,7 +1,8 @@
-// Why there are changes that are not on the drive yet.
+// Why there are changes that are not on the stick yet.
 #include <string.h>
 
 #include "screen_canvas.h"
+#include "screen_firmware.h"
 #include "screen_icon.h"
 #include "screen_page_draw.h"
 #include "screen_text.h"
@@ -77,6 +78,10 @@ void screen_page_draw_problem(const screen_state_t* state)
     if (state->sync == SYNC_STATE_WAITING)
     {
         draw_waiting();
+    }
+    else if (state->sync != SYNC_STATE_FAILED)
+    {
+        screen_firmware_draw_waiting(state, screen_canvas_is_upright());
     }
     else if (state->is_drive_full)
     {

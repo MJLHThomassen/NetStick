@@ -6,6 +6,7 @@ import { isRestarting } from "./restart.js";
 import { updateSends } from "./sends.js";
 import { updateSettings } from "./settings.js";
 import { showLocked, showPairing, showSetup } from "./setup.js";
+import "./theme.js";
 
 const REFRESH_TIME = 2000;
 const view = document.getElementById("view");

@@ -130,7 +130,7 @@ sync_firmware_result_t sync_firmware_download(const cJSON* task, const char** me
         return SYNC_FIRMWARE_FAILED;
     }
 
-    firmware_update_clear(); // the download overwrites an older update that didn't start yet
+    firmware_update_set_loading(image.version);
 
     // After a power cut, it can already be there.
     sync_firmware_result_t result =
@@ -146,7 +146,11 @@ sync_firmware_result_t sync_firmware_download(const cJSON* task, const char** me
     }
 
     const char* id = cJSON_GetStringValue(cJSON_GetObjectItem(task, "id"));
-    if (result == SYNC_FIRMWARE_READY && !firmware_update_set_ready(id, image.version))
+    if (result != SYNC_FIRMWARE_READY)
+    {
+        firmware_update_clear();
+    }
+    else if (!firmware_update_set_ready(id, image.version))
     {
         *message = "The stick can't save this.";
         return SYNC_FIRMWARE_FAILED;

@@ -135,15 +135,14 @@ firmware_update_state_t firmware_update_get_state(void)
     return s_state;
 }
 
-bool firmware_update_is_busy(char* version)
+bool firmware_update_is_busy(void)
 {
-    if (!s_is_restarting && s_state != FIRMWARE_UPDATE_CHECKING)
-    {
-        return false;
-    }
+    return s_is_restarting || s_state == FIRMWARE_UPDATE_CHECKING;
+}
 
+void firmware_update_get_version(char* version)
+{
     settings_read(SETTINGS_KEY_FIRMWARE_VERSION, version, SETTINGS_FIRMWARE_VERSION_SIZE);
-    return true;
 }
 
 void firmware_update_get_task(char* id)
@@ -158,6 +157,13 @@ void firmware_update_get_error(char* message, size_t size)
     {
         strlcpy(message, "The new firmware stopped before its check was done.", size);
     }
+}
+
+void firmware_update_set_loading(const char* version)
+{
+    firmware_update_clear();
+    settings_save(SETTINGS_KEY_FIRMWARE_VERSION, version);
+    s_state = FIRMWARE_UPDATE_LOADING;
 }
 
 bool firmware_update_set_ready(const char* id, const char* version)
