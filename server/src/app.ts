@@ -3,7 +3,6 @@ import { createReadStream, existsSync, readFileSync, rmSync } from "node:fs";
 import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
 import { Readable, Transform } from "node:stream";
-import { setTimeout as wait } from "node:timers/promises";
 import { TLSSocket } from "node:tls";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
@@ -28,10 +27,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_WAIT_SECONDS = 25;
 /** Open the page of a stick without a code if the stick doesn't answer within this time. */
 const OPEN_PAGE_MS = 5000;
-/** Tell a stick about the firmware that the server knows if GitHub doesn't answer within this time. */
-const FIRMWARE_CHECK_MS = 5000;
-/** A stick doesn't have the memory for a longer answer about new firmware. */
-const MAX_FIRMWARE_ANSWER_BYTES = 6 * 1024;
 const SESSION_COOKIE = "netstick_session";
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const MOCK_STICK = new URL("../dist-mock/mock-stick.mjs", import.meta.url);
@@ -167,7 +162,7 @@ export async function buildApp(
   const db = openDatabase(config.dataDir);
   const auth = new Auth(db, options.announceSetupCode);
   const library = new Library(db, config.dataDir);
-  const firmware = new Firmware(db, config.dataDir, config.firmwareUrl);
+  const firmware = new Firmware(db, config.firmwareUrl);
   const updates = new FirmwareUpdates(db);
   const sticks = new Sticks(db, library, firmware, updates, config.pollSeconds);
   const tasks = new StickTasks();
@@ -184,7 +179,6 @@ export async function buildApp(
     library.emptyTrash(Date.now() - 30 * DAY_MS);
     sticks.emptyTrash(Date.now() - DAY_MS);
     copies.clean();
-    firmware.clean(updates.inUse());
   };
   cleanTrash();
   /** Look for new firmware. Without internet everything else keeps working, so only log the error. */
@@ -445,7 +439,7 @@ export async function buildApp(
       signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/firmware", async (request, reply) => {
         const { id, device, newFirmware } = askable(idFrom(request.params.id));
         if (!newFirmware) throw new HttpError(409, "This stick already has the newest firmware.");
-        updates.start(id, await firmware.get(device!.updateBoard));
+        updates.start(id, firmware.build(device!.updateBoard));
         return reply.code(204).send();
       });
       signedIn.delete<{ Params: { id: string } }>("/api/sticks/:id/firmware", async (request, reply) => {
@@ -567,42 +561,6 @@ export async function buildApp(
         tasks.active(request.stickId);
       };
       return reply.send(countedStream(library.blobPath(file.sha256), start, onSent));
-    });
-
-    device.get("/api/device/firmware", async (request, reply) => {
-      await Promise.race([checkFirmware(), wait(FIRMWARE_CHECK_MS, undefined, { ref: false })]);
-      const { newFirmware } = sticks.get(request.stickId);
-      if (!newFirmware) return reply.code(204).send();
-      const { version, notes } = newFirmware;
-      // The oldest changes are at the end. Leave them out if the list is too long.
-      while (notes.length && Buffer.byteLength(JSON.stringify({ version, notes })) > MAX_FIRMWARE_ANSWER_BYTES) notes.pop();
-      return { version, notes };
-    });
-
-    // The user of a stick clicked Update on its own page.
-    device.post("/api/device/firmware", async (request, reply) => {
-      const id = request.stickId;
-      const { device: about, newFirmware } = sticks.get(id);
-      if (!newFirmware || newFirmware.version !== body(request).version) {
-        throw new HttpError(409, "This firmware isn't the newest anymore. Reload the page.");
-      }
-      if (!updates.isBusy(id)) {
-        const build = await firmware.get(about!.updateBoard);
-        // Somebody can click Update in the dashboard during the download.
-        if (!updates.isBusy(id)) updates.start(id, build);
-      }
-      return reply.code(204).send();
-    });
-
-    device.get<{ Params: { sha256: string } }>("/api/device/firmware/:sha256", async (request, reply) => {
-      const id = request.stickId;
-      const { sha256, size } = updates.build(id, request.params.sha256);
-      let bytesDone = startSending(request, reply, size);
-      const onSent = (bytes: number) => {
-        updates.setBytesDone(id, (bytesDone += bytes));
-        tasks.active(id);
-      };
-      return reply.send(countedStream(firmware.path(sha256), bytesDone, onSent));
     });
 
     device.post("/api/device/progress", async (request, reply) => {

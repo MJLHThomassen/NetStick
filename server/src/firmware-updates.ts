@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { HttpError } from "./errors.ts";
-import { type Build, isNewer } from "./firmware.ts";
+import type { Build } from "./firmware.ts";
 import type { Task } from "./stick-tasks.ts";
 import type { FirmwareUpdate } from "./types.ts";
+import { isNewer } from "./versions.ts";
 
 /** A stick should be back within this time after it restarts with new firmware. */
 const RESTART_MS = 5 * 60 * 1000;
@@ -61,13 +62,13 @@ export class FirmwareUpdates {
   }
 
   /** Check if an update is going on. */
-  isBusy(stickId: number): boolean {
+  #isBusy(stickId: number): boolean {
     const update = this.#get(stickId);
     return update !== null && update.state !== "failed";
   }
 
   start(stickId: number, build: Build): void {
-    if (this.isBusy(stickId)) throw new HttpError(409, "The stick is already updating.");
+    if (this.#isBusy(stickId)) throw new HttpError(409, "The stick is already updating.");
     this.#bytesDone.delete(stickId);
     this.#save(stickId, { ...build, id: randomBytes(8).toString("hex"), state: "copying", error: null, at: Date.now() });
   }
@@ -88,23 +89,12 @@ export class FirmwareUpdates {
     return [{ id, type: "install-firmware", version, size, sha256, signature }];
   }
 
-  /** Find the firmware that a stick may download. */
-  build(stickId: number, sha256: string): Build {
-    const update = this.#get(stickId);
-    if (!update || update.sha256 !== sha256) throw new HttpError(404, "This firmware isn't for this stick.");
-    return update;
-  }
-
-  setBytesDone(stickId: number, bytes: number): void {
-    this.#bytesDone.set(stickId, bytes);
-  }
-
   /** Save how much of the firmware a stick downloaded. */
   setProgress(stickId: number, taskId: string, bytes: number | null): void {
     const { state, size } = this.#withTask(stickId, taskId);
     if (state !== "copying") throw new HttpError(404, "This isn't needed anymore.");
     if (bytes === null || bytes > size) throw new HttpError(400, "The progress is not valid.");
-    this.setBytesDone(stickId, bytes);
+    this.#bytesDone.set(stickId, bytes);
   }
 
   /** Check if a task is a firmware update. */
@@ -134,13 +124,5 @@ export class FirmwareUpdates {
     else if (update.state === "restarting") {
       this.#setState(stickId, update, "failed", "The update was interrupted. The stick uses the old firmware again.");
     }
-  }
-
-  /** Get the SHA-256 of all firmware that sticks still need. */
-  inUse(): string[] {
-    return this.#db
-      .prepare("SELECT firmware_update FROM sticks WHERE firmware_update IS NOT NULL")
-      .all()
-      .map((row) => (JSON.parse(String(row.firmware_update)) as SavedUpdate).sha256);
   }
 }

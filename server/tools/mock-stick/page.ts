@@ -204,7 +204,7 @@ export class StickPage {
     "POST /api/firmware/update": ({ json }) => {
       const version = this.#stick.availableFirmware?.version;
       if (!version || version !== json.version) throw new PageError(409, "There is another version now. Try again.");
-      void this.#stick.startUpdate(version);
+      void this.#stick.startUpdate();
       return {};
     },
     "GET /api/screen/picture": ({ url, response }) => {
