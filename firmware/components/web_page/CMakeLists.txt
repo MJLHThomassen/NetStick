@@ -34,7 +34,7 @@ idf_component_register(
         sync
         usb_drive
 
-    EMBED_TXTFILES
+    EMBED_FILES
         "page/index.html"
         "page/style.css"
         "page/api.js"
@@ -44,10 +44,14 @@ idf_component_register(
         "page/designs.js"
         "page/dom.js"
         "page/files.js"
+        "page/icons.js"
         "page/preview.js"
         "page/restart.js"
         "page/screen.js"
         "page/settings.js"
         "page/setup.js"
         "page/tree.js"
+        "page/fonts/barlow-condensed-bold.woff2"
+        "page/fonts/barlow-regular.woff2"
+        "page/fonts/barlow-semibold.woff2"
 )

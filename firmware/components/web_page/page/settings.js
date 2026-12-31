@@ -1,6 +1,8 @@
 // The page with the settings of the stick.
 import { getKeyLink, getNetworks, reconnectDrive, saveHostname, savePairing, saveSetup, syncNow } from "./api.js";
+import { makeServerState } from "./cards.js";
 import { field, formatTime, h, toast } from "./dom.js";
+import { icon } from "./icons.js";
 import { showRestart } from "./restart.js";
 import { makeScreenFields } from "./screen.js";
 
@@ -10,7 +12,7 @@ let open = ""; // the form that is open: "wifi", "server" or "hostname"
 
 const row = (name, value, ...more) => h("div", {}, h("dt", {}, name), h("dd", {}, value), more);
 const button = (text, onclick) => h("button", { type: "button", onclick }, text);
-const panel = (title, rows, form) => h("section", { class: "card panel" }, h("h2", {}, title), h("dl", {}, rows), form);
+const panel = (name, title, rows, form) => h("section", { class: "card panel stack" }, h("h2", {}, icon(name, 24), title), h("dl", {}, rows), form);
 
 const signal = (rssi) => (rssi >= -60 ? "Good" : rssi >= -72 ? "Fair" : "Weak");
 
@@ -44,7 +46,7 @@ export function passwordField() {
   });
   const line = h("div", { class: "row" }, input, toggle);
   line.style.flexWrap = "nowrap";
-  return { input, element: h("div", { class: "field stack" }, h("label", { for: "wifi-password" }, h("strong", {}, "Password")), line) };
+  return { input, element: h("div", { class: "field" }, h("label", { for: "wifi-password" }, "Password"), line) };
 }
 
 /** @returns The fields for the server address and the pairing code */
@@ -128,13 +130,13 @@ function draw() {
   for (const name of ["state", "synced", "machine", "uptime", "signal"]) values[name] = h("span");
   page.replaceChildren(
     h("div", { class: "stack" },
-      panel("Wi-Fi", [row("Network", status.ssid, button("Change", toggle("wifi"))), row("Signal", values.signal)], open === "wifi" && wifiForm()),
-      panel("Server", [
+      panel("wifi", "Wi-Fi", [row("Network", status.ssid, button("Change", toggle("wifi"))), row("Signal", values.signal)], open === "wifi" && wifiForm()),
+      panel("server", "Server", [
         row("Address", status.server || "None", button("Change", toggle("server"))),
         row("State", values.state),
         row("Last synced", values.synced, button("Sync now", ask(syncNow, "The stick asks the server for changes."))),
       ], open === "server" && serverForm())),
-    h("div", { class: "stack" }, panel("This stick", [
+    h("div", { class: "stack" }, panel("usb", "This stick", [
       row("Name", status.name || "None", serverLink),
       row("Address", [status.hostname + ".local", h("br"), status.ip], button("Change", toggle("hostname"))),
       row("Drive", status.storage),
@@ -143,12 +145,12 @@ function draw() {
       row("Firmware", status.firmware),
       row("On for", values.uptime),
     ], open === "hostname" && hostnameForm()),
-    status.screen && h("section", { class: "card panel" }, h("h2", {}, "Screen"), makeScreenFields(status.screen))));
+    status.screen && h("section", { class: "card panel stack" }, h("h2", {}, icon("screen", 24), "Screen"), makeScreenFields(status.screen))));
   fillValues();
 }
 
 function fillValues() {
-  values.state.textContent = status.message;
+  values.state.replaceChildren(makeServerState(status));
   values.synced.textContent = status.synced < 0 ? "Not since the stick started" : status.synced < 60 ? "Just now" : formatTime(status.synced) + " ago";
   values.machine.textContent = !status.machine ? "Not connected" : status.driveInUse ? "Using the drive" : "Connected";
   values.uptime.textContent = formatTime(status.uptime);
