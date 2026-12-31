@@ -28,7 +28,7 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 - See which other files are on a stick, open them, and put them on the server with one click.
 - Change the name, address and screen of a stick from the dashboard.
 - Open the page of a stick from the dashboard, without pressing the button on the stick.
-- Update the firmware of a stick over Wi-Fi with one click, or download the newest firmware to install it with the cable.
+- Update the firmware of a stick over Wi-Fi with one click, or flash it via USB from the dashboard.
 - Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
 
 ## Install
@@ -70,13 +70,20 @@ Set these as environment variables in Portainer, or in a `.env` file next to `do
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `NETSTICK_PUBLISH` | `8080` | Port on your server |
+| `NETSTICK_PUBLISH_HTTPS` | `8443` | Port for https on your server. Change it if another program uses port 8443 |
 | `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 | `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
 
+### Flash a stick via USB
+
+Choose **Sticks** and **Flash via USB** in the dashboard, on a computer in Chrome, Edge or Firefox.
+
+Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:8443`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
+
 ### Use it over the internet
 
-Don't open port 8080 to the internet, because the connection is not encrypted. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
+Don't open port 8080 or 8443 to the internet. Port 8080 is not encrypted, and browsers can't check the certificate of port 8443. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
 
 ### Backup
 
@@ -138,4 +145,4 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The embroidery previews come from [Embroidery Connect](https://github.com/deantonious/embroidery-connect) and the text editor is [CodeMirror](https://codemirror.net), see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+MIT, see [LICENSE](LICENSE). The embroidery previews come from [Embroidery Connect](https://github.com/deantonious/embroidery-connect), the text editor is [CodeMirror](https://codemirror.net), and [esptool-js](https://github.com/espressif/esptool-js) flashes the sticks, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -11,11 +11,12 @@ const sha256 = (data: Buffer): string => createHash("sha256").update(data).diges
  * @returns The address of the list, and the firmware of a version
  */
 export async function startReleases(versions: Record<string, string>, board = "t_dongle_s3", size = 300_000, port = 0) {
-  const firmwareOf = (version: string) => Buffer.alloc(size, version);
+  // Firmware for an ESP32 starts with this byte.
+  const firmwareOf = (version: string) => Buffer.concat([Buffer.from([0xe9]), Buffer.alloc(size - 1, version)]);
   let isDown = false;
   let origin = "";
   const server: Server = createServer((request, response) => {
-    const [, version, file] = request.url!.split("/");
+    const [, version, file = ""] = request.url!.split("/");
     if (isDown) return response.writeHead(503).end();
     if (!version) {
       const releases = Object.entries(versions).map(([version, body]) => ({
@@ -25,7 +26,7 @@ export async function startReleases(versions: Record<string, string>, board = "t
       return response.end(JSON.stringify([{ tag_name: "v9.9.9", assets: [] }, ...releases]));
     }
     const data = firmwareOf(version);
-    if (file === "update.bin") return response.end(data);
+    if (file.endsWith(".bin")) return response.end(data);
     const build = { file: "update.bin", size, sha256: sha256(data), signature: "c2lnbmVk" };
     return response.end(JSON.stringify({ version, boards: { [board]: build } }));
   });

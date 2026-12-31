@@ -1,6 +1,6 @@
 {
   "name": "netstick-server",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "private": true,
   "description": "NetStick server: file library, dashboard and sync API for NetStick USB sticks",
   "license": "MIT",
@@ -20,15 +20,18 @@
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
     "@fastify/static": "^11.0.0",
-    "fastify": "^5.12.10"
+    "fastify": "^5.12.10",
+    "selfsigned": "^5.5.0"
   },
   "devDependencies": {
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
     "@types/node": "^22.20.8",
+    "@types/w3c-web-serial": "^1.0.9",
     "@vitejs/plugin-vue": "^6.1.2",
     "@yowasp/clang": "^22.0.0-git20695-13",
     "codemirror": "^6.0.2",
+    "esptool-js": "^0.8.1",
     "qrcode-generator": "^2.0.4",
     "typescript": "^6.0.3",
     "vite": "^8.4.6",

@@ -19,7 +19,9 @@ The drive is small on boards with 4 MB, because the flash has to fit the firmwar
 
 ## Put it on a board
 
-You need the file `netstick-<board>.bin`. Get it from the latest firmware release under [Releases](https://github.com/MJLHThomassen/NetStick/releases). GitHub also makes one for every change: open the latest run of the [Firmware workflow](https://github.com/MJLHThomassen/NetStick/actions/workflows/firmware.yml) and download it under **Artifacts**.
+The easiest way is the NetStick dashboard: choose **Sticks** and **Flash via USB**. See [Flash a stick via USB](../README.md#flash-a-stick-via-usb).
+
+You can also do it without a server. You need the file `netstick-<board>.bin`. Get it from the latest firmware release under [Releases](https://github.com/MJLHThomassen/NetStick/releases). GitHub also makes one for every change: open the latest run of the [Firmware workflow](https://github.com/MJLHThomassen/NetStick/actions/workflows/firmware.yml) and download it under **Artifacts**.
 
 1. Hold the BOOT button while you plug the board into your PC. On the T-Dongle-S3 this is the only button.
 2. Open [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge. Choose **Connect** and select the board.

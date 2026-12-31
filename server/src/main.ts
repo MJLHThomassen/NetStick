@@ -1,5 +1,6 @@
 import { buildApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
+import { startHttps } from "./https.ts";
 
 const config = loadConfig();
 const app = await buildApp(config, {
@@ -15,5 +16,9 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 
 await app.listen({ port: config.port, host: config.host });
 console.log(`NetStick is listening on port ${config.port}`);
+if (config.httpsPort) {
+  await startHttps(app, config.dataDir, config.httpsPort, config.host);
+  console.log(`NetStick is listening on port ${config.httpsPort} for https`);
+}
 // Print the setup code if there is no password yet.
 await app.inject("/api/session");

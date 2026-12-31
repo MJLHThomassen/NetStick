@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
+import { request as httpsRequest } from "node:https";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -12,6 +14,7 @@ import { buildApp } from "../src/app.ts";
 import { openDatabase } from "../src/db.ts";
 import { FirmwareUpdates } from "../src/firmware-updates.ts";
 import { Firmware, isNewer } from "../src/firmware.ts";
+import { getCertificate, startHttps } from "../src/https.ts";
 import { Library } from "../src/library.ts";
 import { Sticks } from "../src/sticks.ts";
 import { loadAssets } from "../tools/mock-stick/assets.ts";
@@ -40,7 +43,7 @@ async function startServer(options: { signIn?: boolean; maxUploadBytes?: number;
   const dataDir = tempDir();
   let setupCode = "";
   const app = await buildApp(
-    { port: 0, host: "127.0.0.1", dataDir, maxUploadBytes: options.maxUploadBytes ?? 1 << 20, trustProxyHops: 0, pollSeconds: 30, firmwareUrl: options.firmwareUrl ?? "" },
+    { port: 0, httpsPort: 0, publicHttpsPort: 8443, host: "127.0.0.1", dataDir, maxUploadBytes: options.maxUploadBytes ?? 1 << 20, trustProxyHops: 0, pollSeconds: 30, firmwareUrl: options.firmwareUrl ?? "" },
     { announceSetupCode: (code) => (setupCode = code) },
   );
   cleanups.push(() => app.close());
@@ -979,9 +982,57 @@ test("download the newest firmware for the cable", async () => {
   const { cable } = (await s.call("GET", "/api/firmware")).json;
   assert.equal(cable.version, "0.3.0");
   assert.deepEqual(cable.files.map((file: { board: string }) => file.board), ["t_dongle_s3", "generic_8mb"]);
+  assert.equal((await s.call("GET", "/api/firmware/t_dongle_s3")).text, s.releases.firmwareOf("0.3.0").toString());
+  assert.equal((await s.call("GET", "/api/firmware/s3_zero")).status, 404);
+  assert.equal((await s.call("GET", "/api/firmware/t_dongle_s3", undefined, { cookie: "" })).status, 401);
+  s.releases.setDown(true);
+  assert.equal((await s.call("GET", "/api/firmware/t_dongle_s3")).status, 502);
 
   const without = await startServer();
-  assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null });
+  assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null, httpsPort: 8443 });
+});
+
+test("use the dashboard over https", async () => {
+  const dataDir = tempDir();
+  const certificate = await getCertificate(dataDir);
+  assert.deepEqual(await getCertificate(dataDir), certificate);
+  assert.equal(statSync(join(dataDir, "https.pem")).mode & 0o777, 0o600);
+
+  let code = "";
+  const app = await buildApp(
+    { port: 0, httpsPort: 0, publicHttpsPort: 0, host: "127.0.0.1", dataDir, maxUploadBytes: 1 << 20, trustProxyHops: 1, pollSeconds: 30, firmwareUrl: "" },
+    { announceSetupCode: (value) => (code = value) },
+  );
+  cleanups.push(() => app.close());
+  const httpUrl = await app.listen({ port: 0, host: "127.0.0.1" });
+  const server = await startHttps(app, dataDir, 0, "127.0.0.1");
+  cleanups.push(() => void server.close());
+
+  await fetch(`${httpUrl}/api/session`);
+  const setCookie = await new Promise<string>((resolve, reject) => {
+    const { port } = server.address() as AddressInfo;
+    // The certificate has no name of a server in it, so only check that it is ours.
+    const options = { port, path: "/api/setup", method: "POST", agent: false, ca: certificate.cert, checkServerIdentity: () => undefined };
+    const sent = httpsRequest(options, (response) => {
+      response.resume();
+      resolve(String(response.headers["set-cookie"]));
+    });
+    sent.on("error", reject);
+    sent.setHeader("X-NetStick", "1").setHeader("Content-Type", "application/json");
+    sent.end(JSON.stringify({ code, password: PASSWORD }));
+  });
+  // The http address uses the same cookie, so it can't be "secure".
+  assert.match(setCookie, /netstick_session=/);
+  assert.doesNotMatch(setCookie, /Secure/);
+  const session = await fetch(`${httpUrl}/api/session`, { headers: { cookie: setCookie.split(";")[0]! } });
+  assert.equal(((await session.json()) as { signedIn: boolean }).signedIn, true);
+
+  const login = await fetch(`${httpUrl}/api/login`, {
+    method: "POST",
+    headers: { "x-netstick": "1", "content-type": "application/json", "x-forwarded-proto": "https" },
+    body: JSON.stringify({ password: PASSWORD }),
+  });
+  assert.match(login.headers.get("set-cookie")!, /Secure/);
 });
 
 test("let a stick ask for new firmware and start the update", async (t) => {

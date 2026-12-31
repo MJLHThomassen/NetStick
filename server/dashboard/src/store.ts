@@ -254,9 +254,13 @@ export const INSTALL_HELP = `${GITHUB}/blob/main/firmware/README.md#put-it-on-a-
 
 /** The newest firmware to install with the cable, or null if there is none. */
 export const cableFirmware = shallowRef<CableFirmware | null>(null);
+/** The port of the server for https, or null if it has none. */
+export const httpsPort = shallowRef<number | null>(null);
 
 export async function loadCableFirmware(): Promise<void> {
-  cableFirmware.value = (await api<{ cable: CableFirmware | null }>("GET", "/api/firmware")).cable;
+  const answer = await api<{ cable: CableFirmware | null; httpsPort: number | null }>("GET", "/api/firmware");
+  cableFirmware.value = answer.cable;
+  httpsPort.value = answer.httpsPort;
 }
 
 /** Check if the firmware of a stick can be updated now. */
