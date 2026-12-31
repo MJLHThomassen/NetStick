@@ -68,6 +68,10 @@ export const getScreenPicture = async (name, isUpright) =>
   (await send(`/api/screen/picture?page=${name}&upright=${isUpright ? 1 : 0}`)).arrayBuffer();
 export const syncNow = () => post("/api/sync");
 export const sendToServer = (path, replace) => post("/api/send", { path, replace });
+export const checkFirmware = () => post("/api/firmware/check");
+/** @returns The new firmware as { version, notes }. The notes have a version and a text. */
+export const getFirmware = async () => (await send("/api/firmware")).json();
+export const updateFirmware = (version) => post("/api/firmware/update", { version });
 export const reconnectDrive = () => post("/api/reconnect");
 export const makeFolder = (path) => post("/api/folder", { path });
 export const movePath = (from, to) => post("/api/move", { from, to });

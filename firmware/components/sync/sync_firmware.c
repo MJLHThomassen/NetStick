@@ -13,6 +13,7 @@
 #include "server_client.h"
 #include "storage.h"
 #include "sync.h"
+#include "sync_new_firmware_task.h"
 #include "sync_task_answer.h"
 #include "usb_drive.h"
 
@@ -214,6 +215,7 @@ static void report_failure(const char* id)
     int status = sync_task_answer_send(id, message);
     if (status != SERVER_CLIENT_NO_ANSWER)
     {
+        sync_new_firmware_set_error(message);
         firmware_update_clear();
     }
 }

@@ -15,6 +15,7 @@ static const draw_function_t DRAW_FUNCTIONS[SCREEN_PAGE_COUNT] = {
     [SCREEN_PAGE_FILE] = screen_page_draw_file,
     [SCREEN_PAGE_OPEN] = screen_page_draw_open,
     [SCREEN_PAGE_NAME] = screen_page_draw_name,
+    [SCREEN_PAGE_FIRMWARE] = screen_page_draw_firmware,
 };
 
 bool screen_page_is_useful(screen_page_t page, const screen_state_t* state)
@@ -41,6 +42,9 @@ bool screen_page_is_useful(screen_page_t page, const screen_state_t* state)
 
         case SCREEN_PAGE_OPEN:
             return state->ip[0] != '\0';
+
+        case SCREEN_PAGE_FIRMWARE:
+            return state->is_firmware_available;
 
         default:
             return true;

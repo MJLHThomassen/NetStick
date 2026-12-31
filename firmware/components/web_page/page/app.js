@@ -1,6 +1,7 @@
 // Starts the page. It asks the stick for its status every 2 seconds and shows the right screen.
 import { askAccess, getStatus } from "./api.js";
 import { h, toast } from "./dom.js";
+import { loadFirmware } from "./firmware.js";
 import { clearFiles, updateFiles } from "./files.js";
 import { isRestarting } from "./restart.js";
 import { updateSends } from "./sends.js";
@@ -46,6 +47,7 @@ async function showStatus(status) {
     if (name === "settings") updateSettings(view, status);
     else await updateFiles(view, status);
     await updateSends(status);
+    await loadFirmware(status);
   }
 }
 

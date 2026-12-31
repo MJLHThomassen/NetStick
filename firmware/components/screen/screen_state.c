@@ -6,6 +6,7 @@
 #include "firmware_update_image.h"
 #include "storage.h"
 #include "storage_files.h"
+#include "sync_new_firmware.h"
 #include "usb_drive.h"
 
 /**
@@ -72,6 +73,15 @@ static void read_firmware(screen_state_t* state)
     state->is_firmware_waiting = update == FIRMWARE_UPDATE_READY;
     state->firmware_percent = firmware_update_image_get_percent();
     firmware_update_get_version(state->firmware_version);
+
+    sync_new_firmware_t new_firmware;
+    sync_new_firmware_get(&new_firmware);
+    state->is_firmware_available =
+        update == FIRMWARE_UPDATE_NONE && new_firmware.version[0] != '\0';
+    if (state->is_firmware_available)
+    {
+        strlcpy(state->firmware_version, new_firmware.version, sizeof(state->firmware_version));
+    }
 }
 
 void screen_state_read(screen_state_t* state)

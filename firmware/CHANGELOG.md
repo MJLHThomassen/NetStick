@@ -2,6 +2,13 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.9.6
+
+- The stick looks for new firmware by itself, and its page asks if you want to update
+- The screen shows when there is new firmware
+- Light and dark mode can follow your phone or computer
+- Messages are at the top of the page
+
 ## 0.9.5
 
 - The page of the stick has a button for light and dark mode

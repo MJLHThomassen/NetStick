@@ -2,6 +2,7 @@
 import { getKeyLink, getNetworks, reconnectDrive, saveHostname, savePairing, saveSetup, syncNow } from "./api.js";
 import { makeServerState } from "./cards.js";
 import { field, formatSignal, formatTime, h, toast } from "./dom.js";
+import { canUpdate, getUpdateText, startUpdate } from "./firmware.js";
 import { icon } from "./icons.js";
 import { showRestart } from "./restart.js";
 import { makeScreenPanel } from "./screen.js";
@@ -127,6 +128,7 @@ const values = {}; // texts that change while the page is open
 function draw() {
   const serverLink = status.server && h("a", { class: "button", href: status.server, target: "_blank", rel: "noopener" }, "Open the server");
   for (const name of ["state", "synced", "machine", "uptime", "signal"]) values[name] = h("span");
+  values.update = h("div", { class: "small" });
   page.replaceChildren(
     h("div", { class: "stack" },
       panel("wifi", "Wi-Fi", [row("Network", status.ssid, button("Change", toggle("wifi"))), row("Signal", values.signal)], open === "wifi" && wifiForm()),
@@ -141,7 +143,7 @@ function draw() {
       row("Drive", status.storage),
       row("USB Host", values.machine, button("Reconnect the drive", ask(reconnectDrive, "The machine reads the drive again."))),
       row("Board", status.board),
-      row("Firmware", status.firmware),
+      row("Firmware", [status.firmware, values.update], canUpdate(status) && h("button", { type: "button", class: "main", onclick: () => startUpdate(status, draw) }, "Update")),
       row("On for", values.uptime),
     ], open === "hostname" && hostnameForm()),
     status.screen && (screenPanel ||= makeScreenPanel(status.screen)));
@@ -154,13 +156,14 @@ function fillValues() {
   values.machine.textContent = !status.machine ? "Not connected" : status.driveInUse ? "Using the drive" : "Connected";
   values.uptime.textContent = formatTime(status.uptime);
   values.signal.textContent = formatSignal(status.rssi);
+  values.update.textContent = getUpdateText(status);
 }
 
 /** Show the settings. An open form is kept. */
 export function updateSettings(view, newStatus) {
   const before = status;
   status = newStatus;
-  const changed = !before || ["server", "ssid", "name", "ip", "hostname"].some((key) => before[key] !== status[key]);
+  const changed = !before || ["server", "ssid", "name", "ip", "hostname"].some((key) => before[key] !== status[key]) || canUpdate(before) !== canUpdate(status);
   if (view.firstChild !== page) screenPanel = null;
   if (view.firstChild !== page || (changed && !open)) draw();
   else fillValues();

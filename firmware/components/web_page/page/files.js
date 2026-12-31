@@ -3,6 +3,7 @@ import { deletePath, getFiles, makeFolder, movePath, uploadFile } from "./api.js
 import { change, changeNow, isPending, listen, sendHeld } from "./changes.js";
 import { makeBanner, makeTiles } from "./cards.js";
 import { formatSize, h, iconButton, toast } from "./dom.js";
+import { makeFirmwareBanner } from "./firmware.js";
 import { icon } from "./icons.js";
 import { download, showDetails, thumbnail } from "./preview.js";
 import { addSends, getSendQuestion, getSendText, onSend } from "./sends.js";
@@ -27,7 +28,8 @@ const waiting = new Set(); // paths that the stick doesn't have yet
 
 // Parts of the page that change on their own.
 const tiles = h("div", { class: "tiles" });
-const top = h("div", { class: "stack" }, tiles);
+const messages = h("div", { class: "stack", hidden: true });
+const top = h("div", { class: "stack" }, messages, tiles);
 const list = h("div", { class: "card list" });
 const aside = h("aside", { class: "card", "aria-label": "Preview" });
 const tools = h("div", { class: "row tools" });
@@ -380,11 +382,24 @@ function drawTiles() {
   });
 }
 
+/** @returns The HTML of a message. Every icon has another id, so leave those out. */
+const getHtml = (message) => message.outerHTML.replace(/icon-\d+/g, "");
+
+let shownMessages = []; // the HTML of the messages on the page
+
+/** Draw the messages, but only if they changed. So an open "What's new" stays open. */
+function drawMessages() {
+  const next = [makeFirmwareBanner(status, drawTop), makeBanner(status, findConflict(), getSendQuestion())].filter(Boolean);
+  const html = next.map(getHtml);
+  messages.hidden = !next.length;
+  if (html.join() === shownMessages.join()) return;
+  shownMessages = html;
+  messages.replaceChildren(...next);
+}
+
 function drawTop() {
   drawTiles();
-  while (tiles.nextSibling) tiles.nextSibling.remove();
-  const message = makeBanner(status, findConflict(), getSendQuestion());
-  if (message) top.append(message);
+  drawMessages();
 }
 
 function drawAll() {

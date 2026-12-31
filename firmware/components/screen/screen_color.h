@@ -19,7 +19,7 @@ typedef uint32_t screen_color_t;
 #define SCREEN_COLOR_GREEN  0x46D38C // works
 #define SCREEN_COLOR_ORANGE 0xFF9F1C // the stick is busy, or keeps trying
 #define SCREEN_COLOR_RED    0xFF6258 // the user may have to do something
-#define SCREEN_COLOR_PURPLE 0xC88CFF // no server yet
+#define SCREEN_COLOR_PURPLE 0xC88CFF // no server yet, or new firmware
 
 #define SCREEN_COLOR_BLUE   0x5C96FF // Wi-Fi
 #define SCREEN_COLOR_TEAL   0x38CDC8 // the server

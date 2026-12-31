@@ -14,6 +14,7 @@ idf_component_register(
         "sync_missing.c"
         "sync_move.c"
         "sync_move_folder.c"
+        "sync_new_firmware.c"
         "sync_own_change.c"
         "sync_own_files.c"
         "sync_own_files_writer.c"

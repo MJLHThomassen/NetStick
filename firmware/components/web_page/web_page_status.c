@@ -14,6 +14,7 @@
 #include "sync_own_change.h"
 #include "usb_drive.h"
 #include "web_page_access.h"
+#include "web_page_firmware.h"
 #include "web_page_json.h"
 #include "web_page_pairing.h"
 #include "web_page_screen.h"
@@ -163,6 +164,7 @@ esp_err_t web_page_status_handle_get(httpd_req_t* request)
         // The names of files are not for everyone.
         add_conflicts(json);
         web_page_send_add_status(json);
+        web_page_firmware_add_status(json);
     }
 
     return web_page_json_send(request, json);
