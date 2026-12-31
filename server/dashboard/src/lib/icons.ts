@@ -41,7 +41,6 @@ export const LINES = {
   play: "M8 5v14l11-7z",
   pause: "M9 5v14M15 5v14",
   "new-folder": "M3 18V6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM12 10v6M9 13h6",
-  upload: "M12 15V4M7 9l5-5 5 5M5 20h14",
   more: "M4.5 12h1M11.5 12h1M18.5 12h1",
   device: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 7.5h7.5M12 12h9M12 16.5h7.5",
   moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
