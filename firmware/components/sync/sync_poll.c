@@ -154,7 +154,6 @@ static void handle_failure(const char* revision, const char* message, bool needs
  */
 static void update_drive(const char* revision)
 {
-    sync_state_set_progress(0, 0);
     sync_state_set_download_count(0);
     sync_state_set_drive_full(false);
     sync_state_set(SYNC_STATE_UPDATING, "Updating");

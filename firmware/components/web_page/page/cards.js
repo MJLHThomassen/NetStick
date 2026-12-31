@@ -31,7 +31,7 @@ const getServerState = (status) => SERVER[status.state] || ["", "Connecting"];
 function serverTile(status) {
   const [look, text] = getServerState(status);
   const { done, total } = status.progress;
-  const line = status.state === "updating" && total ? `File ${done} of ${total}`
+  const line = status.state === "updating" && total ? `${done} of ${total} ${total === 1 ? "file" : "files"} copied`
     : status.synced >= 0 ? `Synced ${status.synced < 60 ? "just now" : formatTime(status.synced) + " ago"}` : "Not synced since the stick started";
   const address = status.server && h("a", { class: "small", href: status.server, target: "_blank", rel: "noopener", title: "Open the server" }, status.server.replace(/^https?:\/\//, ""));
   return tile(icon("server", 40), look, "Server", text, small(line), address);

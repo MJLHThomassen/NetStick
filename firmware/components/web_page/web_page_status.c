@@ -63,9 +63,10 @@ static void add_sync(cJSON* json)
     cJSON_AddStringToObject(json, "message", message);
     cJSON_AddNumberToObject(json, "synced", sync_get_seconds_since_sync());
 
+    // The same numbers as on the screen of the stick: only the files that it downloads.
     int done_count;
     int total_count;
-    sync_get_progress(&done_count, &total_count);
+    sync_get_download_progress(&done_count, &total_count);
     cJSON* progress = cJSON_AddObjectToObject(json, "progress");
     cJSON_AddNumberToObject(progress, "done", done_count);
     cJSON_AddNumberToObject(progress, "total", total_count);

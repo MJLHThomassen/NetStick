@@ -16,8 +16,6 @@ static const char* TAG = "sync_state";
 
 static volatile sync_state_t s_state = SYNC_STATE_CONNECTING;
 static char s_message[SYNC_MESSAGE_SIZE];
-static volatile int s_done_count;
-static volatile int s_total_count;
 static volatile int s_downloaded_count;
 static volatile int s_download_count;
 static volatile bool s_is_drive_full;
@@ -45,12 +43,6 @@ void sync_state_set(sync_state_t state, const char* format, ...)
     va_end(arguments);
 }
 
-void sync_state_set_progress(int done_count, int total_count)
-{
-    s_done_count = done_count;
-    s_total_count = total_count;
-}
-
 void sync_state_set_download_count(int total_count)
 {
     s_downloaded_count = 0;
@@ -70,12 +62,6 @@ void sync_state_set_drive_full(bool is_full)
 void sync_state_set_synced(void)
 {
     s_synced_at_us = esp_timer_get_time();
-}
-
-void sync_get_progress(int* done_count, int* total_count)
-{
-    *done_count = s_done_count;
-    *total_count = s_total_count;
 }
 
 void sync_get_download_progress(int* done_count, int* total_count)
