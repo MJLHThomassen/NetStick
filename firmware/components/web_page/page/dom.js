@@ -41,6 +41,15 @@ export function formatSize(bytes) {
 
 const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
 
+/** @returns For example "-58 dBm, good" */
+export function formatSignal(rssi) {
+  if (!rssi) return "Unknown";
+  return `${rssi} dBm, ` + ["weak", "fair", "good"][getSignalArcs(rssi) - 1];
+}
+
+/** @returns The arcs in the Wi-Fi icon, from 1 (weak) to 3 (good). The screen of the stick uses the same limits. */
+export const getSignalArcs = (rssi) => (rssi >= -60 ? 3 : rssi >= -72 ? 2 : 1);
+
 /** @returns For example "3 days, 4 hours" */
 export function formatTime(seconds) {
   const minutes = Math.floor(seconds / 60), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);

@@ -44,3 +44,13 @@ export function icon(name, size = 20) {
   for (const [key, value] of Object.entries({ width: size, height: size, "aria-hidden": true })) svg.setAttribute(key, value);
   return svg;
 }
+
+/**
+ * Make the Wi-Fi icon.
+ * @param arcs How many arcs are bright, from 1 (weak) to 3 (good)
+ */
+export function wifiIcon(arcs, size) {
+  const svg = icon("wifi", size);
+  svg.querySelectorAll("mask path").forEach((arc, i) => i >= arcs && arc.setAttribute("opacity", 0.3));
+  return svg;
+}

@@ -1,7 +1,7 @@
 // The page with all files on the stick.
 import { deletePath, getFiles, makeFolder, movePath, uploadFile } from "./api.js";
 import { change, changeNow, isPending, listen, sendHeld } from "./changes.js";
-import { makeBanner, makeCards } from "./cards.js";
+import { makeBanner, makeTiles } from "./cards.js";
 import { formatSize, h, iconButton, toast } from "./dom.js";
 import { icon } from "./icons.js";
 import { showDetails, thumbnail } from "./preview.js";
@@ -23,7 +23,8 @@ const openFolders = new Set();
 const waiting = new Set(); // paths that the stick doesn't have yet
 
 // Parts of the page that change on their own.
-const top = h("div", { class: "stack" });
+const tiles = h("div", { class: "tiles" });
+const top = h("div", { class: "stack" }, tiles);
 const list = h("div", { class: "card list" });
 const aside = h("aside", { class: "card", "aria-label": "Preview" });
 const tools = h("div", { class: "row tools" });
@@ -305,8 +306,21 @@ function drawTools() {
   hint.hidden = !canChange() || matchMedia("(pointer: coarse)").matches;
 }
 
+/** Draw the tiles that changed. The others stay, so a link in them keeps the focus. */
+function drawTiles() {
+  const isSame = (a, b) => a.className === b.className && a.textContent === b.textContent;
+  makeTiles(status).forEach((tile, i) => {
+    const old = tiles.children[i];
+    if (!old) tiles.append(tile);
+    else if (!isSame(old, tile)) old.replaceWith(tile);
+  });
+}
+
 function drawTop() {
-  top.replaceChildren(makeCards(status), ...[makeBanner(status, findConflict())].filter(Boolean));
+  drawTiles();
+  while (tiles.nextSibling) tiles.nextSibling.remove();
+  const message = makeBanner(status, findConflict());
+  if (message) top.append(message);
 }
 
 function drawAll() {
