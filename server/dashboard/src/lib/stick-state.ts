@@ -25,3 +25,8 @@ export function stateOf({ paired, progress, error, upToDate, online, lastSeenAt,
   if (upToDate) return { type: null, icon: "usb", text };
   return { type: "warn", icon: "warning", text, help: "It gets the new files when it is back online." };
 }
+
+/** Check if this is a mock stick, a program on a computer. */
+export function isMock(stick: Stick): boolean {
+  return stick.board === "Simulated stick";
+}

@@ -13,6 +13,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY src ./src
+COPY tools ./tools
 COPY --from=build /app/dist ./dist
 RUN mkdir /data && chown node:node /data
 USER node

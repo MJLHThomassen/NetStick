@@ -110,7 +110,7 @@ test("private routes need a session", async () => {
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
     ["PUT", "/api/sticks/1/contents"], ["PUT", "/api/sticks/1/left-out"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
-    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["GET", "/api/firmware"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
+    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["GET", "/api/firmware"], ["GET", "/api/mock-stick"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
     ["GET", "/api/device/tasks"], ["POST", "/api/device/tasks/1"], ["POST", "/api/device/tasks/1/start"], ["GET", "/api/device/firmware/x"], ["POST", "/api/device/files?path=a"], ["POST", "/api/device/settings"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
     ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"], ["POST", "/api/device/progress"],
@@ -930,6 +930,14 @@ test("download the newest firmware for the cable", async () => {
 
   const without = await startServer();
   assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null });
+});
+
+test("download the mock stick", async () => {
+  const s = await startServer();
+  const { status, headers, text } = await s.call("GET", "/api/mock-stick");
+  assert.equal(status, 200);
+  assert.match(headers.get("content-disposition")!, /attachment; filename="mock-stick.ts"/);
+  assert.equal(text, readFileSync(new URL("../tools/sim-stick.ts", import.meta.url), "utf8"));
 });
 
 test("only the right stick can download firmware, also a part of it", async () => {
