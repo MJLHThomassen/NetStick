@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // A button that opens a list of folders. One click moves the item to that folder.
-import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef } from "vue";
+import { computed, shallowRef, useTemplateRef } from "vue";
+import { useMenu } from "../lib/menu.ts";
 import type { Item, Kind } from "../lib/tree.ts";
 import { move, tree } from "../store.ts";
 import IconButton from "./IconButton.vue";
 import ItemIcon from "./ItemIcon.vue";
 
 const props = defineProps<{ kind: Kind; item: Item }>();
-const open = shallowRef(false);
 const right = shallowRef(0);
 const tools = useTemplateRef("tools");
 const menu = useTemplateRef("menu");
+const { isOpen, toggle, hide, escape } = useMenu(tools);
 
 const places = computed(() => {
   const list: { id: number | null; name: string; depth: number }[] = [{ id: null, name: "Root", depth: 0 }];
@@ -27,31 +28,13 @@ const places = computed(() => {
 const here = computed(() => tree.value.parentOf(props.kind, props.item.id));
 
 async function show() {
-  if (open.value) return hide();
-  open.value = true;
   right.value = 0;
-  document.addEventListener("mousedown", hideOutside);
-  await nextTick();
+  await toggle();
+  if (!isOpen.value) return;
   // Keep the menu inside the page or dialog.
   const area = (tools.value!.closest("dialog") ?? document.body).getBoundingClientRect();
   const { left } = menu.value!.getBoundingClientRect();
   if (left < area.left + 12) right.value = left - area.left - 12;
-  menu.value!.querySelector<HTMLElement>("button:enabled")?.focus();
-}
-
-function hide() {
-  open.value = false;
-  document.removeEventListener("mousedown", hideOutside);
-}
-onBeforeUnmount(hide);
-
-function hideOutside(event: MouseEvent) {
-  if (!tools.value!.contains(event.target as Node)) hide();
-}
-
-function escape() {
-  hide();
-  tools.value!.querySelector("button")!.focus();
 }
 
 function choose(id: number | null) {
@@ -62,8 +45,8 @@ function choose(id: number | null) {
 
 <template>
   <span ref="tools" class="tools">
-    <IconButton icon="move" :label="`Move ${item.name}`" aria-haspopup="true" :aria-expanded="open" @click="show" />
-    <div v-if="open" ref="menu" class="menu" role="group" :aria-label="`Move ${item.name} to`" :style="{ right: `${right}px` }" @keydown.esc.prevent="escape">
+    <IconButton icon="move" :label="`Move ${item.name}`" aria-haspopup="true" :aria-expanded="isOpen" @click="show" />
+    <div v-if="isOpen" ref="menu" class="menu" role="group" :aria-label="`Move ${item.name} to`" :style="{ right: `${right}px` }" @keydown.esc.prevent="escape">
       <p class="small muted">Move to</p>
       <div class="places">
         <button
@@ -79,10 +62,5 @@ function choose(id: number | null) {
 </template>
 
 <style>
-.tools { position: relative; display: inline-flex; flex: none; }
-.menu { position: absolute; right: 0; top: 100%; z-index: 5; width: 260px; padding: var(--space-2); border: 1px solid var(--control); background: var(--surface); font: 400 16px/1.5 var(--font-text); }
-.menu p { margin: 4px 12px 6px; }
 .menu .places { max-height: 270px; overflow: auto; }
-.menu button { justify-content: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; background: none; font-weight: 400; text-align: left; overflow-wrap: anywhere; }
-.menu button:enabled:hover { background: var(--soft); }
 </style>

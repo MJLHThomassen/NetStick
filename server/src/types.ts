@@ -15,6 +15,14 @@ export interface LibraryFile {
   updatedAt: number;
 }
 
+/** The storage space of the server. */
+export interface ServerStorage {
+  totalBytes: number;
+  freeBytes: number;
+  /** How much your files use, including the deleted files that are still kept. */
+  fileBytes: number;
+}
+
 /** A choice of files and folders. `root` stands for all files that are not in a folder. */
 export interface Selection {
   root: boolean;

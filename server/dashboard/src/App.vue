@@ -4,6 +4,7 @@ import AccountMenu from "./components/AccountMenu.vue";
 import SiteNav from "./components/SiteNav.vue";
 import ToastMessage from "./components/ToastMessage.vue";
 import { messageOf } from "./lib/format.ts";
+import DeletedPage from "./pages/DeletedPage.vue";
 import LibraryPage from "./pages/LibraryPage.vue";
 import SignIn from "./pages/SignIn.vue";
 import StickFilesPage from "./pages/StickFilesPage.vue";
@@ -16,8 +17,9 @@ onMounted(() => start().catch((error) => (problem.value = messageOf(error))));
 
 <template>
   <header>
-    <img src="/icon.svg" alt="" width="28" height="28">
-    <h1>NetStick</h1>
+    <h1><a href="#library" class="logo" title="Go to the library" aria-label="NetStick, go to the library">
+      <img src="/icon.svg" alt="" width="28" height="28"><span>NetStick</span>
+    </a></h1>
     <template v-if="session.signedIn">
       <SiteNav />
       <span class="spacer"></span>
@@ -28,6 +30,7 @@ onMounted(() => start().catch((error) => (problem.value = messageOf(error))));
     <template v-if="session.signedIn">
       <StickFilesPage v-if="page.stick" :key="page.stick.id" :stick="page.stick" />
       <SticksPage v-else-if="page.name === 'sticks'" />
+      <DeletedPage v-else-if="page.name === 'deleted'" />
       <LibraryPage v-else :folder="page.folder" />
     </template>
     <SignIn v-else-if="session.signedIn === false" />
@@ -39,12 +42,14 @@ onMounted(() => start().catch((error) => (problem.value = messageOf(error))));
 
 <style>
 header { display: flex; align-items: center; gap: var(--space-3); min-height: 58px; padding: 0 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.logo { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-size); color: inherit; text-decoration: none; }
+.logo:hover { color: var(--accent); }
 main { max-width: 1200px; margin: 0 auto; padding: var(--space-5) 20px 60px; }
 footer { padding: 0 20px 24px; text-align: center; }
 
 @media (max-width: 560px) {
   header { gap: 6px; padding: 0 12px; }
-  header h1 { display: none; }
+  .logo span { display: none; }
   main { padding: var(--space-4) 12px 60px; }
 }
 </style>

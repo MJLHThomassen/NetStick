@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { reactive, shallowRef } from "vue";
+import { reactive, shallowRef, useTemplateRef } from "vue";
+import { useMenu } from "../lib/menu.ts";
 import { api, showToast, signOut } from "../store.ts";
-import BaseDialog from "./BaseDialog.vue";
 import FormDialog from "./FormDialog.vue";
+import LineIcon from "./LineIcon.vue";
 
-const open = shallowRef<"account" | "password" | null>(null);
+const area = useTemplateRef("area");
+const { isOpen, toggle, hide, escape } = useMenu(area);
+const changing = shallowRef(false);
 const passwords = reactive({ current: "", password: "" });
 
 function changePassword() {
   Object.assign(passwords, { current: "", password: "" });
-  open.value = "password";
+  hide();
+  changing.value = true;
 }
 
 async function savePassword() {
@@ -19,17 +23,16 @@ async function savePassword() {
 </script>
 
 <template>
-  <button type="button" class="quiet" @click="open = 'account'">Account</button>
-  <BaseDialog v-if="open === 'account'" label="Account" @close="open = null">
-    <h2>Account</h2>
-    <div class="row">
-      <button type="button" @click="changePassword">Change password</button>
-      <button type="button" @click="signOut">Sign out</button>
-      <span class="spacer"></span>
-      <button type="button" @click="open = null">Close</button>
+  <div ref="area" class="tools">
+    <button type="button" class="quiet account" title="Account" aria-label="Account" aria-haspopup="true" :aria-expanded="isOpen" @click="toggle">
+      <LineIcon name="account" /><span>Account</span><LineIcon name="open" />
+    </button>
+    <div v-if="isOpen" class="menu" role="group" aria-label="Account" @keydown.esc.prevent="escape">
+      <button type="button" @click="changePassword"><LineIcon name="password" />Change password</button>
+      <button type="button" @click="signOut"><LineIcon name="leave" />Sign out</button>
     </div>
-  </BaseDialog>
-  <FormDialog v-if="open === 'password'" title="Change password" action="Change" :save="savePassword" @close="open = null">
+  </div>
+  <FormDialog v-if="changing" title="Change password" action="Change" :save="savePassword" @close="changing = false">
     <label class="field">
       Current password
       <input v-model="passwords.current" type="password" autocomplete="current-password" required>
@@ -40,3 +43,14 @@ async function savePassword() {
     </label>
   </FormDialog>
 </template>
+
+<style>
+.account { padding: 6px 10px; }
+.account[aria-expanded=true] { background: var(--soft); }
+@media (max-width: 560px) {
+  .account { padding: 6px; gap: 4px; }
+}
+@media (max-width: 360px) {
+  .account span { display: none; }
+}
+</style>

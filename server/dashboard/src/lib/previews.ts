@@ -1,10 +1,20 @@
-// File previews. To support another file type, add a PreviewAddon to ADDONS.
+// File previews. The browser shows pictures, sound, video and PDF by itself, see media-types.ts.
+// To draw another type of file, add a PreviewAddon to ADDONS.
+import { mediaOf } from "../../../src/media-types.ts";
 import type { LibraryFile } from "../../../src/types.ts";
 import { embroidery } from "./designs.ts";
 
+/** A file to show. It can be in the library or on a stick. */
+export interface Source {
+  name: string;
+  size: number;
+  /** Is different if the contents are different. */
+  key: string;
+  url: string;
+}
+
 export interface Preview {
-  draw?: (canvas: HTMLCanvasElement) => void;
-  text?: string;
+  draw: (canvas: HTMLCanvasElement) => void;
   facts?: [label: string, value: string][];
   /** Colours to show under the preview, like "#ff0000". */
   colors?: string[];
@@ -20,61 +30,57 @@ export interface PreviewAddon {
   open: (name: string, blob: Blob) => Promise<Preview | null>;
 }
 
-const IMAGE_TYPES: Record<string, string> = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp",
-};
-const extension = (name: string): string => name.split(".").pop()!.toLowerCase();
+const ADDONS = [embroidery];
+const MAX_DRAW_BYTES = 20 * 1024 * 1024;
+/** Text files can be very long, so we only show the start. */
+const MAX_TEXT_BYTES = 64 * 1024;
 
-const images: PreviewAddon = {
-  matches: (name) => Object.hasOwn(IMAGE_TYPES, extension(name)),
-  async open(name, blob) {
-    const url = URL.createObjectURL(new Blob([blob], { type: IMAGE_TYPES[extension(name)] }));
-    try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      return {
-        draw(canvas) {
-          const scale = Math.min(canvas.width / image.width, canvas.height / image.height, 4);
-          const w = image.width * scale;
-          const h = image.height * scale;
-          canvas.getContext("2d")!.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-        },
-        facts: [["Picture size", `${image.width} × ${image.height} pixels`]],
-      };
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  },
-};
-
-const texts: PreviewAddon = {
-  matches: (name) => /\.(txt|csv|md|log|nc|gcode|ngc|tap)$/i.test(name),
-  open: async (_name, blob) => ({ text: await blob.slice(0, 20000).text() }),
-};
-
-const ADDONS = [embroidery, images, texts];
-const MAX_PREVIEW_BYTES = 20 * 1024 * 1024;
+export const sourceOf = (file: LibraryFile): Source =>
+  ({ name: file.name, size: file.size, key: file.sha256, url: `/api/files/${file.id}/content` });
+/** The address for the browser to show the file, and not download it. */
+export const viewUrl = (source: Source): string => `${source.url}?view`;
 
 const addonFor = (name: string): PreviewAddon | undefined => ADDONS.find((addon) => addon.matches(name));
+const isPicture = (name: string): boolean => mediaOf(name)?.kind === "image";
 
-export const canPreview = (file: LibraryFile): boolean =>
-  file.size > 0 && file.size <= MAX_PREVIEW_BYTES && addonFor(file.name) !== undefined;
+/** Check if we can draw a small picture of this file. */
+export const canDraw = ({ name, size }: Source): boolean =>
+  size > 0 && size <= MAX_DRAW_BYTES && (isPicture(name) || addonFor(name) !== undefined);
+
+/**
+ * Open a picture.
+ * @returns The preview, or null if the picture has no size, like some SVG files
+ */
+async function openPicture(source: Source): Promise<Preview | null> {
+  const image = new Image();
+  image.src = viewUrl(source);
+  await image.decode();
+  const { naturalWidth: width, naturalHeight: height } = image;
+  if (!width || !height) return null;
+  return {
+    draw(canvas) {
+      const scale = Math.min(canvas.width / width, canvas.height / height, 4);
+      canvas.getContext("2d")!
+        .drawImage(image, (canvas.width - width * scale) / 2, (canvas.height - height * scale) / 2, width * scale, height * scale);
+    },
+  };
+}
 
 const cache = new Map<string, Promise<Preview | null>>();
 
 /**
- * Open the preview of a file.
+ * Open a preview that we can draw.
  * @returns The preview, or null if the file can't be read
  */
-export function openPreview(file: LibraryFile): Promise<Preview | null> {
-  const key = `${file.sha256}.${extension(file.name)}`;
+export function openPreview(source: Source): Promise<Preview | null> {
+  const key = `${source.key}.${source.name.split(".").pop()!.toLowerCase()}`;
   const known = cache.get(key);
   if (known) return known;
   const work = (async () => {
-    const response = await fetch(`/api/files/${file.id}/content`);
+    if (isPicture(source.name)) return openPicture(source);
+    const response = await fetch(source.url);
     if (!response.ok) throw new Error("Couldn't fetch the file");
-    return addonFor(file.name)!.open(file.name, await response.blob());
+    return addonFor(source.name)!.open(source.name, await response.blob());
   })().catch(() => {
     cache.delete(key);
     return null;
@@ -82,4 +88,36 @@ export function openPreview(file: LibraryFile): Promise<Preview | null> {
   cache.set(key, work);
   if (cache.size > 200) cache.delete(cache.keys().next().value!);
   return work;
+}
+
+/**
+ * Turn the bytes of a file into text.
+ * @param isCut True if this is only the start of the file
+ * @returns The text, or null if it is not a text file
+ */
+export function textFrom(bytes: Uint8Array, isCut: boolean): string | null {
+  const isUtf16 = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff);
+  if (isUtf16) return new TextDecoder(bytes[0] === 0xff ? "utf-16le" : "utf-16be").decode(bytes);
+  if (bytes.includes(0)) return null;
+  try {
+    // With "stream" it is no problem if the last letter is cut in half.
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: isCut });
+  } catch {
+    // Old text files from Windows. Other files have many control characters.
+    const strange = bytes.filter((byte) => byte < 32 && ![9, 10, 12, 13, 27].includes(byte)).length;
+    return strange === 0 ? new TextDecoder("windows-1252").decode(bytes) : null;
+  }
+}
+
+/**
+ * Read the start of a text file.
+ * @returns The text and if there is more, or null if it is not a text file
+ */
+export async function openText(source: Source): Promise<{ text: string; more: boolean } | null> {
+  if (!source.size) return null;
+  const response = await fetch(source.url, { headers: { Range: `bytes=0-${MAX_TEXT_BYTES - 1}` } });
+  if (!response.ok) throw new Error("Couldn't fetch the file");
+  const more = source.size > MAX_TEXT_BYTES;
+  const text = textFrom(new Uint8Array(await response.arrayBuffer()), more);
+  return text === null ? null : { text, more };
 }

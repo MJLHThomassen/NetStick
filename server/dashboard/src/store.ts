@@ -1,6 +1,6 @@
 // The state of the dashboard, and the functions that change it.
 import { computed, reactive, readonly, shallowRef } from "vue";
-import type { Folder, LibraryFile, Selection, Stick } from "../../src/types.ts";
+import type { Folder, LibraryFile, Selection, ServerStorage, Stick } from "../../src/types.ts";
 import { messageOf } from "./lib/format.ts";
 import { toggle } from "./lib/selection.ts";
 import { type Item, type Kind, type Place, Tree } from "./lib/tree.ts";
@@ -15,8 +15,15 @@ const state = reactive({
 export const session = readonly(state);
 addEventListener("hashchange", () => (state.hash = location.hash));
 
-export const library = shallowRef<{ folders: Folder[]; files: LibraryFile[]; maxUploadBytes: number }>({
-  folders: [], files: [], maxUploadBytes: 0,
+interface Library {
+  folders: Folder[];
+  files: LibraryFile[];
+  maxUploadBytes: number;
+  storage: ServerStorage | null;
+  trashCount: number;
+}
+export const library = shallowRef<Library>({
+  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0,
 });
 export const sticks = shallowRef<Stick[]>([]);
 export const tree = computed(() => new Tree(library.value.folders, library.value.files));
@@ -30,8 +37,22 @@ export const page = computed(() => {
   const [name, text] = state.hash.slice(1).split("/");
   const id = Number(text);
   if (name === "sticks") return { name, stick: sticks.value.find((stick) => stick.id === id), folder: undefined } as const;
+  if (name === "deleted") return { name, stick: undefined, folder: undefined } as const;
   return { name: "library", stick: undefined, folder: tree.value.folder(id) } as const;
 });
+
+// Layout
+
+export type Layout = "list" | "icons" | "large";
+const LAYOUT_KEY = "netstick-layout";
+const saved = localStorage.getItem(LAYOUT_KEY);
+/** How the library shows files. This is saved in the browser. */
+export const layout = shallowRef<Layout>(saved === "list" || saved === "large" ? saved : "icons");
+
+export function setLayout(value: Layout): void {
+  layout.value = value;
+  localStorage.setItem(LAYOUT_KEY, value);
+}
 
 // Messages
 
