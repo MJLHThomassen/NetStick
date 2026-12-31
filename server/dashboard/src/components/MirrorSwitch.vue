@@ -8,7 +8,7 @@ defineProps<{ stick: Stick }>();
 <template>
   <button
     type="button" class="switch" role="switch" :aria-checked="stick.mirror" :aria-label="`Mirror the whole server to ${stick.name}`"
-    @click="updateStick(stick, { mirror: !stick.mirror })"
+    :title="stick.mirror ? 'Stop mirroring the whole server' : 'Mirror the whole server'" @click="updateStick(stick, { mirror: !stick.mirror })"
   ></button>
 </template>
 

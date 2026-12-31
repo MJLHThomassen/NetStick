@@ -19,11 +19,11 @@ const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
     <div class="row">
       <span class="muted">Valid for 15 minutes</span>
       <span class="spacer"></span>
-      <button type="button" class="quiet" @click="pairCodes.delete(stick.id)">Hide</button>
+      <button type="button" class="quiet" :aria-label="`Hide the pairing code for ${stick.name}`" @click="pairCodes.delete(stick.id)">Hide</button>
     </div>
   </div>
   <div v-else-if="!stick.paired">
-    <button type="button" @click="act(() => newPairCode(stick))">Get pairing code</button>
+    <button type="button" :aria-label="`Get pairing code for ${stick.name}`" @click="act(() => newPairCode(stick))">Get pairing code</button>
   </div>
 </template>
 

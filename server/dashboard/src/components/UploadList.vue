@@ -11,8 +11,8 @@ import ProgressBar from "./ProgressBar.vue";
         <strong>{{ upload.file.name }}</strong>
         <p>{{ upload.problem }}</p>
         <div class="row">
-          <button v-if="upload.canReplace" type="button" @click="replace(upload)">Replace it</button>
-          <button type="button" class="quiet" @click="dismiss(upload)">Dismiss</button>
+          <button v-if="upload.canReplace" type="button" :aria-label="`Replace it: ${upload.file.name}`" @click="replace(upload)">Replace it</button>
+          <button type="button" class="quiet" :aria-label="`Dismiss the message about ${upload.file.name}`" @click="dismiss(upload)">Dismiss</button>
         </div>
       </NoticeBox>
       <template v-else>

@@ -96,7 +96,8 @@ function openOrClose(row: Row & { openKey?: string }) {
     <div v-for="row in rows" :key="row.key" class="line" :style="{ paddingLeft: `${row.depth * 26 + 4}px` }">
       <button
         type="button" class="check-area" role="checkbox" :aria-checked="row.check"
-        :aria-label="`${row.open === null ? 'File' : 'Folder'} ${row.name}`" @click="toggle(row)"
+        :aria-label="`${row.open === null ? 'File' : 'Folder'} ${row.name}`"
+        :title="row.check === 'true' ? `Take ${row.name} off the stick` : `Put ${row.name} on the stick`" @click="toggle(row)"
       ></button>
       <button
         type="button" class="open" :class="{ 'is-open': row.open }" :aria-expanded="row.open ?? undefined"
