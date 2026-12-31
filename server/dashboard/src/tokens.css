@@ -48,6 +48,10 @@
   --font-text: "Barlow", system-ui, sans-serif;
   --font-code: ui-monospace, Consolas, monospace;
 }
+
+/* The choice of the light and dark button. */
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 @media (max-width: 560px) {
   :root { --control-size: 44px; }
 }

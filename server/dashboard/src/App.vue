@@ -2,6 +2,7 @@
 import { onMounted, shallowRef } from "vue";
 import AccountMenu from "./components/AccountMenu.vue";
 import SiteNav from "./components/SiteNav.vue";
+import ThemeButton from "./components/ThemeButton.vue";
 import ToastMessage from "./components/ToastMessage.vue";
 import { messageOf } from "./lib/format.ts";
 import DeletedPage from "./pages/DeletedPage.vue";
@@ -20,11 +21,10 @@ onMounted(() => start().catch((error) => (problem.value = messageOf(error))));
     <h1><a href="#library" class="logo" title="Go to the library" aria-label="NetStick, go to the library">
       <img src="/icon.svg" alt="" width="28" height="28"><span>NetStick</span>
     </a></h1>
-    <template v-if="session.signedIn">
-      <SiteNav />
-      <span class="spacer"></span>
-      <AccountMenu />
-    </template>
+    <SiteNav v-if="session.signedIn" />
+    <span class="spacer"></span>
+    <ThemeButton />
+    <AccountMenu v-if="session.signedIn" />
   </header>
   <main>
     <template v-if="session.signedIn">

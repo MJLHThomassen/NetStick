@@ -34,6 +34,8 @@ export const LINES = {
   large: "M4 4h16v16H4zM4 16l5-5 5 5 3-3 3 3",
   save: "M5 12l5 5 9-10",
   cancel: "M6 6l12 12M18 6L6 18",
+  moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1",
 };
 
 export type SolidIcon = keyof typeof SOLID;
