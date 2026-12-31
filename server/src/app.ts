@@ -391,7 +391,11 @@ export async function buildApp(
           .header("Content-Disposition", 'attachment; filename="mock-stick.mjs"')
           .send(readFileSync(MOCK_STICK));
       });
-      signedIn.get("/api/sticks", async () => sticks.list());
+      signedIn.get("/api/sticks", async () => {
+        // The dashboard asks this every few seconds, so new firmware shows up while someone is looking.
+        void checkFirmware();
+        return sticks.list();
+      });
       signedIn.post("/api/sticks", async (request, reply) => reply.code(201).send(sticks.create(body(request).name)));
       signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id", async (request) => {
         const stick = sticks.update(idFrom(request.params.id), body(request));

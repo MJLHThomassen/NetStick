@@ -6,7 +6,8 @@ import { BOARDS } from "./boards.ts";
 import { HttpError } from "./errors.ts";
 import type { CableFirmware, NewFirmware } from "./types.ts";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** GitHub allows 60 requests per hour. */
+const CHECK_MS = 2 * 60 * 1000;
 const MAX_FIRMWARE_BYTES = 16 * 1024 * 1024;
 const MAX_NOTES = 20;
 
@@ -102,9 +103,10 @@ export class Firmware {
     mkdirSync(this.#dir, { recursive: true });
   }
 
-  /** Look for a new release, at most once a day. Throws an error if that fails, so it can be tried again sooner. */
+  /** Look for a new release, at most once every 2 minutes. Throws an error if that fails. */
   async check(): Promise<void> {
-    if (!this.#url || Date.now() - this.#checkedAt < DAY_MS) return;
+    if (!this.#url || Date.now() - this.#checkedAt < CHECK_MS) return;
+    this.#checkedAt = Date.now();
     const releases = ((await (await download(this.#url)).json()) as GitHubRelease[])
       .filter(({ tag_name, draft, prerelease }) => /^firmware-v\d+\.\d+\.\d+$/.test(tag_name) && !draft && !prerelease)
       .map((release) => ({ ...release, version: release.tag_name.slice("firmware-v".length) }))
@@ -126,7 +128,6 @@ export class Firmware {
     this.#db
       .prepare("INSERT INTO settings (key, value) VALUES ('firmware', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
       .run(JSON.stringify(this.#release));
-    this.#checkedAt = Date.now();
   }
 
   /**

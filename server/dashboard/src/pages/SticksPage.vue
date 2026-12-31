@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import CableFirmware from "../components/CableFirmware.vue";
 import EditBox from "../components/EditBox.vue";
@@ -9,7 +9,10 @@ import StickCard from "../components/StickCard.vue";
 import { act, api, canUpdateFirmware, loadCableFirmware, pairCodes, startFirmwareUpdate, sticks } from "../store.ts";
 
 // The page works without this, so an error isn't shown.
-onMounted(() => loadCableFirmware().catch(() => {}));
+const updateCableFirmware = () => loadCableFirmware().catch(() => {});
+onMounted(updateCableFirmware);
+const cableTimer = setInterval(updateCableFirmware, 10_000);
+onBeforeUnmount(() => clearInterval(cableTimer));
 const adding = shallowRef(false);
 const updatable = computed(() => sticks.value.filter(canUpdateFirmware));
 
