@@ -54,8 +54,8 @@ void web_page_firmware_add_status(cJSON* json)
 
 esp_err_t web_page_firmware_handle_get(httpd_req_t* request)
 {
-    char* answer = sync_new_firmware_copy_answer();
-    if (answer == NULL)
+    char* news = sync_new_firmware_copy_news();
+    if (news == NULL)
     {
         return web_page_json_send_error(
             request, WEB_PAGE_JSON_NOT_FOUND, "There is no new firmware."
@@ -63,8 +63,8 @@ esp_err_t web_page_firmware_handle_get(httpd_req_t* request)
     }
 
     httpd_resp_set_type(request, "application/json");
-    esp_err_t result = httpd_resp_sendstr(request, answer);
-    free(answer);
+    esp_err_t result = httpd_resp_sendstr(request, news);
+    free(news);
     return result;
 }
 

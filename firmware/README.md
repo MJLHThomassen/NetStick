@@ -32,12 +32,11 @@ The stick keeps its Wi-Fi network, pairing, name and files. Don't use **Erase Fl
 
 You can update a stick in the dashboard, or on the page of the stick.
 
-- The stick asks your server for new firmware when it starts, when somebody opens its page, and once a day. The page then asks if you want to update. **Not now** hides the message in that browser until there is a newer version. You can still update later: click the version in the top bar.
-- A stick without a server doesn't look for new firmware. Use the cable for that.
+- The stick looks for new firmware on GitHub when it starts, when somebody opens its page, and once a day. This also works without a server, but the stick needs internet. The page then asks if you want to update. **Not now** hides the message in that browser until there is a newer version. You can still update later: click the version in the top bar.
 - It only updates after you click **Update**.
 - The stick downloads the new firmware while the machine keeps using the drive.
 - It restarts when the machine has not used the drive for a minute. The drive disconnects for a few seconds.
-- The new firmware has to reach your server within 3 minutes. If it can't, or if it crashes, the stick goes back to the old firmware, and the dashboard shows why.
+- The new firmware checks itself for 3 minutes: it has to read the drive, connect to the Wi-Fi, and reach your server or GitHub. Without a server, the drive and the Wi-Fi are enough. If this doesn't work, or if it crashes, the stick goes back to the old firmware, and its page or the dashboard shows why.
 - The stick only accepts firmware that is signed with the key of this project, and never an older version.
 
 ## Set it up
@@ -166,6 +165,7 @@ Every part of the stick is a folder in `components/`. The files in its `include/
 | `storage` | Files on the drive, and who can use the drive: the machine or the stick |
 | `network` | Wi-Fi and the setup network |
 | `server_client` | Sends requests to the server |
+| `github_client` | Downloads new firmware from GitHub |
 | `sync` | Keeps the drive the same as the server, see [the protocol](../docs/sync-protocol.md) |
 | `firmware_update` | Installs new firmware, and goes back to the old one if the new one doesn't work |
 | `web_page` | The web page of the stick. The page itself is in `web_page/page/` |

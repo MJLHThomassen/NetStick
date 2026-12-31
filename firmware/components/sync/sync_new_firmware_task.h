@@ -9,9 +9,7 @@
 void sync_new_firmware_prepare(void);
 
 /**
- * @brief Send the requests that are needed now. Most of the time there are none.
- *
- * The server has to know the version of the stick, so call sync_about_send() first.
+ * @brief Look for new firmware or download it, if that is needed now. The stick has to be online.
  */
 void sync_new_firmware_run(void);
 
@@ -21,10 +19,5 @@ void sync_new_firmware_run(void);
  * @param[in] message The message for the user
  */
 void sync_new_firmware_set_error(const char* message);
-
-/**
- * @brief Forget everything, because the stick has another server or was removed.
- */
-void sync_new_firmware_reset(void);
 
 #endif // SYNC_NEW_FIRMWARE_TASK_H

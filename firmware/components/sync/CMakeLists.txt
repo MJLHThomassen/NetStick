@@ -10,6 +10,7 @@ idf_component_register(
         "sync_error.c"
         "sync_file.c"
         "sync_firmware.c"
+        "sync_firmware_download.c"
         "sync_list.c"
         "sync_list_write.c"
         "sync_manifest.c"
@@ -26,6 +27,7 @@ idf_component_register(
         "sync_poll.c"
         "sync_progress.c"
         "sync_recovery.c"
+        "sync_release.c"
         "sync_remove.c"
         "sync_report.c"
         "sync_retry.c"
@@ -46,6 +48,7 @@ idf_component_register(
         esp_netif
         esp_timer
         firmware_update
+        github_client
         mbedtls
         network
         screen

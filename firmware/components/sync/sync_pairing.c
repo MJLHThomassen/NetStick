@@ -9,7 +9,6 @@
 #include "server_client.h"
 #include "settings.h"
 #include "sync_about.h"
-#include "sync_new_firmware_task.h"
 #include "sync_own_files.h"
 #include "sync_report.h"
 #include "sync_retry.h"
@@ -161,7 +160,6 @@ int sync_pairing_run(void)
     sync_report_request();
     sync_own_files_reset();
     sync_about_reset();
-    sync_new_firmware_reset();
     sync_retry_clear();
     sync_state_set(SYNC_STATE_CONNECTING, "Paired as %s", result.stick_name);
     return 0;

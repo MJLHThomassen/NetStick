@@ -13,7 +13,7 @@
 #define FIRMWARE_UPDATE_SIGNATURE_SIZE 89 // 88 letters of base64
 
 /**
- * @brief New firmware, as described by the server.
+ * @brief New firmware, as described by GitHub or the server.
  */
 typedef struct firmware_update_image_s
 {
@@ -22,6 +22,15 @@ typedef struct firmware_update_image_s
     char sha[FIRMWARE_UPDATE_SHA_SIZE];
     char signature[FIRMWARE_UPDATE_SIGNATURE_SIZE];
 } firmware_update_image_t;
+
+/**
+ * @brief Check if a version is newer than the firmware on this stick.
+ *
+ * @param[in] version For example "1.2.3"
+ *
+ * @return true if it is newer
+ */
+bool firmware_update_image_is_new(const char* version);
 
 /**
  * @brief Check if this stick may install the firmware: it has to be real, new, and for this board.
@@ -67,6 +76,13 @@ bool firmware_update_image_write(const void* data, size_t size);
  * @return From 0 to 100
  */
 int firmware_update_image_get_percent(void);
+
+/**
+ * @brief Get the number of bytes that are written.
+ *
+ * @return Number of bytes
+ */
+uint32_t firmware_update_image_get_written(void);
 
 /**
  * @brief Finish writing, and forget what was written if it is not complete or not right.
