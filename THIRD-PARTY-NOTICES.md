@@ -84,7 +84,7 @@ subject to the following conditions:
 
 The page on the stick uses the Barlow and Barlow Condensed fonts, in
 `firmware/components/web_page/page/fonts/`. The screen of the stick uses Barlow
-Condensed and Barlow Semi Condensed, in `firmware/components/screen/assets/fonts.bin`.
+Condensed, in `firmware/components/screen/assets/fonts.bin`.
 
 ```
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)

@@ -135,8 +135,9 @@ function draw() {
         row("Address", status.server || "None", button("Change", toggle("server"))),
         row("State", values.state),
         row("Last synced", values.synced, button("Sync now", ask(syncNow, "The stick asks the server for changes."))),
-      ], open === "server" && serverForm())),
-    h("div", { class: "stack" }, panel("usb", "This stick", [
+      ], open === "server" && serverForm()),
+      status.screen && h("section", { class: "card panel stack" }, h("h2", {}, icon("screen", 24), "Screen"), makeScreenFields(status.screen))),
+    panel("usb", "This stick", [
       row("Name", status.name || "None", serverLink),
       row("Address", [status.hostname + ".local", h("br"), status.ip], button("Change", toggle("hostname"))),
       row("Drive", status.storage),
@@ -144,8 +145,7 @@ function draw() {
       row("Board", status.board),
       row("Firmware", status.firmware),
       row("On for", values.uptime),
-    ], open === "hostname" && hostnameForm()),
-    status.screen && h("section", { class: "card panel stack" }, h("h2", {}, icon("screen", 24), "Screen"), makeScreenFields(status.screen))));
+    ], open === "hostname" && hostnameForm()));
   fillValues();
 }
 
