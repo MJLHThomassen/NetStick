@@ -48,7 +48,10 @@ typedef struct screen_state_s
     screen_files_t files;
 
     // Firmware
-    bool is_firmware_busy; // the stick starts or checks new firmware
+    bool is_firmware_loading; // the stick downloads new firmware
+    bool is_firmware_waiting; // new firmware is ready, but the machine uses the drive
+    bool is_firmware_busy;    // the stick starts or checks new firmware
+    int firmware_percent;     // how much is downloaded
     char firmware_version[SETTINGS_FIRMWARE_VERSION_SIZE]; // of the new firmware
 } screen_state_t;
 
@@ -60,9 +63,9 @@ typedef struct screen_state_s
 void screen_state_read(screen_state_t* state);
 
 /**
- * @brief Check if the last problem of the sync needs the attention of the user.
+ * @brief Check if new files or new firmware can't be used yet.
  *
- * @return true if there are changes that are not on the drive yet
+ * @return true if the screen should show why
  */
 bool screen_state_has_problem(const screen_state_t* state);
 

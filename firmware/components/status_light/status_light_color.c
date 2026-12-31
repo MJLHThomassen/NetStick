@@ -67,8 +67,7 @@ status_light_color_t status_light_color_get(uint32_t time_ms, bool is_button_hel
         return RED;
     }
 
-    char version[SETTINGS_FIRMWARE_VERSION_SIZE];
-    if (storage_is_taken() || firmware_update_is_busy(version))
+    if (storage_is_taken() || firmware_update_is_busy())
     {
         return ORANGE;
     }

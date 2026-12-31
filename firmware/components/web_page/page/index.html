@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NetStick</title>
 <link rel="icon" href="data:,">
+<script>
+// Use the chosen colors before the page is drawn. theme.js has the rest.
+try { document.documentElement.style.colorScheme = localStorage.getItem("netstick-theme") || ""; } catch {}
+</script>
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
@@ -18,6 +22,7 @@
     <a href="#files">Files</a>
     <a href="#settings">Settings</a>
   </nav>
+  <button id="theme" class="icon" type="button"></button>
 </header>
 <main id="view"><p class="message">Loading…</p></main>
 <div id="toast" role="status" hidden></div>

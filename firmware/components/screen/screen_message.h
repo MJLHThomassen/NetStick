@@ -12,13 +12,15 @@ typedef enum screen_message_e
 {
     SCREEN_MESSAGE_NONE,
     SCREEN_MESSAGE_LOGO,
-    SCREEN_MESSAGE_RESET,     // the countdown to the factory reset
-    SCREEN_MESSAGE_BAD_DRIVE, // the drive can't be read
+    SCREEN_MESSAGE_RESET,         // the countdown to the factory reset
+    SCREEN_MESSAGE_BAD_DRIVE,     // the drive can't be read
+    SCREEN_MESSAGE_FIRMWARE_BUSY, // the stick restarts with new firmware
     SCREEN_MESSAGE_UPDATING,
     SCREEN_MESSAGE_UPDATED,
-    SCREEN_MESSAGE_ACCESS,  // a phone can get access now
-    SCREEN_MESSAGE_JOINING, // connecting to Wi-Fi after the start
-    SCREEN_MESSAGE_SETUP,   // no Wi-Fi network is chosen yet
+    SCREEN_MESSAGE_ACCESS,           // a phone can get access now
+    SCREEN_MESSAGE_FIRMWARE_LOADING, // the stick downloads new firmware
+    SCREEN_MESSAGE_JOINING,          // connecting to Wi-Fi after the start
+    SCREEN_MESSAGE_SETUP,            // no Wi-Fi network is chosen yet
 } screen_message_t;
 
 /**

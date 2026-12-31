@@ -4,11 +4,11 @@ import { change, changeNow, isPending, listen, sendHeld } from "./changes.js";
 import { makeBanner, makeTiles } from "./cards.js";
 import { formatSize, h, iconButton, toast } from "./dom.js";
 import { icon } from "./icons.js";
-import { showDetails, thumbnail } from "./preview.js";
+import { download, showDetails, thumbnail } from "./preview.js";
 import { addSends, getSendQuestion, getSendText, onSend } from "./sends.js";
 import { buildTree, countFiles, folderOf, freePath, isInside, isTaken, join, nameOf, nameProblem } from "./tree.js";
 
-const FILTERS = ["All files", "From the server", "Only on this stick"];
+const FILTERS = ["All files", "Synced with server", "Only on this stick"];
 const phone = matchMedia("(max-width: 899px)");
 
 let status;
@@ -19,6 +19,7 @@ let search = "";
 let selected = "";      // path of the open file
 let editing = "";       // path of the file or folder that gets a new name
 let menu = "";          // path of the file with an open "Move to" menu
+let place = "list";     // where the new name or the menu is: in the "list" or the "preview"
 let dragged = "";
 const openFolders = new Set();
 const closedFolders = new Set(); // closed by the user while searching
@@ -31,8 +32,7 @@ const list = h("div", { class: "card list" });
 const aside = h("aside", { class: "card", "aria-label": "Preview" });
 const tools = h("div", { class: "row tools" });
 const filters = h("div", { class: "row", role: "group", "aria-label": "Show" });
-const hint = h("p", { class: "small" }, "Drag files from your computer onto a folder to put them on the stick. Drag a file in the list to move it.");
-const page = [top, h("div", { class: "columns" }, h("section", { class: "stack files", "aria-label": "Files" }, tools, filters, list, hint), aside)];
+const page = [top, h("div", { class: "columns" }, h("section", { class: "stack files", "aria-label": "Files" }, tools, filters, list), aside)];
 
 /** @returns true if the stick is paired, so its files can go to the server */
 const hasServer = () => !["not_paired", "pairing", "removed"].includes(status.state);
@@ -99,7 +99,7 @@ function addFolder() {
   sendHeld();
   const path = freePath(entries, "New folder");
   entries = [...entries, { path, folder: true }];
-  [filter, search, editing] = [FILTERS[0], "", path];
+  [filter, search, editing, place] = [FILTERS[0], "", path, "list"];
   changeNow(() => makeFolder(path));
   drawAll();
 }
@@ -215,15 +215,31 @@ function sendButton({ path, name }) {
   return canSend(path) && canChange() && iconButton("send", `Put ${name} on the server`, () => { menu = ""; send(path); });
 }
 
-/** @returns The buttons to rename, move, delete, and put on the server */
-function makeButtons({ path, name }, isFile) {
-  return h("span", { class: "buttons" },
-    iconButton("rename", "Rename " + name, () => { sendHeld(); [editing, menu] = [path, ""]; drawFiles(); }),
-    isFile && iconButton("move", "Move " + name, () => { menu = menu === path ? "" : path; drawFiles(); document.querySelector(".menu")?.scrollIntoView({ block: "nearest" }); }),
-    !(isFile && phone.matches) && sendButton({ path, name }), // on a phone it is a button with text
-    iconButton("delete", "Delete " + name, () => { menu = ""; remove(path); }, "bad"),
-    menu === path && moveMenu(path));
+/** Open the "Move to" menu of a file, or close it. */
+function toggleMenu(path, where) {
+  [menu, place] = [menu === path && place === where ? "" : path, where];
+  drawFiles();
+  document.querySelector(".menu")?.scrollIntoView({ block: "nearest" });
 }
+
+/**
+ * Make the buttons to rename, move, delete, and put on the server.
+ * @param where The buttons are in the "list" or the "preview"
+ */
+function makeChangeButtons({ path, name, folder }, where) {
+  return [
+    iconButton("rename", "Rename " + name, () => { sendHeld(); [editing, menu, place] = [path, "", where]; drawFiles(); }),
+    !folder && iconButton("move", "Move " + name, () => toggleMenu(path, where)),
+    sendButton({ path, name }),
+    iconButton("delete", "Delete " + name, () => { menu = ""; remove(path); }, "bad"),
+    menu === path && place === where && moveMenu(path),
+  ];
+}
+
+/** @returns The buttons for a file. A file from the server can only be downloaded. */
+const makeFileButtons = (file, changeable, where) => h("span", { class: "buttons" },
+  iconButton("download", "Download " + file.name, () => download(file)),
+  changeable && makeChangeButtons(file, where));
 
 function uploadButton(text, folder, look) {
   return h("label", { class: "button upload " + look, title: text }, icon("upload"), look === "main" && text,
@@ -244,7 +260,7 @@ function folderRow(folder, depth, isOpen, amount) {
   const row = h("div", {}, h("div", { class: "item" }, editing === folder.path ? renameForm(folder.path) : [
     h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, h("span", { class: "folder row" }, icon(isOpen ? "down" : "right", 16), icon("folder", 24)),
       h("span", {}, h("span", { title: folder.name }, folder.name), h("span", { class: "small" }, amount === 1 ? "1 file" : amount + " files"))),
-    canChange() && [folder.own ? makeButtons(folder, false) : sendButton(folder), uploadButton("Upload to " + folder.name, folder.path, "icon")],
+    canChange() && [h("span", { class: "buttons" }, folder.own ? makeChangeButtons({ ...folder, folder: true }, "list") : sendButton(folder)), uploadButton("Upload to " + folder.name, folder.path, "icon")],
   ]));
   row.style.setProperty("--depth", depth);
   dropTarget(row, folder.path);
@@ -255,35 +271,56 @@ function folderRow(folder, depth, isOpen, amount) {
   return row;
 }
 
+const canChangeFile = (file) => file.own && canChange() && !waiting.has(file.path) && !getSendText(file.path);
+
 function fileRow(file, depth) {
   const isOpen = selected === file.path, isWaiting = waiting.has(file.path);
   const sendText = getSendText(file.path);
-  const changeable = file.own && canChange() && !isWaiting && !sendText;
+  const changeable = canChangeFile(file);
+  const isRenaming = editing === file.path && place === "list";
   const note = isWaiting || sendText ? h("span", { class: "small waiting" }, `${formatSize(file.size)} · ${sendText || "Not saved yet"}`)
-    : h("span", { class: file.own ? "small mine" : "small" }, `${formatSize(file.size)} · ${file.own ? "Only on this stick" : "From the server"}`);
-  const row = h("div", { class: isOpen ? "selected" : "" }, h("div", { class: "item" }, editing === file.path ? renameForm(file.path) : [
+    : h("span", { class: file.own ? "small mine" : "small" }, `${formatSize(file.size)} · ${file.own ? "Only on this stick" : "Synced with server"}`);
+  const row = h("div", { class: isOpen ? "selected" : "" }, h("div", { class: "item" }, isRenaming ? renameForm(file.path) : [
     h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, isWaiting ? h("span", { class: "thumb" }, icon("upload")) : thumbnail(file), h("span", {}, h("span", { title: file.name }, file.name), note)),
-    changeable && !phone.matches && makeButtons(file, true),
+    !isWaiting && makeFileButtons(file, changeable && !phone.matches, "list"),
   ]));
   row.style.setProperty("--depth", depth);
   dropTarget(row, folderOf(file.path));
-  openOnClick(row, () => { selected = isOpen && phone.matches ? "" : file.path; });
-  if (changeable && !phone.matches && editing !== file.path) makeDraggable(row, file);
-  if (isOpen && phone.matches) row.append(getDetails(file, changeable));
+  openOnClick(row, () => {
+    if (place === "preview" && selected !== file.path) editing = "";
+    selected = isOpen && phone.matches ? "" : file.path;
+  });
+  if (changeable && !phone.matches && !isRenaming) makeDraggable(row, file);
+  if (isOpen && phone.matches) row.append(getDetails(file));
   return row;
 }
 
-let shown = { key: "" }; // so that a playing preview goes on when the list changes
+// The open file. It stays when the list or its buttons change, so that a playing preview goes on.
+let shown = { key: "", buttonsKey: "" };
 
-function getDetails(file, changeable) {
+/** @returns A link that opens the file in the dashboard of the server */
+function serverLink(file) {
+  const address = `${status.server.replace(/\/+$/, "")}/#file/${status.hostname}/${encodeURIComponent(file.path)}`;
+  return h("a", { class: "button", href: address, target: "_blank", rel: "noopener" }, "Open on Server", icon("external"));
+}
+
+function getDetails(file) {
   if (waiting.has(file.path)) return h("p", { class: "message" }, "The stick is still saving this file.");
-  const key = [file.path, file.size, file.version, file.own, changeable, hasServer(), phone.matches, menu === file.path].join("/");
+  const changeable = canChangeFile(file);
+  const where = phone.matches ? "list" : "preview"; // on a phone the preview is in the list
+  const isRenaming = editing === file.path && where === "preview" && place === where;
+  const key = [file.path, file.size, file.version, file.own].join("/");
   if (shown.key !== key) {
-    shown = { key, element: showDetails(file, status.server, changeable && [
-      canSend(file.path) && h("button", { type: "button", onclick: () => send(file.path) }, "Put on the server"),
-      phone.matches && makeButtons(file, true),
-    ]) };
-    if (phone.matches) shown.element.querySelector("h2").hidden = true;
+    const title = h("div"), buttons = h("div", { class: "row" });
+    shown = { key, buttonsKey: "", title, buttons, element: showDetails(file, title, buttons) };
+  }
+  const buttonsKey = [changeable, hasServer(), status.server, status.hostname, where, isRenaming, menu === file.path && place === where].join("/");
+  if (shown.buttonsKey !== buttonsKey) {
+    shown.buttonsKey = buttonsKey;
+    shown.title.hidden = phone.matches; // the list already shows the name
+    shown.title.replaceChildren(isRenaming ? renameForm(file.path) : h("h2", {}, file.name));
+    const link = !file.own && status.server && hasServer() && serverLink(file);
+    shown.buttons.replaceChildren(makeFileButtons(file, changeable, where), ...(link ? [link] : []));
   }
   return shown.element;
 }
@@ -324,14 +361,13 @@ function drawFiles() {
   list.replaceChildren(...(rows.length ? rows : [emptyList()]));
   const file = entries.find((entry) => entry.path === selected && !entry.folder);
   aside.hidden = phone.matches;
-  if (!phone.matches) aside.replaceChildren(file ? getDetails({ ...file, name: nameOf(file.path) }, file.own) : h("p", { class: "message" }, "Choose a file to see it here."));
+  if (!phone.matches) aside.replaceChildren(file ? getDetails({ ...file, name: nameOf(file.path) }) : h("p", { class: "message" }, "Choose a file to see it here."));
 }
 
 function drawTools() {
   const input = h("input", { type: "search", "aria-label": "Search files", placeholder: "Search files", value: search, oninput: () => { search = input.value; closedFolders.clear(); drawFiles(); } });
   tools.replaceChildren(input, ...(entries && canChange() ? [h("button", { type: "button", onclick: addFolder }, "New folder"), uploadButton("Upload files", "", "main")] : []));
   filters.replaceChildren(...FILTERS.map((name) => h("button", { type: "button", class: "filter", "aria-pressed": String(filter === name), onclick: () => { filter = name; drawAll(); } }, name)));
-  hint.hidden = !canChange() || matchMedia("(pointer: coarse)").matches;
 }
 
 /** Draw the tiles that changed. The others stay, so a link in them keeps the focus. */

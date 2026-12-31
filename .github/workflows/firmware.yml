@@ -1,9 +1,14 @@
+# Builds the firmware for all boards. On main it also makes a release if the version is higher than
+# the newest release, so that sticks can update over Wi-Fi.
 name: Firmware
 on:
+  # GitHub refuses a release if a merge changes a workflow during the build. That merge starts this
+  # again, and then it works. So don't limit this to changes in firmware/.
   push:
     branches: [main]
   pull_request:
     paths: [firmware/**, .github/workflows/firmware.yml]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -32,3 +37,50 @@ jobs:
           name: netstick-${{ matrix.board }}
           path: firmware/build-${{ matrix.board }}/netstick-*.bin
           if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [release-check, build]
+    runs-on: ubuntu-latest
+    concurrency: release-firmware
+    permissions:
+      contents: write
+    env:
+      # s3_zero and generic follow when their small drive is tested on real machines.
+      BOARDS: t_dongle_s3 generic_8mb
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the version with the newest release
+        id: compare
+        shell: bash # this one also stops if the first command of a pipe fails
+        run: |
+          version=$(firmware/tools/release_notes.sh --version)
+          released=$(gh release list --limit 1000 --json tagName --jq '.[].tagName | select(startswith("firmware-v")) | ltrimstr("firmware-v")' | sort -V | tail -n 1)
+          echo "Version on main: $version. Newest release: ${released:-none}."
+          highest=$(printf '%s\n' "$version" "$released" | sort -V | tail -n 1)
+          if [ "$version" != "$released" ] && [ "$version" = "$highest" ]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.compare.outputs.version
+        with:
+          node-version: 24
+      - name: Get the files of the build job
+        if: steps.compare.outputs.version
+        uses: actions/download-artifact@v4
+        with:
+          pattern: netstick-*
+          path: builds
+      - name: Sign and publish
+        if: steps.compare.outputs.version
+        run: |
+          mkdir release
+          for board in $BOARDS; do
+            cp "builds/netstick-$board/netstick-$board.bin" "builds/netstick-$board/netstick-$board-update.bin" release/
+          done
+          node firmware/tools/sign.mjs release "$VERSION" $BOARDS
+          firmware/tools/release_notes.sh > notes.md
+          gh release create "firmware-v$VERSION" release/* --target "$GITHUB_SHA" --title "Firmware $VERSION" --notes-file notes.md
+        env:
+          VERSION: ${{ steps.compare.outputs.version }}
+          FIRMWARE_SIGNING_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
