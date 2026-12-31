@@ -3,6 +3,7 @@ import { createReadStream, existsSync, readFileSync, rmSync } from "node:fs";
 import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
 import { Readable, Transform } from "node:stream";
+import { setTimeout as wait } from "node:timers/promises";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
@@ -26,6 +27,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_WAIT_SECONDS = 25;
 /** Open the page of a stick without a code if the stick doesn't answer within this time. */
 const OPEN_PAGE_MS = 5000;
+/** Tell a stick about the firmware that the server knows if GitHub doesn't answer within this time. */
+const FIRMWARE_CHECK_MS = 5000;
 const SESSION_COOKIE = "netstick_session";
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const MOCK_STICK = new URL("../dist-mock/mock-stick.mjs", import.meta.url);
@@ -549,6 +552,29 @@ export async function buildApp(
         tasks.active(request.stickId);
       };
       return reply.send(countedStream(library.blobPath(file.sha256), start, onSent));
+    });
+
+    device.get("/api/device/firmware", async (request, reply) => {
+      await Promise.race([checkFirmware(), wait(FIRMWARE_CHECK_MS, undefined, { ref: false })]);
+      const { newFirmware } = sticks.get(request.stickId);
+      if (!newFirmware) return reply.code(204).send();
+      const { version, notes } = newFirmware;
+      return { version, notes };
+    });
+
+    // The user of a stick clicked Update on its own page.
+    device.post("/api/device/firmware", async (request, reply) => {
+      const id = request.stickId;
+      const { device: about, newFirmware } = sticks.get(id);
+      if (!newFirmware || newFirmware.version !== body(request).version) {
+        throw new HttpError(409, "This firmware isn't the newest anymore. Reload the page.");
+      }
+      if (!updates.isBusy(id)) {
+        const build = await firmware.get(about!.updateBoard);
+        // Somebody can click Update in the dashboard during the download.
+        if (!updates.isBusy(id)) updates.start(id, build);
+      }
+      return reply.code(204).send();
     });
 
     device.get<{ Params: { sha256: string } }>("/api/device/firmware/:sha256", async (request, reply) => {
