@@ -11,7 +11,7 @@
 
 static const screen_settings_t NORMAL = {.turn = 0, .seconds = 5, .hidden_pages = 0};
 
-static bool is_valid(const screen_settings_t* settings)
+bool screen_settings_is_valid(const screen_settings_t* settings)
 {
     bool is_turn_valid = settings->turn >= 0 && settings->turn < 360 && settings->turn % 90 == 0;
     return is_turn_valid && settings->seconds >= SCREEN_SETTINGS_MIN_SECONDS &&
@@ -25,7 +25,7 @@ screen_settings_t screen_settings_read(void)
 
     if (!settings_read(SETTINGS_KEY_SCREEN, text, sizeof(text)) ||
         sscanf(text, FORMAT_READ, &saved.turn, &saved.seconds, &saved.hidden_pages) != 3 ||
-        !is_valid(&saved))
+        !screen_settings_is_valid(&saved))
     {
         return NORMAL;
     }
@@ -35,7 +35,7 @@ screen_settings_t screen_settings_read(void)
 
 bool screen_settings_save(const screen_settings_t* settings)
 {
-    if (!is_valid(settings))
+    if (!screen_settings_is_valid(settings))
     {
         return false;
     }

@@ -20,7 +20,6 @@
 #define SERVER_CLIENT_NOT_CHANGED  304
 #define SERVER_CLIENT_UNAUTHORIZED 401 // the server doesn't know this stick
 #define SERVER_CLIENT_NOT_FOUND    404 // also if an older server doesn't know the request
-#define SERVER_CLIENT_CONFLICT     409 // there is already something else
 
 /**
  * @brief A function that receives a part of the answer.
@@ -108,6 +107,13 @@ const char* server_client_get_etag(void);
  * @return A message for the user
  */
 const char* server_client_get_error(void);
+
+/**
+ * @brief Check if the last request failed because the server has a different file with this name.
+ *
+ * @return true if the stick can send the file again to replace it
+ */
+bool server_client_can_replace(void);
 
 /**
  * @brief Close the connection.

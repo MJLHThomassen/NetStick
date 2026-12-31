@@ -70,5 +70,5 @@ bool screen_settings_from_json(const cJSON* json, screen_settings_t* settings)
         settings->hidden_pages |= 1U << page;
     }
 
-    return true;
+    return screen_settings_is_valid(settings);
 }

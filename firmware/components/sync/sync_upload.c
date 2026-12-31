@@ -140,9 +140,6 @@ static sync_upload_result_t send_request(upload_t* upload, const char* url_path,
         case SERVER_CLIENT_NO_ANSWER:
             return SYNC_UPLOAD_LOST;
 
-        case SERVER_CLIENT_CONFLICT:
-            return SYNC_UPLOAD_EXISTS;
-
         case SERVER_CLIENT_NOT_FOUND:
             strlcpy(
                 message, "The server can't receive this. Update the server.", SYNC_MESSAGE_SIZE
@@ -150,7 +147,7 @@ static sync_upload_result_t send_request(upload_t* upload, const char* url_path,
             return SYNC_UPLOAD_FAILED;
 
         default:
-            return SYNC_UPLOAD_FAILED;
+            return server_client_can_replace() ? SYNC_UPLOAD_EXISTS : SYNC_UPLOAD_FAILED;
     }
 }
 

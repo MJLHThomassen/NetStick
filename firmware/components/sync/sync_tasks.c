@@ -238,10 +238,10 @@ bool sync_tasks_run(int max_seconds, bool (*should_stop)(void))
     {
         case SERVER_CLIENT_OK:
         case SERVER_CLIENT_NO_CONTENT:
+        case SERVER_CLIENT_UNAUTHORIZED: // the next sync handles this
             return true;
 
         case SERVER_CLIENT_NO_ANSWER:
-        case SERVER_CLIENT_UNAUTHORIZED:
             return false;
 
         default:

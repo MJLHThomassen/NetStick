@@ -17,6 +17,7 @@ static const char* TAG = "server_client";
 
 static bool s_is_connected;
 static char s_error[ERROR_SIZE];
+static bool s_can_replace;
 
 /**
  * @brief The start of an answer with an error.
@@ -112,12 +113,13 @@ static bool read_answer(
 }
 
 /**
- * @brief Use the error message from the server if there is one.
+ * @brief Use the error message from the server if there is one, and see if a file can be replaced.
  */
 static void set_error_from_answer(int status, const char* text)
 {
     cJSON* json = cJSON_Parse(text);
     const cJSON* message = cJSON_GetObjectItem(json, "error");
+    s_can_replace = cJSON_IsTrue(cJSON_GetObjectItem(json, "canReplace"));
 
     if (cJSON_IsString(message))
     {
@@ -146,6 +148,8 @@ void server_client_set_server(const char* address, const char* token)
 
 int server_client_send(const server_client_request_t* request)
 {
+    s_can_replace = false;
+
     if (!send_with_retry(request))
     {
         ESP_LOGW(TAG, "no answer from the server");
@@ -180,6 +184,11 @@ int server_client_send(const server_client_request_t* request)
 const char* server_client_get_error(void)
 {
     return s_error;
+}
+
+bool server_client_can_replace(void)
+{
+    return s_can_replace;
 }
 
 void server_client_close(void)
