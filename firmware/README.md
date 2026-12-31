@@ -36,7 +36,7 @@ Updating from version 0.2 or older? Then you have to set up Wi-Fi and pair the s
 
 ## The page of the stick
 
-Open `http://netstick-xxxx.local` on a phone or computer in the same network. The first time, press the button on the stick within a minute. You only do this once on each phone or computer. Without it, everyone on your network could change the files.
+Open `http://netstick-xxxx.local` on a phone or computer in the same network. The first time, press the button on the stick within a minute. You only do this once on each phone or computer. Without it, everyone on your network could change the files. If you open the page from the dashboard, you don't have to press the button.
 
 - You see all files on the stick, with a preview. For embroidery designs you can play the sewing. Pictures, sound, video, PDF files, web pages and text files have previews too, if your browser can show them.
 - You can upload, rename, move and delete your own files. Files from the server can only be changed in the dashboard.

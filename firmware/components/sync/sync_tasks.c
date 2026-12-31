@@ -14,6 +14,7 @@
 #include "sync.h"
 #include "sync_change_settings.h"
 #include "sync_upload.h"
+#include "web_page.h"
 
 #define US_PER_SECOND      1000000LL
 #define MAX_WAIT_S         25   // the server doesn't wait longer
@@ -22,6 +23,7 @@
 #define ID_SIZE            33
 #define URL_SIZE           (sizeof("/api/device/tasks/") + ID_SIZE)
 #define MAX_LOST_COUNT     3
+#define DONT_UNDERSTAND    "The stick doesn't understand this. Update the firmware."
 
 static const char* TAG = "sync_tasks";
 
@@ -92,7 +94,7 @@ static void do_send_file(const char* id, const char* url_path, const cJSON* task
     const char* path = cJSON_GetStringValue(cJSON_GetObjectItem(task, "path"));
     if (path == NULL)
     {
-        send_result(url_path, "The stick doesn't understand this. Update the firmware.");
+        send_result(url_path, DONT_UNDERSTAND);
         return;
     }
 
@@ -133,6 +135,18 @@ static void do_settings(const char* url_path, const cJSON* task)
     }
 }
 
+// ---- Open the web page of the stick
+
+/**
+ * @brief Remember the code of a browser that comes from the dashboard.
+ */
+static void do_open_page(const char* url_path, const cJSON* task)
+{
+    const char* code = cJSON_GetStringValue(cJSON_GetObjectItem(task, "code"));
+    bool ok = code != NULL && web_page_allow_code(code);
+    send_result(url_path, ok ? NULL : DONT_UNDERSTAND);
+}
+
 // ---- All tasks
 
 static void do_task(const cJSON* task)
@@ -155,6 +169,10 @@ static void do_task(const cJSON* task)
     else if (strcmp(type, "settings") == 0)
     {
         do_settings(url_path, task);
+    }
+    else if (strcmp(type, "open-page") == 0)
+    {
+        do_open_page(url_path, task);
     }
     else
     {

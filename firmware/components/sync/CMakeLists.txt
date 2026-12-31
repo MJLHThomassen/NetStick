@@ -46,4 +46,5 @@ idf_component_register(
         settings
         storage
         usb_drive
+        web_page
 )
