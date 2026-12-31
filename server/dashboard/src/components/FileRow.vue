@@ -3,7 +3,10 @@
 import type { LibraryFile } from "../../../src/types.ts";
 import { useDraggable } from "../lib/dragging.ts";
 import { formatBytes } from "../lib/format.ts";
+import { isNarrow } from "../lib/narrow.ts";
+import { usesStickMenu } from "../lib/stick-menu.ts";
 import FileArt from "./FileArt.vue";
+import StickNames from "./StickNames.vue";
 import StickToggles from "./StickToggles.vue";
 
 const props = defineProps<{ file: LibraryFile }>();
@@ -17,7 +20,7 @@ const { isDragged, events } = useDraggable(() => ({ kind: "file", item: props.fi
       <FileArt :file="file" small />
       <span class="label">
         <span class="name strong" :title="file.name">{{ file.name }}</span>
-        <span class="small muted">{{ formatBytes(file.size) }} · {{ new Date(file.updatedAt).toLocaleDateString() }}</span>
+        <span class="name small muted">{{ formatBytes(file.size) }}<template v-if="!isNarrow"> · {{ new Date(file.updatedAt).toLocaleDateString() }}</template><template v-if="usesStickMenu"> · <StickNames :place="{ kind: 'file', id: file.id }" /></template></span>
       </span>
     </a>
     <StickToggles :place="{ kind: 'file', id: file.id }" :name="file.name" />

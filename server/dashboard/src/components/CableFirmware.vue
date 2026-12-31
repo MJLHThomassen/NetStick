@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A button with a menu to download the newest firmware, for installing it with the cable.
 import { useTemplateRef } from "vue";
+import { isNarrow } from "../lib/narrow.ts";
 import { useMenu } from "../lib/menu.ts";
 import { cableFirmware, INSTALL_HELP } from "../store.ts";
 import LineIcon from "./LineIcon.vue";
@@ -11,8 +12,8 @@ const { isOpen, toggle, hide, escape } = useMenu(area);
 
 <template>
   <div v-if="cableFirmware" ref="area" class="tools">
-    <button type="button" title="Download firmware to install with the cable" aria-haspopup="true" :aria-expanded="isOpen" @click="toggle">
-      <LineIcon name="download" />Firmware<LineIcon name="open" />
+    <button type="button" title="Download firmware to install with the cable" aria-label="Firmware" :class="isNarrow && 'icon'" aria-haspopup="true" :aria-expanded="isOpen" @click="toggle">
+      <LineIcon name="download" /><template v-if="!isNarrow">Firmware<LineIcon name="open" /></template>
     </button>
     <div v-if="isOpen" class="menu cable" role="group" aria-label="Download firmware" @keydown.esc.prevent="escape">
       <p><strong>Firmware {{ cableFirmware.version }}: Flash via USB</strong></p>

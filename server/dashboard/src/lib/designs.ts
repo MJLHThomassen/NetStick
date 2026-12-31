@@ -9,7 +9,7 @@
 // Coordinates are in 0.1 mm. A "block" is one thread colour; a "line" is a run of stitches
 // without a jump in between.
 
-import type { PreviewAddon } from "./previews.ts";
+import type { DrawOptions, PreviewAddon } from "./previews.ts";
 
 interface Block {
   color: string;
@@ -250,21 +250,20 @@ function measure(design: Design): { minX: number; minY: number; width: number; h
   return { minX, minY, width: maxX - minX, height: maxY - minY };
 }
 
-/**
- * Draw a design in the center of a canvas.
- * @param limit Number of stitches to draw, in the order the machine sews them
- */
-function drawDesign(canvas: HTMLCanvasElement, design: Design, limit = Infinity): void {
+/** Draw a design in the center of a canvas. */
+function drawDesign(canvas: HTMLCanvasElement, design: Design, { stitches = Infinity, showNeedle = false, zoom = 1, x = 0, y = 0 }: DrawOptions = {}): void {
   const ctx = canvas.getContext("2d")!;
   const W = canvas.width, H = canvas.height;
   const { minX, minY, width, height } = measure(design);
-  const scale = Math.min((W * 0.9) / (width || 1), (H * 0.9) / (height || 1));
-  const offsetX = (W - width * scale) / 2 - minX * scale;
-  const offsetY = (H - height * scale) / 2 - minY * scale;
+  const scale = zoom * Math.min((W * 0.9) / (width || 1), (H * 0.9) / (height || 1));
+  const offsetX = (W * zoom - width * scale) / 2 - minX * scale + x;
+  const offsetY = (H * zoom - height * scale) / 2 - minY * scale + y;
   ctx.clearRect(0, 0, W, H);
   ctx.lineCap = ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(W / 300, scale * 3.5); // roughly the width of a thread
-  let left = limit;
+  let left = stitches;
+  const [first] = design.blocks[0]!.lines;
+  let needle: [x: number, y: number] = [first![0]! * scale + offsetX, first![1]! * scale + offsetY];
   for (const block of design.blocks) {
     ctx.strokeStyle = block.color;
     ctx.beginPath();
@@ -272,9 +271,27 @@ function drawDesign(canvas: HTMLCanvasElement, design: Design, limit = Infinity)
       if (left <= 0) break;
       ctx.moveTo(line[0]! * scale + offsetX, line[1]! * scale + offsetY);
       for (let i = 2; i < line.length && left > 0; i += 2, left--) {
-        ctx.lineTo(line[i]! * scale + offsetX, line[i + 1]! * scale + offsetY);
+        needle = [line[i]! * scale + offsetX, line[i + 1]! * scale + offsetY];
+        ctx.lineTo(...needle);
       }
     }
+    ctx.stroke();
+  }
+  if (showNeedle && stitches < design.stitches) drawNeedle(ctx, ...needle);
+}
+
+/** Draw a + with a light edge, so it is visible on every color. */
+function drawNeedle(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  const size = ctx.canvas.width / 45;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  ctx.moveTo(x - size, y);
+  ctx.lineTo(x + size, y);
+  ctx.moveTo(x, y - size);
+  ctx.lineTo(x, y + size);
+  for (const [color, width] of [["#fff", size / 2.2], ["#111", size / 5]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
     ctx.stroke();
   }
 }
@@ -287,7 +304,7 @@ export const embroidery: PreviewAddon = {
     if (!design) return null;
     const { width, height } = measure(design);
     return {
-      draw: (canvas, stitches) => drawDesign(canvas, design, stitches),
+      draw: (canvas, options) => drawDesign(canvas, design, options),
       stitches: design.stitches,
       facts: [
         ["Design size", `${(width / 10).toFixed(1)} × ${(height / 10).toFixed(1)} mm`],

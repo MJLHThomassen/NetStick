@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Plays how a design is sewn, stitch by stitch.
 import { computed, onBeforeUnmount, shallowRef } from "vue";
+import { isNarrow } from "../lib/narrow.ts";
+import IconButton from "./IconButton.vue";
 import LineIcon from "./LineIcon.vue";
 
 const props = defineProps<{ stitches: number }>();
@@ -33,6 +35,12 @@ function play() {
   frame = requestAnimationFrame((now) => step(now));
 }
 
+/** Go some stitches forward, or back with a negative number. */
+function move(count: number) {
+  stop();
+  sewn.value = Math.min(props.stitches, Math.max(0, sewn.value + count));
+}
+
 function slide(event: Event) {
   stop();
   sewn.value = Number((event.target as HTMLInputElement).value);
@@ -44,10 +52,12 @@ function slide(event: Event) {
     <button type="button" :title="isPlaying ? 'Pause' : 'Play the sewing'" :aria-label="isPlaying ? 'Pause' : 'Play the sewing'" @click="isPlaying ? stop() : play()">
       <LineIcon :name="isPlaying ? 'pause' : 'play'" />
     </button>
+    <IconButton v-if="!isNarrow" icon="back" label="One stitch back" :disabled="sewn === 0" @click="move(-1)" />
     <input
       type="range" min="0" :max="stitches" :value="sewn" :style="{ '--part': sewn / stitches }"
       title="Stitches sewn so far" aria-label="Stitches sewn so far" :aria-valuetext="label" @input="slide"
     >
+    <IconButton v-if="!isNarrow" icon="forward" label="One stitch forward" :disabled="sewn === stitches" @click="move(1)" />
     <span class="small">{{ label }}</span>
   </div>
 </template>
@@ -55,6 +65,7 @@ function slide(event: Event) {
 <style>
 .player { display: flex; align-items: center; gap: var(--space-3); }
 .player button { flex: none; width: var(--control-size); padding: 0; }
+.player button.icon { margin: 0 calc(-1 * var(--space-2)); }
 .player span { flex: none; min-width: 112px; text-align: right; font-variant-numeric: tabular-nums; }
 .player input[type=range] { flex: 1; min-width: 0; appearance: none; padding: 0; border: 0; background: none; cursor: pointer; }
 .player input::-webkit-slider-runnable-track { height: 8px; background: linear-gradient(to right, var(--accent) calc(var(--part) * 100%), var(--soft) 0); outline: 1px solid var(--control); outline-offset: -1px; }
@@ -62,4 +73,9 @@ function slide(event: Event) {
 .player input::-moz-range-track { height: 8px; background: var(--soft); outline: 1px solid var(--control); outline-offset: -1px; }
 .player input::-moz-range-progress { height: 8px; background: var(--accent); }
 .player input::-moz-range-thumb { width: 12px; height: 24px; background: var(--accent); border: 0; border-radius: 0; }
+
+@media (max-width: 560px) {
+  .player { flex-wrap: wrap; }
+  .player span { flex-basis: 100%; text-align: left; }
+}
 </style>

@@ -55,7 +55,7 @@ input[type=checkbox]:disabled { opacity: .55; cursor: default; }
 .crumbs > span { color: var(--muted); }
 
 /* A list with a line between the rows. */
-.folders { display: grid; gap: 1px; border: 1px solid var(--border); background: var(--border); }
+.folders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; border: 1px solid var(--border); background: var(--border); }
 
 /* A button with a menu under it. */
 .tools { position: relative; display: inline-flex; flex: none; }

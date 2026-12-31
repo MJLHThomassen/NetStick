@@ -6,14 +6,21 @@ import EmptyBox from "../components/EmptyBox.vue";
 import FileDialog from "../components/FileDialog.vue";
 import FileRow from "../components/FileRow.vue";
 import FileTile from "../components/FileTile.vue";
+import FolderTile from "../components/FolderTile.vue";
 import FolderRow from "../components/FolderRow.vue";
 import FormDialog from "../components/FormDialog.vue";
 import ItemTitle from "../components/ItemTitle.vue";
+import IconButton from "../components/IconButton.vue";
 import LayoutButtons from "../components/LayoutButtons.vue";
+import LibraryMenu from "../components/LibraryMenu.vue";
 import LineIcon from "../components/LineIcon.vue";
 import ServerSpace from "../components/ServerSpace.vue";
+import StickNames from "../components/StickNames.vue";
 import StickToggles from "../components/StickToggles.vue";
+import WhatsNew from "../components/WhatsNew.vue";
 import UploadList from "../components/UploadList.vue";
+import { isNarrow } from "../lib/narrow.ts";
+import { usesStickMenu } from "../lib/stick-menu.ts";
 import { uploadAll } from "../lib/uploads.ts";
 import { api, dragged, layout, library, openFileId, refresh, showToast, sticks, tree } from "../store.ts";
 
@@ -71,9 +78,10 @@ function drop(event: DragEvent) {
 
 <template>
   <div class="stack page" :class="{ drop: isDropTarget }" @dragover="dragOver" @dragleave="dragLeave" @drop="drop">
-    <div class="row">
+    <div class="row library-title">
       <div class="crumbs">
-        <template v-if="folder">
+        <a v-if="folder && isNarrow" class="up" :href="folder.parentId === null ? '#library' : `#library/${folder.parentId}`"><LineIcon name="back" />{{ above.at(-1)?.name ?? "Library" }}</a>
+        <template v-else-if="folder">
           <CrumbLink :folder-id="null" name="Library" /><span aria-hidden="true">/</span>
           <template v-for="parent in above" :key="parent.id">
             <CrumbLink :folder-id="parent.id" :name="parent.name" /><span aria-hidden="true">/</span>
@@ -83,26 +91,37 @@ function drop(event: DragEvent) {
         <strong v-else>Library</strong>
       </div>
       <span class="spacer"></span>
-      <button type="button" @click="newFolder = ''">New folder</button>
-      <button type="button" class="primary" @click="picker!.click()">Upload files</button>
+      <template v-if="isNarrow">
+        <IconButton icon="new-folder" label="New folder" @click="newFolder = ''" />
+        <LibraryMenu />
+      </template>
+      <button v-else type="button" @click="newFolder = ''">New folder</button>
+      <button type="button" class="primary" @click="picker!.click()">Upload{{ isNarrow ? "" : " files" }}</button>
       <input ref="picker" type="file" multiple hidden @change="uploadPicked">
     </div>
-    <div class="row tools-row">
+    <div v-if="folder && isNarrow" class="crumbs folder-title"><ItemTitle :key="folder.id" kind="folder" :item="folder" /></div>
+    <ServerSpace v-if="isNarrow && !folder && library.storage" :storage="library.storage" />
+    <div v-if="!isNarrow" class="row tools-row">
       <ServerSpace v-if="!folder && library.storage" :storage="library.storage" />
       <span class="spacer"></span>
       <a v-if="!folder" class="button" href="#deleted"><LineIcon name="delete" />Recently deleted<span v-if="library.trashCount" class="muted">{{ library.trashCount }}</span></a>
       <LayoutButtons />
     </div>
     <div v-if="folder && sticks.length" class="row on-sticks">
-      <span class="muted">Sticks:</span>
+      <span class="muted">{{ usesStickMenu ? "On" : "Sticks:" }}<template v-if="usesStickMenu">: <StickNames :place="{ kind: 'folder', id: folder.id }" /></template></span>
       <StickToggles :place="{ kind: 'folder', id: folder.id }" :name="folder.name" />
     </div>
+    <WhatsNew v-if="!folder && (tree.files.length || sticks.length)" />
     <UploadList />
-    <div v-if="folders.length" class="folders">
+    <div v-if="folders.length && layout !== 'list'" class="grid" :class="{ large: layout === 'large' }">
+      <FolderTile v-for="child in folders" :key="child.id" :folder="child" />
+    </div>
+    <div v-else-if="folders.length" class="folders">
       <FolderRow v-for="child in folders" :key="child.id" :folder="child" />
     </div>
     <div v-if="!folder && (files.length || sticks.some((stick) => stick.root || stick.mirror))" class="row root">
       <h2>Root</h2>
+      <span v-if="usesStickMenu" class="name small muted"><StickNames :place="{ kind: 'root' }" /></span>
       <StickToggles :place="{ kind: 'root' }" name="Root" />
     </div>
     <div v-if="files.length && layout === 'list'" class="folders">
@@ -125,6 +144,7 @@ function drop(event: DragEvent) {
 <style>
 .crumbs .editable form { margin-left: 6px; }
 .crumbs .editable form input { width: 260px; font: 700 24px/28px var(--font-title); }
+.root .name { flex: 1; min-width: 0; }
 .root { justify-content: space-between; padding-right: 15px; }
 .grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .grid.large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
@@ -136,5 +156,14 @@ function drop(event: DragEvent) {
 @media (max-width: 560px) {
   .grid:not(.large) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crumbs .editable form input { width: 100%; }
+  .library-title { gap: 0; flex-wrap: nowrap; }
+  .library-title .crumbs { flex: 1; flex-wrap: nowrap; }
+  .library-title .spacer { display: none; }
+  .library-title .primary { flex: none; }
+  .crumbs .up { display: flex; align-items: center; min-height: 44px; font: 600 16px/1.3 var(--font-text); }
+  .folder-title { margin-top: calc(-1 * var(--space-4)); }
+  .folder-title strong { padding-left: 0; }
+  .library-title .primary { margin-left: var(--space-2); }
+  .on-sticks, .root { flex-wrap: nowrap; justify-content: space-between; padding-right: 5px; }
 }
 </style>

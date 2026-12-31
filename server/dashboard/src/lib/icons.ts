@@ -2,7 +2,7 @@
 
 /** Solid icons for a thing or a state, 40 by 40. White is drawn and black is left open. */
 export const SOLID = {
-  usb: '<rect x="12" y="3" width="16" height="13" rx="1.5" fill="#fff"/><rect x="15.5" y="7" width="3.2" height="4" rx="0" fill="#000"/><rect x="21.3" y="7" width="3.2" height="4" rx="0" fill="#000"/><rect x="8" y="14" width="24" height="17" rx="4" fill="#fff"/><rect x="17.5" y="30" width="5" height="8" rx="0" fill="#fff"/>',
+  usb: '<path d="M13 2.5H27V13H13Z" fill="#fff"/><rect x="16" y="5.8" width="2.8" height="3.6" fill="#000"/><rect x="21.2" y="5.8" width="2.8" height="3.6" fill="#000"/><path d="M9.5 15H30.5V34A3.5 3.5 0 0 1 27 37.5H13A3.5 3.5 0 0 1 9.5 34Z" fill="#fff"/><circle cx="20" cy="31.5" r="2.4" fill="#000"/>',
   folder: '<rect x="4" y="7" width="16" height="10" rx="3" fill="#fff"/><rect x="4" y="11" width="32" height="23" rx="3" fill="#fff"/>',
   file: '<path d="M8 3L24 3L33 12L33 37L8 37Z" fill="#fff"/><path d="M24 4L24 12L32 12" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   document: '<path d="M8 3L24 3L33 12L33 37L8 37Z" fill="#fff"/><path d="M24 4L24 12L32 12" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="13" y="18" width="15" height="2.4" rx="0.8" fill="#000"/><rect x="13" y="23.6" width="15" height="2.4" rx="0.8" fill="#000"/><rect x="13" y="29.2" width="9" height="2.4" rx="0.8" fill="#000"/>',
@@ -35,8 +35,13 @@ export const LINES = {
   save: "M5 12l5 5 9-10",
   cancel: "M6 6l12 12M18 6L6 18",
   back: "M15 5l-7 7 7 7",
+  forward: "M9 5l7 7-7 7",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
   play: "M8 5v14l11-7z",
   pause: "M9 5v14M15 5v14",
+  "new-folder": "M3 18V6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM12 10v6M9 13h6",
+  more: "M4.5 12h1M11.5 12h1M18.5 12h1",
   device: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 7.5h7.5M12 12h9M12 16.5h7.5",
   moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
   sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1",

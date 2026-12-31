@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { reactive, shallowRef, useTemplateRef } from "vue";
 import { useMenu } from "../lib/menu.ts";
-import { api, showToast, signOut } from "../store.ts";
+import { isNarrow } from "../lib/narrow.ts";
+import { api, GITHUB, showToast, signOut } from "../store.ts";
 import FormDialog from "./FormDialog.vue";
+import GitHubIcon from "./GitHubIcon.vue";
 import LineIcon from "./LineIcon.vue";
 
 const area = useTemplateRef("area");
@@ -29,6 +31,7 @@ async function savePassword() {
     </button>
     <div v-if="isOpen" class="menu" role="group" aria-label="Account" @keydown.esc.prevent="escape">
       <button type="button" @click="changePassword"><LineIcon name="password" />Change password</button>
+      <a v-if="isNarrow" class="item" :href="GITHUB" target="_blank" rel="noopener" @click="hide"><GitHubIcon />NetStick on GitHub</a>
       <button type="button" @click="signOut"><LineIcon name="leave" />Sign out</button>
     </div>
   </div>
@@ -48,9 +51,7 @@ async function savePassword() {
 .account { padding: 6px 10px; }
 .account[aria-expanded=true] { background: var(--soft); }
 @media (max-width: 560px) {
-  .account { padding: 6px; gap: 4px; }
-}
-@media (max-width: 360px) {
-  .account span { display: none; }
+  .account { width: var(--control-size); padding: 6px; }
+  .account span, .account svg:last-child { display: none; }
 }
 </style>

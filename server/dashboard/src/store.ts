@@ -41,7 +41,7 @@ export const page = computed(() => {
   const [name, text] = state.hash.slice(1).split("/");
   const id = Number(text);
   if (name === "sticks") return { name, stick: sticks.value.find((stick) => stick.id === id), folder: undefined } as const;
-  if (name === "deleted") return { name, stick: undefined, folder: undefined } as const;
+  if (name === "deleted" || name === "changelog") return { name, stick: undefined, folder: undefined } as const;
   return { name: "library", stick: undefined, folder: tree.value.folder(id) } as const;
 });
 
@@ -249,7 +249,8 @@ export function changeDevice(stick: Stick, change: Omit<StickSettings, "name">, 
 }
 
 /** How to install firmware with the cable. */
-export const INSTALL_HELP = "https://github.com/MJLHThomassen/NetStick/blob/main/firmware/README.md#put-it-on-a-board";
+export const GITHUB = "https://github.com/MJLHThomassen/NetStick";
+export const INSTALL_HELP = `${GITHUB}/blob/main/firmware/README.md#put-it-on-a-board`;
 
 /** The newest firmware to install with the cable, or null if there is none. */
 export const cableFirmware = shallowRef<CableFirmware | null>(null);

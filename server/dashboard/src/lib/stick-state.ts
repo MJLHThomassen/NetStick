@@ -13,6 +13,8 @@ export interface StickState {
 
 /** Describe how a stick is doing. */
 export function stateOf({ paired, progress, error, upToDate, online, lastSeenAt, firmwareUpdate }: Stick): StickState {
+  // A stick that was seen before was disconnected on its own page.
+  if (!paired && lastSeenAt) return { type: null, icon: "usb", text: "Disconnected" };
   if (!paired) return { type: "new", icon: "usb", text: "Not paired yet" };
   if (progress) return { type: "warn", icon: "sync", text: "Syncing" };
   if (error) return { type: "bad", icon: "cross", text: "Sync failed", help: error };

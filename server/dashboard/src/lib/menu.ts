@@ -1,7 +1,9 @@
 import { nextTick, onBeforeUnmount, shallowRef, type TemplateRef } from "vue";
 
+const MARGIN = 8;
+
 /**
- * Make a menu that opens under a button. It closes with Escape, or with a click next to it.
+ * Make a menu that opens under a button. It stays inside the page. It closes with Escape, or with a click next to it.
  * @param area The element with the button and the menu
  */
 export function useMenu(area: TemplateRef<HTMLElement>) {
@@ -16,7 +18,10 @@ export function useMenu(area: TemplateRef<HTMLElement>) {
     isOpen.value = true;
     document.addEventListener("mousedown", hideOutside);
     await nextTick();
-    area.value!.querySelector<HTMLElement>(".menu button:enabled, .menu a")?.focus();
+    const menu = area.value!.querySelector<HTMLElement>(".menu")!;
+    const outside = MARGIN - menu.getBoundingClientRect().left;
+    if (outside > 0) menu.style.right = `${parseFloat(getComputedStyle(menu).right) - outside}px`;
+    area.value!.querySelector<HTMLElement>(".menu button:enabled, .menu input:enabled, .menu a")?.focus();
   }
 
   function hide() {

@@ -16,6 +16,12 @@ The dashboard shows a pairing code that is valid for 15 minutes and works once. 
 
 The answer is `{"token": "...", "name": "Sewing room"}`. Store the token. You get a `403` if the code is wrong or expired, and a `429` after too many wrong codes. In that case, wait 15 minutes.
 
+### Disconnect: `POST /api/device/disconnect`
+
+Send `{}` when the user disconnects the stick on the stick itself. The answer is `204`, and the token stops working. Don't wait for the answer: if the server can't be reached, disconnect anyway. The dashboard then only shows that the stick is offline.
+
+The dashboard shows the stick as "Disconnected" and keeps its choice of files. The user can pair it again with a new code.
+
 ## 2. Get the file list: `GET /api/device/manifest`
 
 The list has one JSON object per line, so a stick with little memory can read it line by line:
