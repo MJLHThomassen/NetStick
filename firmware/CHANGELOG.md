@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.9.2
+
+- If the server gives an error, the stick tries again within a few minutes instead of an hour
+
 ## 0.9.0
 
 - Update the stick from the dashboard, without a cable

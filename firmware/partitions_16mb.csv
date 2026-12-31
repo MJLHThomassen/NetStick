@@ -1,8 +1,8 @@
 # There are two places (slots) for the firmware. The stick runs from one, and an update goes to the
 # other one. "otadata" remembers which one to start.
 #
-# Don't move "nvs" (the settings) and "storage" (the user's files). They are still in the same place
-# as in older firmware. New firmware that is written over USB ends before them.
+# Don't move "nvs" (the settings) and "storage" (the user's files). New firmware that is written over
+# USB ends before them.
 #
 # Name,   Type, SubType, Offset,   Size
 otadata,  data, ota,     0x9000,   0x2000

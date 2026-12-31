@@ -162,7 +162,7 @@ export class Sticks {
       skipped: manifest.skipped,
       ownFiles: row.own_at === null ? null : { count: row.own_count ?? 0, at: row.own_at },
       device,
-      newFirmware: this.#firmware.newerFor(device?.updateBoard ?? null, row.board, row.firmware),
+      newFirmware: device && this.#firmware.newerFor(device.updateBoard, row.firmware),
       firmwareUpdate: this.#updates.describe(row.id),
     };
   }
@@ -396,9 +396,8 @@ export class Sticks {
     };
   }
 
-  /** Save the storage space of a stick. Older firmware only sends it after a sync, so skip it if it is missing. */
-  setStorage(id: number, totalBytes: number | null, freeBytes: number | null): void {
-    if (totalBytes === null || freeBytes === null) return;
+  /** Save the storage space of a stick. */
+  setStorage(id: number, totalBytes: number, freeBytes: number): void {
     this.#db.prepare("UPDATE sticks SET total_bytes = ?, free_bytes = ? WHERE id = ?").run(totalBytes, freeBytes, id);
   }
 

@@ -20,9 +20,6 @@ const { isOpen, toggle, hide, escape } = useMenu(area);
       <a v-for="file in cableFirmware.files" :key="file.board" class="item" :href="file.url" download @click="hide">
         <LineIcon name="download" />{{ file.name }}
       </a>
-      <p v-if="cableFirmware.files.some((file) => file.erases)" class="small">
-        <strong>Copy your own files first</strong> if an “Other” or Zero board still has firmware 0.8 or older. This erases the files in the board itself.
-      </p>
       <p class="small"><a :href="INSTALL_HELP" target="_blank" rel="noopener">How to install it</a></p>
     </div>
   </div>

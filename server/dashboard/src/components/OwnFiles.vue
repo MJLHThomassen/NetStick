@@ -43,12 +43,12 @@ const hidden = computed(() => {
       <h2>Other files on the stick</h2>
       <p class="small muted">
         NetStick didn't put these here. It won't change or delete them.
-        <template v-if="stick.ownFiles?.count && !stick.device">The stick needs newer firmware before you can open them here.</template>
+        <template v-if="stick.ownFiles?.count && !stick.device">You can open them when the stick is connected.</template>
         <template v-else-if="stick.ownFiles?.count && !stick.online">Turn the stick on to open them or put them on the server.</template>
       </p>
     </div>
     <p v-if="problem" class="error">{{ problem }}</p>
-    <p v-else-if="!stick.ownFiles" class="small muted">This stick hasn't sent a list of its files yet. It may need newer firmware.</p>
+    <p v-else-if="!stick.ownFiles" class="small muted">This stick hasn't sent a list of its files yet.</p>
     <div v-else-if="own" class="tree">
       <OwnFileRow
         v-for="file in shown" :key="`${file.path} ${file.size}`" :file="file" :stick-id="stick.id" :stick-name="stick.name" :can-open="canOpen"

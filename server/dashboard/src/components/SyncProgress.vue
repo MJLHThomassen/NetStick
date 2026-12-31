@@ -9,7 +9,7 @@ const props = defineProps<{ progress: Progress }>();
 
 const details = computed(() => {
   const { files, bytes, filesDone, bytesDone } = props.progress;
-  // Older firmware doesn't send how much there is to download.
+  // The stick can fail to send how much there is to download.
   if (files === null || !bytes) return { text: `${count(filesDone, "file")} done, ${formatBytes(bytesDone)}`, part: null };
   return { text: `${filesDone} of ${count(files, "file")}, ${formatBytes(bytesDone)} of ${formatBytes(bytes)}`, part: bytesDone / bytes };
 });

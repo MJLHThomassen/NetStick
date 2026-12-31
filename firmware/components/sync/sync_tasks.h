@@ -16,9 +16,4 @@
  */
 bool sync_tasks_run(int max_seconds, bool (*should_stop)(void));
 
-/**
- * @brief Forget that an older server doesn't know tasks.
- */
-void sync_tasks_reset(void);
-
 #endif // SYNC_TASKS_H

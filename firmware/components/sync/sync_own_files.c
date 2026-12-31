@@ -13,10 +13,9 @@
 #include "sync_own_files_writer.h"
 #include "usb_drive.h"
 
-#define US_PER_SECOND      1000000LL
-#define WAIT_AFTER_ERROR_S 3600 // an older server doesn't know this request
-#define WAIT_AFTER_LOST_S  300
-#define NOTHING_SENT       0
+#define US_PER_SECOND 1000000LL
+#define RETRY_WAIT_S  300
+#define NOTHING_SENT  0
 
 static const char* TAG = "sync_own_files";
 
@@ -32,11 +31,6 @@ static bool is_needed(void)
 {
     bool has_changes = s_is_requested || usb_drive_get_write_count() != s_sent_write_count;
     return has_changes && esp_timer_get_time() >= s_retry_at_us;
-}
-
-static void wait_before_retry(int seconds)
-{
-    s_retry_at_us = esp_timer_get_time() + seconds * US_PER_SECOND;
 }
 
 /**
@@ -67,16 +61,11 @@ static bool send_list(sync_own_files_writer_t* writer)
         return true;
     }
 
-    if (status != SERVER_CLIENT_NO_ANSWER)
-    {
-        wait_before_retry(WAIT_AFTER_ERROR_S);
-    }
-    else if (usb_drive_get_write_count() == writer->write_count)
-    {
-        wait_before_retry(WAIT_AFTER_LOST_S);
-    }
-
     // If the machine wrote something, the list was stopped. Then try again after the next poll.
+    if (status != SERVER_CLIENT_NO_ANSWER || usb_drive_get_write_count() == writer->write_count)
+    {
+        s_retry_at_us = esp_timer_get_time() + RETRY_WAIT_S * US_PER_SECOND;
+    }
     return false;
 }
 
