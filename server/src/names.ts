@@ -50,6 +50,15 @@ export function pathProblem(path: string): string | null {
   return null;
 }
 
+/** Check a path of a file that is already on a stick, for example "Flowers/rose.pes". */
+export function checkStickPath(path: unknown): string {
+  if (typeof path !== "string" || path.length > 1000) throw new HttpError(400, "The path is not valid.");
+  const problem = pathProblem(path);
+  if (problem) throw new HttpError(400, problem);
+  if (path.split("/").some((part) => cleanName(part) !== part)) throw new HttpError(400, "This name can't be used in the library.");
+  return path;
+}
+
 /** Add a number to a name, for example "rose.pes" becomes "rose-2.pes". */
 export function numberedName(name: string, n: number, isFile: boolean): string {
   const dot = isFile ? name.lastIndexOf(".") : -1;

@@ -1,6 +1,6 @@
 import { shallowRef } from "vue";
 import { dragged, move, tree } from "../store.ts";
-import type { Item, Kind } from "./tree.ts";
+import type { Item, Kind } from "../../../src/tree.ts";
 
 /** Make an element draggable. Put `events` on the element with v-on. */
 export function useDraggable(get: () => { kind: Kind; item: Item }) {

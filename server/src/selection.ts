@@ -1,6 +1,6 @@
 // Which files are on a stick. Normally the stick has the files and folders that you chose.
 // A stick that mirrors the server has everything, except the files and folders that are left out.
-import type { Selection, Stick } from "../../../src/types.ts";
+import type { Selection, Stick } from "./types.ts";
 import type { Place, Tree } from "./tree.ts";
 
 export type Check = "true" | "false" | "mixed";

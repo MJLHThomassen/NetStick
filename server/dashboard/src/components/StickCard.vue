@@ -10,6 +10,7 @@ import MirrorSwitch from "./MirrorSwitch.vue";
 import PairingCode from "./PairingCode.vue";
 import ProgressBar from "./ProgressBar.vue";
 import SolidIcon from "./SolidIcon.vue";
+import StickDevice from "./StickDevice.vue";
 import StickWarnings from "./StickWarnings.vue";
 import SyncProgress from "./SyncProgress.vue";
 
@@ -97,6 +98,7 @@ function remove() {
       </dl>
     </section>
     <section class="part">
+      <StickDevice v-if="stick.device" :stick="stick" :device="stick.device" />
       <div class="base">
         <div class="small muted">Folder on the stick</div>
         <EditableText

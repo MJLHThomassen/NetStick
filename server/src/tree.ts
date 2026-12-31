@@ -1,4 +1,4 @@
-import type { Folder, LibraryFile } from "../../../src/types.ts";
+import type { Folder, LibraryFile } from "./types.ts";
 
 export type Item = Folder | LibraryFile;
 export type Kind = "folder" | "file";

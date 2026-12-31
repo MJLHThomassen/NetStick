@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The name of a file or folder, with buttons to rename, move and delete it.
 import { computed } from "vue";
-import type { Item, Kind } from "../lib/tree.ts";
+import type { Item, Kind } from "../../../src/tree.ts";
 import { remove, rename } from "../store.ts";
 import EditableText from "./EditableText.vue";
 import IconButton from "./IconButton.vue";

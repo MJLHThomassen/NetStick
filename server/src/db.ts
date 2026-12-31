@@ -101,6 +101,9 @@ const MIGRATIONS = [
     PRIMARY KEY (stick_id, file_id)
   ) STRICT;
   `,
+  `
+  ALTER TABLE sticks ADD COLUMN device TEXT;
+  `,
 ];
 
 export function openDatabase(dataDir: string): DatabaseSync {

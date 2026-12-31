@@ -4,15 +4,18 @@ import type { Folder } from "../../../src/types.ts";
 import CrumbLink from "../components/CrumbLink.vue";
 import EmptyBox from "../components/EmptyBox.vue";
 import FileDialog from "../components/FileDialog.vue";
+import FileRow from "../components/FileRow.vue";
 import FileTile from "../components/FileTile.vue";
 import FolderRow from "../components/FolderRow.vue";
 import FormDialog from "../components/FormDialog.vue";
 import ItemTitle from "../components/ItemTitle.vue";
+import LayoutButtons from "../components/LayoutButtons.vue";
+import LineIcon from "../components/LineIcon.vue";
+import ServerSpace from "../components/ServerSpace.vue";
 import StickToggles from "../components/StickToggles.vue";
-import TrashDialog from "../components/TrashDialog.vue";
 import UploadList from "../components/UploadList.vue";
 import { uploadAll } from "../lib/uploads.ts";
-import { api, dragged, refresh, showToast, sticks, tree } from "../store.ts";
+import { api, dragged, layout, library, refresh, showToast, sticks, tree } from "../store.ts";
 
 /** Without a folder, this is the top of the library. */
 const props = defineProps<{ folder?: Folder }>();
@@ -23,7 +26,6 @@ const above = computed(() => (props.folder ? tree.value.pathTo(props.folder.pare
 
 const picker = useTemplateRef("picker");
 const newFolder = shallowRef<string | null>(null);
-const trashOpen = shallowRef(false);
 const openFileId = shallowRef<number | null>(null);
 const openFile = computed(() => (openFileId.value === null ? undefined : tree.value.file(openFileId.value)));
 watch(folderId, () => (openFileId.value = null));
@@ -86,9 +88,15 @@ function drop(event: DragEvent) {
       <button type="button" class="primary" @click="picker!.click()">Upload files</button>
       <input ref="picker" type="file" multiple hidden @change="uploadPicked">
     </div>
+    <div class="row tools-row">
+      <ServerSpace v-if="!folder && library.storage" :storage="library.storage" />
+      <span class="spacer"></span>
+      <a v-if="!folder" class="button" href="#deleted"><LineIcon name="delete" />Recently deleted<span v-if="library.trashCount" class="muted">{{ library.trashCount }}</span></a>
+      <LayoutButtons />
+    </div>
     <div v-if="folder && sticks.length" class="row on-sticks">
       <span class="muted">Sticks:</span>
-      <StickToggles :folder="folder" />
+      <StickToggles :place="{ kind: 'folder', id: folder.id }" :name="folder.name" />
     </div>
     <UploadList />
     <div v-if="folders.length" class="folders">
@@ -96,20 +104,21 @@ function drop(event: DragEvent) {
     </div>
     <div v-if="!folder && (files.length || sticks.some((stick) => stick.root || stick.mirror))" class="row root">
       <h2>Root</h2>
-      <StickToggles />
+      <StickToggles :place="{ kind: 'root' }" name="Root" />
     </div>
-    <div v-if="files.length" class="grid">
+    <div v-if="files.length && layout === 'list'" class="folders">
+      <FileRow v-for="file in files" :key="file.id" :file="file" @open="openFileId = file.id" />
+    </div>
+    <div v-else-if="files.length" class="grid" :class="{ large: layout === 'large' }">
       <FileTile v-for="file in files" :key="file.id" :file="file" @open="openFileId = file.id" />
     </div>
     <EmptyBox v-if="!folders.length && !files.length" icon="folder">
       {{ folder ? "This folder is empty." : "Your library is empty." }} Drop files here or click Upload files.
     </EmptyBox>
-    <div v-if="!folder"><button type="button" class="quiet muted small" @click="trashOpen = true">Recently deleted</button></div>
 
     <FormDialog v-if="newFolder !== null" title="New folder" action="Create" :save="createFolder" @close="newFolder = null">
       <label class="field">Name <input v-model="newFolder" required maxlength="95"></label>
     </FormDialog>
-    <TrashDialog v-if="trashOpen" @close="trashOpen = false" />
     <FileDialog v-if="openFile" :key="openFile.id" :file="openFile" @close="openFileId = null" />
   </div>
 </template>
@@ -117,16 +126,16 @@ function drop(event: DragEvent) {
 <style>
 .crumbs .editable form { margin-left: 6px; }
 .crumbs .editable form input { width: 260px; font: 700 24px/28px var(--font-title); }
-.folders { display: grid; gap: 1px; border: 1px solid var(--border); background: var(--border); }
 .root { justify-content: space-between; padding-right: 15px; }
 .grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-.root + .grid { margin-top: calc(-1 * var(--space-2)); }
+.grid.large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.root + .grid, .root + .folders { margin-top: calc(-1 * var(--space-2)); }
 .dragging { opacity: .4; }
 .folder.target, .crumbs > a.target { position: relative; background: var(--accent-tint); outline: 2px solid var(--accent); }
 .drop { outline: 3px dashed var(--accent); outline-offset: 8px; }
 
 @media (max-width: 560px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid:not(.large) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crumbs .editable form input { width: 100%; }
 }
 </style>

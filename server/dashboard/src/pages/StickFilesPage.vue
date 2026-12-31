@@ -54,10 +54,6 @@ const onlyOnStick = shallowRef(false);
 .total { text-align: right; }
 .finder { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .finder input { flex: 1 1 200px; width: auto; min-height: 44px; }
-.tabs { display: flex; }
-.tabs button { min-height: 44px; color: var(--muted); font-weight: 400; }
-.tabs button + button { margin-left: -1px; }
-.tabs button[aria-pressed=true] { z-index: 1; border-color: var(--accent); background: var(--accent-tint); color: var(--accent); font-weight: 600; }
 
 @media (max-width: 560px) {
   .total { text-align: left; }

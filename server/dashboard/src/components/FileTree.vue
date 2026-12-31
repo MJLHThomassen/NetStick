@@ -3,8 +3,8 @@
 import { computed, reactive } from "vue";
 import type { Folder, LibraryFile, Stick } from "../../../src/types.ts";
 import { count, formatBytes } from "../lib/format.ts";
-import { type Check, type FolderState, overview } from "../lib/selection.ts";
-import type { Place } from "../lib/tree.ts";
+import { type Check, type FolderState, overview } from "../../../src/selection.ts";
+import type { Place } from "../../../src/tree.ts";
 import { toggleOnStick, tree } from "../store.ts";
 import ItemIcon from "./ItemIcon.vue";
 

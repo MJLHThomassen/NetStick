@@ -15,6 +15,14 @@ export interface LibraryFile {
   updatedAt: number;
 }
 
+/** The storage space of the server. */
+export interface ServerStorage {
+  totalBytes: number;
+  freeBytes: number;
+  /** How much your files use, including the deleted files that are still kept. */
+  fileBytes: number;
+}
+
 /** A choice of files and folders. `root` stands for all files that are not in a folder. */
 export interface Selection {
   root: boolean;
@@ -57,6 +65,43 @@ export interface Stick extends Selection {
   skipped: { path: string; reason: string }[];
   /** Files on the stick that NetStick didn't put there, or null if the stick never sent them. */
   ownFiles: { count: number; at: number } | null;
+  /** The settings on the stick itself, or null if its firmware doesn't send them. */
+  device: StickDevice | null;
+}
+
+/** The settings of the small screen on a stick. */
+export interface ScreenSettings {
+  /** How far the picture is turned, in degrees. */
+  turn: number;
+  /** How long each page stays. */
+  seconds: number;
+  /** The pages that are not shown. */
+  hidden: string[];
+}
+
+export interface StickDevice {
+  name: string;
+  hostname: string;
+  ip: string;
+  /** Null if the stick has no screen. */
+  screen: ScreenSettings | null;
+}
+
+/** Settings to change on a stick. */
+export interface StickSettings {
+  name?: string;
+  /** Empty for the standard name. */
+  hostname?: string;
+  screen?: ScreenSettings;
+}
+
+/** A temporary copy on the server of a file that is only on a stick. */
+export interface StickCopy {
+  id: string;
+  size: number;
+  bytesDone: number;
+  ready: boolean;
+  error: string | null;
 }
 
 /** A file on a stick that NetStick didn't put there. */

@@ -1,16 +1,14 @@
 <script setup lang="ts">
-// A button for each stick, to put a folder or the root on that stick.
+// A button for each stick, to put a file, a folder or the root on that stick.
 import { computed } from "vue";
-import type { Folder, Stick } from "../../../src/types.ts";
-import { placeOnStick } from "../lib/selection.ts";
-import type { Place } from "../lib/tree.ts";
+import type { Stick } from "../../../src/types.ts";
+import { placeOnStick } from "../../../src/selection.ts";
+import type { Place } from "../../../src/tree.ts";
 import { assign, sticks, tree } from "../store.ts";
 
-/** Without a folder, the buttons are for the root. */
-const props = defineProps<{ folder?: Folder }>();
-const place = computed<Place>(() => (props.folder ? { kind: "folder", id: props.folder.id } : { kind: "root" }));
+const props = defineProps<{ place: Place; name: string }>();
 
-const buttons = computed(() => sticks.value.map((stick) => ({ stick, ...placeOnStick(tree.value, stick, place.value) })));
+const buttons = computed(() => sticks.value.map((stick) => ({ stick, ...placeOnStick(tree.value, stick, props.place) })));
 
 function titleOf({ stick, on, through }: { stick: Stick; on: boolean; through: string | null }): string {
   if (through) return on ? `On ${stick.name} through folder ${through}` : `Not on ${stick.name}, because folder ${through} is left out`;
@@ -19,7 +17,7 @@ function titleOf({ stick, on, through }: { stick: Stick; on: boolean; through: s
 </script>
 
 <template>
-  <div class="toggles" role="group" :aria-label="`Sticks for ${folder?.name ?? 'Root'}`">
+  <div class="toggles" role="group" :aria-label="`Sticks for ${name}`">
     <button
       v-for="button in buttons" :key="button.stick.id" type="button" class="toggle" :aria-pressed="button.on"
       :disabled="button.through !== null" :title="titleOf(button)" @click="assign(button.stick, place, !button.on)"

@@ -1,4 +1,5 @@
-import { createReadStream, existsSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, rmSync } from "node:fs";
+import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
 import { Readable, Transform } from "node:stream";
 import cookie from "@fastify/cookie";
@@ -8,11 +9,17 @@ import { Auth, FailureLimiter } from "./auth.ts";
 import type { Config } from "./config.ts";
 import { openDatabase } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { Library } from "./library.ts";
+import { Library, type UploadLimits } from "./library.ts";
+import { checkStickPath } from "./names.ts";
+import { sendFile } from "./send-file.ts";
+import { StickCopies } from "./stick-copies.ts";
+import { StickTasks } from "./stick-tasks.ts";
 import { Sticks } from "./sticks.ts";
-import type { OwnFile, Selection } from "./types.ts";
+import type { OwnFile, ScreenSettings, Selection, StickSettings } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The longest time that a stick can wait for something to do. */
+const MAX_WAIT_SECONDS = 25;
 const SESSION_COOKIE = "netstick_session";
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 /** The built dashboard. */
@@ -59,6 +66,37 @@ const selectionFrom = ({ root, folderIds, fileIds }: Fields): Selection => ({
   fileIds: idList(fileIds),
 });
 
+/** Read an uploaded file from a request. */
+function uploadFrom(request: FastifyRequest, maxBytes: number): [Readable, UploadLimits] {
+  if (request.headers["content-type"] !== "application/octet-stream") {
+    throw new HttpError(415, "The content type must be application/octet-stream.");
+  }
+  const length = request.headers["content-length"];
+  return [
+    (request.body as Readable | undefined) ?? Readable.from([]),
+    { maxBytes, expectedBytes: length === undefined ? undefined : Number(length) },
+  ];
+}
+
+function screenFrom(value: unknown): ScreenSettings {
+  const { turn, seconds, hidden } = Object(value) as Fields;
+  const isName = (name: unknown) => typeof name === "string" && /^[a-z]{1,20}$/.test(name);
+  const isValid =
+    [0, 90, 180, 270].includes(turn as number) && Number.isInteger(seconds) && (seconds as number) >= 3 && (seconds as number) <= 60 &&
+    Array.isArray(hidden) && hidden.length <= 20 && hidden.every(isName);
+  if (!isValid) throw new HttpError(400, "The screen settings are not valid.");
+  return { turn: turn as number, seconds: seconds as number, hidden: hidden as string[] };
+}
+
+/** Read a hostname. Empty means the standard name. */
+function hostnameFrom(value: unknown): string {
+  const name = typeof value === "string" ? value.trim().toLowerCase() : null;
+  if (name === null || name.length > 32 || !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?)?$/.test(name)) {
+    throw new HttpError(400, "Use letters, numbers and dashes, at most 32. It can't start or end with a dash.");
+  }
+  return name;
+}
+
 /** Read the list of own files that a stick sends, with one JSON object per line. */
 function ownFilesFrom(text: unknown): { files: OwnFile[]; more: number } {
   const invalid = new HttpError(400, "The list of files is not valid.");
@@ -87,6 +125,8 @@ export async function buildApp(
   const auth = new Auth(db, options.announceSetupCode);
   const library = new Library(db, config.dataDir);
   const sticks = new Sticks(db, library, config.pollSeconds);
+  const tasks = new StickTasks();
+  const copies = new StickCopies();
   const loginFailures = new FailureLimiter();
   const pairFailures = new FailureLimiter();
 
@@ -98,9 +138,12 @@ export async function buildApp(
   const cleanTrash = () => {
     library.emptyTrash(Date.now() - 30 * DAY_MS);
     sticks.emptyTrash(Date.now() - DAY_MS);
+    copies.clean();
   };
   cleanTrash();
   const trashTimer = setInterval(cleanTrash, 60 * 60 * 1000).unref();
+  // Sticks can wait for an answer. Stop that, or the server can't close.
+  app.addHook("preClose", async () => tasks.stop());
   app.addHook("onClose", () => {
     clearInterval(trashTimer);
     db.close();
@@ -114,6 +157,7 @@ export async function buildApp(
   app.addHook("onSend", async (_request, reply) => {
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
+    if (reply.hasHeader("Content-Security-Policy")) return;
     reply.header(
       "Content-Security-Policy",
       "default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
@@ -121,7 +165,7 @@ export async function buildApp(
   });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
-    if (error instanceof HttpError) return reply.code(error.status).send({ error: error.message });
+    if (error instanceof HttpError) return reply.code(error.status).send({ error: error.message, ...error.details });
     if (error.statusCode && error.statusCode < 500) return reply.code(error.statusCode).send({ error: error.message });
     if (request.raw.destroyed) return reply.code(400).send({ error: "The connection was lost." });
     request.log.error(error);
@@ -142,13 +186,25 @@ export async function buildApp(
   }
   app.get("/api/health", async () => ({ ok: true }));
 
-  // Dashboard
+  /** Get a stick that can do something for us now. */
+  const askable = (id: number) => {
+    const stick = sticks.get(id);
+    if (!stick.device) throw new HttpError(409, "This stick needs newer firmware for this.");
+    if (!stick.online) throw new HttpError(409, "The stick is offline. Turn it on and try again.");
+    return stick;
+  };
 
-  const sendFile = (reply: FastifyReply, sha256: string, size: number) =>
-    reply
-      .header("Content-Length", size)
-      .type("application/octet-stream")
-      .send(createReadStream(library.blobPath(sha256)));
+  /** Send the name of a stick to the stick, if it has another name. */
+  const sendName = (id: number) => {
+    const name = sticks.nameToSend(id);
+    if (name === null) return;
+    tasks.run(id, { type: "settings", name }).catch((error) => {
+      // Try again later, unless the stick refused the name.
+      if (!(error instanceof HttpError && error.status === 502)) sticks.forgetSentName(id);
+    });
+  };
+
+  // Dashboard
 
   await app.register(async (web) => {
     // Other websites can't send this header, so this prevents cross-site requests (CSRF).
@@ -201,6 +257,10 @@ export async function buildApp(
         if (!auth.sessionValid(request.cookies[SESSION_COOKIE])) throw new HttpError(401, "You are not signed in.");
       });
 
+      signedIn.addHook("onResponse", async (request, reply) => {
+        if (request.method !== "GET" && reply.statusCode < 400) tasks.changed();
+      });
+
       signedIn.post("/api/logout", async (request, reply) => {
         auth.endSession(request.cookies[SESSION_COOKIE]);
         reply.clearCookie(SESSION_COOKIE, { path: "/" });
@@ -221,6 +281,8 @@ export async function buildApp(
         folders: library.folders(),
         files: library.files(),
         maxUploadBytes: config.maxUploadBytes,
+        storage: library.storage(),
+        trashCount: library.trashCount(),
       }));
 
       signedIn.post("/api/folders", async (request, reply) => {
@@ -240,28 +302,20 @@ export async function buildApp(
 
       signedIn.post<{ Querystring: Record<string, string> }>(
         "/api/files",
-        { bodyLimit: config.maxUploadBytes },
+        {
+          bodyLimit: config.maxUploadBytes,
+          onRequest: async (_request, reply) => void reply.raw.once("close", tasks.startUpload()),
+        },
         async (request, reply) => {
-          if (request.headers["content-type"] !== "application/octet-stream") {
-            throw new HttpError(415, "The content type must be application/octet-stream.");
-          }
+          const [source, limits] = uploadFrom(request, config.maxUploadBytes);
           const { folder = "", name, replace } = request.query;
-          const length = request.headers["content-length"];
-          const file = await library.addFile((request.body as Readable | undefined) ?? Readable.from([]), {
-            folderId: parentFrom(folder),
-            name,
-            replace: replace === "1",
-            maxBytes: config.maxUploadBytes,
-            expectedBytes: length === undefined ? undefined : Number(length),
-          });
+          const file = await library.addFile(source, { folderId: parentFrom(folder), name, replace: replace === "1", ...limits });
           return reply.code(201).send(file);
         },
       );
       signedIn.get<{ Params: { id: string } }>("/api/files/:id/content", async (request, reply) => {
         const file = library.file(idFrom(request.params.id));
-        reply.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
-        reply.header("Cache-Control", "private, no-cache");
-        return sendFile(reply, file.sha256, file.size);
+        return sendFile(request, reply, { name: file.name, size: file.size, path: library.blobPath(file.sha256) });
       });
       signedIn.patch<{ Params: { id: string } }>("/api/files/:id", async (request) => {
         const { name, folderId } = body(request);
@@ -285,9 +339,25 @@ export async function buildApp(
 
       signedIn.get("/api/sticks", async () => sticks.list());
       signedIn.post("/api/sticks", async (request, reply) => reply.code(201).send(sticks.create(body(request).name)));
-      signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id", async (request) =>
-        sticks.update(idFrom(request.params.id), body(request)),
-      );
+      signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id", async (request) => {
+        const stick = sticks.update(idFrom(request.params.id), body(request));
+        sendName(stick.id);
+        return stick;
+      });
+      signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id/device", async (request) => {
+        const { hostname, screen } = body(request);
+        const change: StickSettings = {
+          ...(hostname !== undefined && { hostname: hostnameFrom(hostname) }),
+          ...(screen !== undefined && { screen: screenFrom(screen) }),
+        };
+        const stick = askable(idFrom(request.params.id));
+        if (stick.progress) throw new HttpError(409, "The stick is syncing. Try again when it is done.");
+        await tasks.run(stick.id, { type: "settings", ...change });
+        const { device } = sticks.get(stick.id);
+        // The stick sends its standard name by itself.
+        if (device) sticks.setDevice(stick.id, { ...device, ...change, hostname: change.hostname || device.hostname });
+        return sticks.get(stick.id);
+      });
       signedIn.put<{ Params: { id: string } }>("/api/sticks/:id/contents", { bodyLimit: 1024 * 1024 }, async (request) =>
         sticks.choose(idFrom(request.params.id), "chosen", selectionFrom(body(request))),
       );
@@ -297,11 +367,41 @@ export async function buildApp(
       signedIn.get<{ Params: { id: string } }>("/api/sticks/:id/own-files", async (request) =>
         sticks.ownFiles(idFrom(request.params.id)),
       );
+      signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/copies", async (request, reply) => {
+        const stick = askable(idFrom(request.params.id));
+        const file = sticks.ownFile(stick.id, body(request).path);
+        if (file.size > config.maxUploadBytes) {
+          throw new HttpError(413, `This file is too large for the server. The maximum is ${Math.floor(config.maxUploadBytes / 1048576)} MB.`);
+        }
+        const copy = copies.start(stick.id, file, async (progress) => {
+          const upload = await tasks.run(stick.id, { type: "send-file", path: file.path }, (bytes) => (progress.bytesDone = bytes));
+          if (!upload) throw new HttpError(502, "The stick didn't send the file.");
+          return upload;
+        });
+        return reply.code(201).send(copy);
+      });
+      signedIn.get<{ Params: { id: string } }>("/api/copies/:id", async (request) => copies.describe(request.params.id));
+      signedIn.get<{ Params: { id: string } }>("/api/copies/:id/content", async (request, reply) => {
+        const { path, upload } = copies.open(request.params.id);
+        return sendFile(request, reply, { name: path.split("/").at(-1)!, size: upload.size, path: upload.temp });
+      });
+      signedIn.post<{ Params: { id: string } }>("/api/copies/:id/library", async (request, reply) => {
+        const { stickId, path, upload } = copies.open(request.params.id);
+        const replace = body(request).replace === true;
+        return reply.code(201).send(copies.use(upload, (copy) => sticks.addFromStick(stickId, copy, path, replace)));
+      });
+      signedIn.delete<{ Params: { id: string } }>("/api/copies/:id", async (request, reply) => {
+        copies.close(request.params.id);
+        return reply.code(204).send();
+      });
+
       signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/restore", async (request) =>
         sticks.restore(idFrom(request.params.id)),
       );
       signedIn.delete<{ Params: { id: string } }>("/api/sticks/:id", async (request, reply) => {
-        sticks.remove(idFrom(request.params.id));
+        const id = idFrom(request.params.id);
+        sticks.remove(id);
+        tasks.cancel(id, "The stick was removed.");
         return reply.code(204).send();
       });
       signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/pair-code", async (request) =>
@@ -348,7 +448,7 @@ export async function buildApp(
     });
 
     device.get("/api/device/manifest", async (request, reply) => {
-      const { revision, files } = sticks.manifest(request.stickId);
+      const { revision, files } = sticks.giveManifest(request.stickId);
       const etag = `"${revision}-${config.pollSeconds}"`;
       reply.header("ETag", etag);
       if (request.headers["if-none-match"] === etag) return reply.code(304).send();
@@ -371,6 +471,7 @@ export async function buildApp(
       const counter = new Transform({
         transform(part: Buffer, _encoding, done) {
           download.sent(part.length);
+          tasks.active(request.stickId);
           done(null, part);
         },
       });
@@ -394,6 +495,67 @@ export async function buildApp(
     device.post("/api/device/own-files", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
       const { files, more } = ownFilesFrom(request.body);
       sticks.reportOwnFiles(request.stickId, files, more);
+      return reply.code(204).send();
+    });
+
+    device.get<{ Querystring: Record<string, string> }>("/api/device/tasks", async (request, reply) => {
+      const id = request.stickId;
+      tasks.active(id);
+      sendName(id);
+      const seconds = Math.min(Number(request.query.wait) || 0, MAX_WAIT_SECONDS);
+      const closed = new AbortController();
+      reply.raw.once("close", () => closed.abort());
+      const todo = await tasks.next(id, seconds * 1000, () => !sticks.exists(id) || sticks.hasOldManifest(id), closed.signal);
+      if (!sticks.exists(id)) throw new HttpError(401, "This stick isn't paired with this server.");
+      return todo.length ? { tasks: todo } : reply.code(204).send();
+    });
+
+    device.post<{ Params: { id: string } }>("/api/device/tasks/:id", { bodyLimit: config.maxUploadBytes }, async (request, reply) => {
+      const { task, onProgress } = tasks.find(request.stickId, request.params.id);
+      const error = shortText(body(request).error);
+      const isFile = request.headers["content-type"] === "application/octet-stream";
+      if (error || !isFile) {
+        tasks.finish(request.stickId, task.id, error ? new HttpError(502, error) : null);
+        return reply.code(204).send();
+      }
+      let bytesDone = 0;
+      const [source, limits] = uploadFrom(request, config.maxUploadBytes);
+      const upload = await library.receive(source, limits, (bytes) => {
+        tasks.active(request.stickId);
+        onProgress((bytesDone += bytes));
+      });
+      try {
+        tasks.finish(request.stickId, task.id, upload);
+      } catch (problem) {
+        rmSync(upload.temp, { force: true });
+        throw problem;
+      }
+      return reply.code(204).send();
+    });
+
+    device.post<{ Querystring: Record<string, string> }>("/api/device/files", { bodyLimit: config.maxUploadBytes }, async (request, reply) => {
+      const { path, replace } = request.query;
+      checkStickPath(path);
+      const upload = await library.receive(...uploadFrom(request, config.maxUploadBytes));
+      try {
+        sticks.addFromStick(request.stickId, upload, path, replace === "1");
+      } finally {
+        rmSync(upload.temp, { force: true });
+      }
+      tasks.changed();
+      return reply.code(204).send();
+    });
+
+    device.post("/api/device/settings", async (request, reply) => {
+      const { name, ip, hostname, screen } = body(request);
+      if (typeof ip !== "string" || !isIP(ip)) throw new HttpError(400, "The IP address is not valid.");
+      sticks.setDevice(request.stickId, {
+        name: shortText(name, 200) ?? "",
+        ip,
+        hostname: hostnameFrom(hostname),
+        screen: screen ? screenFrom(screen) : null,
+      });
+      sendName(request.stickId);
       return reply.code(204).send();
     });
 
