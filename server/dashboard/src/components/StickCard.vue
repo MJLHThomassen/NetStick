@@ -3,7 +3,7 @@ import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { ago, count, formatBytes } from "../lib/format.ts";
 import { stateOf } from "../lib/stick-state.ts";
-import { act, api, newPairCode, tree, updateStick } from "../store.ts";
+import { act, api, newPairCode, openStick, tree, updateStick } from "../store.ts";
 import EditableText from "./EditableText.vue";
 import IconButton from "./IconButton.vue";
 import MirrorSwitch from "./MirrorSwitch.vue";
@@ -11,6 +11,7 @@ import PairingCode from "./PairingCode.vue";
 import ProgressBar from "./ProgressBar.vue";
 import SolidIcon from "./SolidIcon.vue";
 import StickDevice from "./StickDevice.vue";
+import StickFirmware from "./StickFirmware.vue";
 import StickWarnings from "./StickWarnings.vue";
 import SyncProgress from "./SyncProgress.vue";
 
@@ -64,6 +65,7 @@ function remove() {
         >
           <h3>{{ stick.name }}</h3>
           <template #tools>
+            <IconButton v-if="stick.device" icon="visit" :label="`Open the page of ${stick.name}`" @click="openStick(stick, stick.device.ip)" />
             <IconButton v-if="stick.paired" icon="pair" :label="`Pair ${stick.name} again`" @click="act(() => newPairCode(stick))" />
             <IconButton icon="delete" :label="`Remove ${stick.name}`" @click="remove" />
           </template>
@@ -74,6 +76,7 @@ function remove() {
     <PairingCode :stick="stick" />
     <SyncProgress v-if="stick.progress" :progress="stick.progress" />
     <StickWarnings :stick="stick" />
+    <StickFirmware v-if="stick.paired" :stick="stick" />
     <section class="part">
       <div class="contents">
         <div>
@@ -131,4 +134,11 @@ function remove() {
 .contents .button { flex: none; }
 .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .facts dd::first-letter { text-transform: uppercase; }
+
+/* The icons don't fit next to the name on a phone. */
+@media (max-width: 480px) {
+  .band .editable:not(:has(form)) { flex-wrap: wrap; }
+  .band .editable h3 { flex-basis: 100%; }
+  .band .editable h3 + button { margin-left: -10px; }
+}
 </style>

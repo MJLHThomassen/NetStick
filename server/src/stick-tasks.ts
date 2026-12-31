@@ -5,7 +5,11 @@ import type { Upload } from "./library.ts";
 import type { StickSettings } from "./types.ts";
 
 /** Something that a stick has to do. */
-export type TaskWork = { type: "send-file"; path: string } | ({ type: "settings" } & StickSettings);
+export type TaskWork =
+  | { type: "send-file"; path: string }
+  | ({ type: "settings" } & StickSettings)
+  | { type: "open-page"; code: string }
+  | { type: "install-firmware"; version: string; size: number; sha256: string; signature: string };
 export type Task = { id: string } & TaskWork;
 
 interface Job {
@@ -111,14 +115,28 @@ export class StickTasks {
   }
 
   /**
+   * Give a task to a stick, but don't wait longer than this for the answer.
+   * @returns True if the stick did it in time
+   */
+  async runWithin(limitMs: number, stickId: number, work: TaskWork): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    const done = this.run(stickId, work);
+    const { task } = this.#jobs.get(stickId)!.at(-1)!;
+    timer = setTimeout(() => this.#remove(stickId, (job) => job.task === task, new HttpError(504, "Too late.")), limitMs);
+    return done.then(() => true, () => false).finally(() => clearTimeout(timer));
+  }
+
+  /**
    * Wait until there is something to do for a stick.
    * @param needsSync Checks if the stick has an old file list
+   * @param savedTasks Gets the tasks that are not in memory
    * @returns The tasks. The list is empty if the time is over, or if the stick has to sync.
    */
-  async next(stickId: number, waitMs: number, needsSync: () => boolean, signal: AbortSignal): Promise<Task[]> {
+  async next(stickId: number, waitMs: number, needsSync: () => boolean, savedTasks: () => Task[], signal: AbortSignal): Promise<Task[]> {
     const end = Date.now() + waitMs;
     for (;;) {
-      const tasks = (this.#jobs.get(stickId) ?? []).slice(0, MAX_SENT).map(({ task }) => task);
+      const waiting = (this.#jobs.get(stickId) ?? []).map(({ task }) => task);
+      const tasks = [...waiting, ...savedTasks()].slice(0, MAX_SENT);
       const now = Date.now();
       if (tasks.length || now >= end || this.#stopped || signal.aborted) return tasks;
       let until = end;

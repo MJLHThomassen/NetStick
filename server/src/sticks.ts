@@ -3,6 +3,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { cleanCode, newCode, newToken, sha256, showCode } from "./auth.ts";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import type { FirmwareUpdates } from "./firmware-updates.ts";
+import type { Firmware } from "./firmware.ts";
 import type { Library } from "./library.ts";
 import type { Upload } from "./library.ts";
 import { checkStickPath, cleanBasePath, cleanName, nameKey, pathProblem } from "./names.ts";
@@ -77,6 +79,8 @@ const PROGRESS_MS = 60 * 1000;
 export class Sticks {
   #db: DatabaseSync;
   #library: Library;
+  #firmware: Firmware;
+  #updates: FirmwareUpdates;
   #pollSeconds: number;
   /** Downloads that are going on, by stick id. */
   #progress = new Map<number, Downloads>();
@@ -85,9 +89,11 @@ export class Sticks {
   /** The last name that was sent to each stick, and the name that the stick reported after that. */
   #sentNames = new Map<number, { name: string; reported: string | null }>();
 
-  constructor(db: DatabaseSync, library: Library, pollSeconds: number) {
+  constructor(db: DatabaseSync, library: Library, firmware: Firmware, updates: FirmwareUpdates, pollSeconds: number) {
     this.#db = db;
     this.#library = library;
+    this.#firmware = firmware;
+    this.#updates = updates;
     this.#pollSeconds = pollSeconds;
   }
 
@@ -132,6 +138,7 @@ export class Sticks {
     const assigned = this.#assigned(row);
     const progress = this.#progressOf(row.id);
     const manifest = buildManifest(row.base_path, assigned, library);
+    const device: StickDevice | null = row.device === null ? null : JSON.parse(row.device);
     return {
       id: row.id,
       name: row.name,
@@ -154,7 +161,9 @@ export class Sticks {
       fileBytes: manifest.files.reduce((sum, file) => sum + file.size, 0),
       skipped: manifest.skipped,
       ownFiles: row.own_at === null ? null : { count: row.own_count ?? 0, at: row.own_at },
-      device: row.device === null ? null : JSON.parse(row.device),
+      device,
+      newFirmware: this.#firmware.newerFor(device?.updateBoard ?? null, row.firmware),
+      firmwareUpdate: this.#updates.describe(row.id),
     };
   }
 
@@ -262,7 +271,7 @@ export class Sticks {
       .prepare(
         `UPDATE sticks SET token_hash = ?, pair_code_hash = NULL, pair_expires_at = NULL, board = ?, firmware = ?,
          last_seen_at = ?, synced_revision = NULL, synced_at = NULL, total_bytes = NULL, free_bytes = NULL, error = NULL,
-         own_files = NULL, own_count = NULL, own_at = NULL, device = NULL
+         own_files = NULL, own_count = NULL, own_at = NULL, device = NULL, firmware_update = NULL
          WHERE id = ?`,
       )
       .run(sha256(token), about.board ?? null, about.firmware ?? null, Date.now(), Number(row.id));
@@ -312,6 +321,12 @@ export class Sticks {
   hasOldManifest(id: number): boolean {
     const given = this.#given.get(id);
     return given !== undefined && given !== this.manifest(id).revision;
+  }
+
+  /** Save the firmware version of a stick. */
+  setFirmware(id: number, version: string): void {
+    this.#db.prepare("UPDATE sticks SET firmware = ? WHERE id = ?").run(version, id);
+    this.#updates.setVersion(id, version);
   }
 
   /** Save the settings that a stick has. */
