@@ -30,7 +30,13 @@ function readArguments() {
 async function installFirmware(stick: SimStick): Promise<void> {
   console.log("New firmware is ready. It is installed in 5 seconds.");
   await wait(5000);
-  console.log((await stick.installFirmware()) ? `The firmware is ${stick.firmware} now` : "The update was cancelled");
+  stick.isInstalling = true;
+  await wait(3000);
+  try {
+    console.log((await stick.installFirmware()) ? `The firmware is ${stick.firmware} now` : "The update was cancelled");
+  } finally {
+    stick.isInstalling = false;
+  }
 }
 
 /**
@@ -94,6 +100,7 @@ if (hasWindow) await (page.hasScreen ? openWindow(`${address}/mock`) : openInBro
 if (!stick.paired) console.log("This stick isn't paired yet. Open its page to add the pairing code from the dashboard.");
 
 let hasSentSettings = false;
+let hasCheckedFirmware = false;
 for (;;) {
   if (!stick.paired) {
     hasSentSettings = false;
@@ -101,5 +108,6 @@ for (;;) {
     continue;
   }
   if (!hasSentSettings) hasSentSettings = await stick.sendSettings().then(() => true, () => false);
+  if (hasSentSettings && !hasCheckedFirmware) hasCheckedFirmware = await stick.checkFirmware().then(() => true, () => false);
   if (!(await syncAndWait(stick))) await wait(RETRY_MS);
 }

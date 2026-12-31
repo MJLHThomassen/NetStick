@@ -3,7 +3,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import type { SyncState } from "./mock-stick/screen.ts";
+import type { NewFirmware } from "../src/types.ts";
+import type { FirmwareState, SyncState } from "./mock-stick/screen.ts";
 
 interface State {
   server: string;
@@ -92,6 +93,14 @@ export class SimStick {
   /** A file of the user that has the same name as a file from the server. */
   conflict: string | null = null;
   isFull = false;
+  /** Firmware that the user can install, or null. */
+  availableFirmware: Pick<NewFirmware, "version" | "notes"> | null = null;
+  /** Why the last update didn't start. */
+  firmwareError = "";
+  isInstalling = false;
+  #isCopying = false;
+  /** The user started an update here. "asking" waits for the server, and "asked" waits for the task. */
+  #start: "none" | "asking" | "asked" = "none";
 
   constructor(server: string, dir: string, capacity = 64 * 1024 * 1024, board = "simulator") {
     this.drive = join(dir, "drive");
@@ -147,9 +156,18 @@ export class SimStick {
     return this.#state.settings;
   }
 
-  /** The version of the firmware that is ready to install, or null. */
-  get newFirmware(): string | null {
-    return this.#state.update?.version ?? null;
+  /** What the stick is doing with new firmware. */
+  get firmwareState(): FirmwareState {
+    if (this.isInstalling) return "installing";
+    if (this.isReadyToUpdate) return "waiting";
+    if (this.#isCopying) return "copying";
+    if (this.#start !== "none") return "starting";
+    return this.availableFirmware ? "available" : "none";
+  }
+
+  /** The version of the new firmware, or "". */
+  get newVersion(): string {
+    return this.#state.update?.version ?? this.availableFirmware?.version ?? "";
   }
 
   get firmware(): string {
@@ -374,10 +392,14 @@ export class SimStick {
       throw error;
     });
     if (!response) return 0;
-    if (response.status === 204) return 0;
+    if (response.status === 204) {
+      if (this.#start === "asked") this.#start = "none"; // somebody cancelled the update
+      return 0;
+    }
     if (!response.ok) throw new AnswerError(response.status);
     const { tasks } = (await response.json()) as { tasks: Task[] };
     for (const task of tasks) await this.#do(task);
+    if (this.#start === "asked") this.#start = "none";
     return tasks.length;
   }
 
@@ -411,7 +433,45 @@ export class SimStick {
     if (this.paired) this.sendSettings().catch(() => {});
   }
 
+  /** Ask the server for new firmware. */
+  async checkFirmware(): Promise<void> {
+    const response = await this.#fetch("/api/device/firmware");
+    if (!response.ok) throw new AnswerError(response.status);
+    this.availableFirmware = response.status === 204 ? null : ((await response.json()) as NewFirmware);
+  }
+
+  /** Ask the server to start the update. The task with the new firmware comes later. */
+  async startUpdate(version: string): Promise<void> {
+    this.#start = "asking";
+    this.firmwareError = "";
+    try {
+      const response = await this.#fetch("/api/device/firmware", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ version }),
+      });
+      if (!response.ok) {
+        const { error } = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(error ?? `The server answered ${response.status}.`);
+      }
+      this.#start = "asked";
+      this.wake();
+    } catch (error) {
+      this.#start = "none";
+      this.firmwareError = error instanceof TypeError ? "The stick can't reach the server." : (error as Error).message;
+    }
+  }
+
   async #copyFirmware(task: InstallTask & { id: string }): Promise<void> {
+    this.#isCopying = true;
+    try {
+      await this.#copy(task);
+    } finally {
+      this.#isCopying = false;
+    }
+  }
+
+  async #copy(task: InstallTask & { id: string }): Promise<void> {
     const response = await this.#fetch(`/api/device/firmware/${task.sha256}`);
     const data = Buffer.from(await response.arrayBuffer());
     if (!response.ok || data.length !== task.size || digest(data) !== task.sha256) {
@@ -437,6 +497,7 @@ export class SimStick {
       await this.#answer({ id }, "application/json", JSON.stringify({ error: problem }));
     } else {
       this.#state.firmware = version;
+      this.availableFirmware = null;
       this.#save();
       await this.sendSettings();
     }

@@ -11,6 +11,19 @@
 #define INPUT_SIZE     4096
 #define QR_BLOCK_COUNT (33 * 33)
 
+/**
+ * @brief What the stick is doing with new firmware. FIRMWARE_STATES in screen.ts has the same order.
+ */
+typedef enum firmware_state_e
+{
+    FIRMWARE_STATE_NONE,
+    FIRMWARE_STATE_AVAILABLE,
+    FIRMWARE_STATE_STARTING,
+    FIRMWARE_STATE_COPYING,
+    FIRMWARE_STATE_WAITING,
+    FIRMWARE_STATE_INSTALLING,
+} firmware_state_t;
+
 #define EXPORT(NAME) __attribute__((export_name(NAME)))
 
 const uint8_t mock_fonts[] asm("_binary_fonts_bin_start") = {
@@ -82,7 +95,12 @@ void screen_state_read(screen_state_t* state)
     read_text(state->files.folder, sizeof(state->files.folder));
     read_text(state->files.date, sizeof(state->files.date));
 
-    state->is_firmware_busy = read_number() != 0;
+    firmware_state_t firmware = (firmware_state_t)read_number();
+    state->is_firmware_available =
+        firmware == FIRMWARE_STATE_AVAILABLE || firmware == FIRMWARE_STATE_STARTING;
+    state->is_firmware_loading = firmware == FIRMWARE_STATE_COPYING;
+    state->is_firmware_waiting = firmware == FIRMWARE_STATE_WAITING;
+    state->is_firmware_busy = firmware == FIRMWARE_STATE_INSTALLING;
     read_text(state->firmware_version, sizeof(state->firmware_version));
 }
 

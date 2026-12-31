@@ -1080,6 +1080,38 @@ test("use the page of a mock stick", async () => {
   assert.equal((await page.call("GET", "/api/files")).status, 401, "a reset makes a new key");
 });
 
+test("update the firmware from the page of a mock stick", async () => {
+  const s = await startWithFirmware();
+  const page = await startPage(s.sim);
+  await page.call("POST", "/mock/button", { held: 100, released: true });
+  await page.getAccess();
+  const update = async () => (await page.call("GET", "/api/status")).json.update;
+  const waitFor = async (state: string) => {
+    for (let i = 0; i < 200 && (await update()).state !== state; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal((await update()).state, state);
+  };
+  assert.equal((await page.call("GET", "/api/firmware")).status, 404, "it didn't look yet");
+  await page.call("POST", "/api/firmware/check");
+  await waitFor("available");
+  assert.equal((await page.call("GET", "/api/firmware")).json.notes[0].text, "- Third");
+  assert.equal((await page.call("POST", "/api/firmware/update", { version: "0.2.0" })).status, 409);
+
+  s.releases.setDown(true);
+  await page.call("POST", "/api/firmware/update", { version: "0.3.0" });
+  while (!(await update()).message) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.match((await update()).message, /can't download the firmware/);
+
+  s.releases.setDown(false);
+  await page.call("POST", "/api/firmware/update", { version: "0.3.0" });
+  while (!(await s.stick()).firmwareUpdate) await new Promise((resolve) => setTimeout(resolve, 10));
+  await waitFor("starting");
+  await s.sim.doTasks(0);
+  assert.deepEqual(await update(), { state: "waiting", version: "0.3.0", part: 0, message: "" });
+  await s.sim.installFirmware();
+  assert.equal((await update()).state, "none");
+  assert.equal(s.sim.firmware, "0.3.0");
+});
+
 test("only this computer can use the page of a mock stick", async () => {
   const page = await startPage(new SimStick("", tempDir()));
   const status = await new Promise((resolve) =>
