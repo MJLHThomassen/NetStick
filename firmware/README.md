@@ -30,8 +30,10 @@ The stick keeps its Wi-Fi network, pairing, name and files. Don't use **Erase Fl
 
 ## Update over Wi-Fi
 
-You can update a stick in the dashboard.
+You can update a stick in the dashboard, or on the page of the stick.
 
+- The stick asks your server for new firmware when it starts, when somebody opens its page, and once a day. The page then asks if you want to update. **Not now** hides the message in that browser until there is a newer version. You can still update under **Settings**.
+- It only updates after you click **Update**.
 - The stick downloads the new firmware while the machine keeps using the drive.
 - It restarts when the machine has not used the drive for a minute. The drive disconnects for a few seconds.
 - The new firmware has to reach your server within 3 minutes. If it can't, or if it crashes, the stick goes back to the old firmware, and the dashboard shows why.
@@ -54,7 +56,7 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 - A change waits 6 seconds, so you can undo it. If the machine is using the drive, it waits until the machine is done. Keep the page open until then.
 - After a change, the drive disconnects from the machine and connects again.
 - On a stick with a screen, you choose the direction of the screen, the pages and their time under **Settings**. A preview next to it shows how the screen looks.
-- The button at the top right switches between light and dark mode. The browser remembers your choice.
+- With the button at the top right you choose light or dark mode, or the same as your device. The browser remembers your choice.
 - You can change the Wi-Fi network and the server under **Settings**. You can also give the stick another name for its address there, like `http://sewing-room.local`.
 
 ## How it works
@@ -94,6 +96,7 @@ These pages take turns, 5 seconds each. The bar at the bottom shows which page y
 | Newest file | Its name, type, date and folder. The date is in GMT |
 | QR code | Scan it to open the page of the stick |
 | Name | The name of the stick |
+| New firmware | The new version. You only see this page when there is new firmware |
 
 If something needs your attention, a message fills the screen or takes a turn between the pages. Orange means that the stick keeps trying by itself. Red means that you may have to do something. During an update you see how many files are done. An update of the firmware shows the new version, first with the progress of the download, and then until the stick has restarted. Hold the button to see the countdown to the factory reset.
 

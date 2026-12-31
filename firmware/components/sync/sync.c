@@ -12,6 +12,7 @@
 #include "sync_about.h"
 #include "sync_conflicts.h"
 #include "sync_firmware.h"
+#include "sync_new_firmware_task.h"
 #include "sync_own_files.h"
 #include "sync_pairing.h"
 #include "sync_poll.h"
@@ -61,6 +62,7 @@ static int sync_with_server(void)
     sync_firmware_run();
     sync_own_files_send();
     sync_about_send();
+    sync_new_firmware_run();
 
     if (sync_send_run())
     {
@@ -129,6 +131,7 @@ void sync_prepare(void)
     sync_state_start();
     sync_conflicts_start();
     sync_send_prepare();
+    sync_new_firmware_prepare();
 
     if (storage_is_ok())
     {
@@ -146,7 +149,11 @@ void sync_start(void)
 void sync_run_now(void)
 {
     sync_retry_allow_now();
+    sync_wake();
+}
 
+void sync_wake(void)
+{
     if (s_task != NULL)
     {
         xTaskNotifyGive(s_task);

@@ -14,5 +14,6 @@ void screen_page_draw_space(const screen_state_t* state);
 void screen_page_draw_file(const screen_state_t* state);
 void screen_page_draw_open(const screen_state_t* state);
 void screen_page_draw_name(const screen_state_t* state);
+void screen_page_draw_firmware(const screen_state_t* state);
 
 #endif // SCREEN_PAGE_DRAW_H

@@ -4,6 +4,7 @@
 
 #include "screen_canvas.h"
 #include "screen_icon.h"
+#include "screen_page_draw.h"
 #include "screen_text.h"
 
 #define NOTE_SIZE  8
@@ -51,4 +52,11 @@ void screen_firmware_draw_waiting(const screen_state_t* state, bool is_upright)
 void screen_firmware_draw_busy(const screen_state_t* state, bool is_upright)
 {
     draw_version(state->firmware_version, "Don't unplug", SCREEN_COLOR_ORANGE, is_upright);
+}
+
+void screen_page_draw_firmware(const screen_state_t* state)
+{
+    draw_version(
+        state->firmware_version, "Available", SCREEN_COLOR_PURPLE, screen_canvas_is_upright()
+    );
 }

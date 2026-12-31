@@ -23,6 +23,7 @@ typedef enum screen_page_e
     SCREEN_PAGE_FILE, // the newest file
     SCREEN_PAGE_OPEN, // how to open the page of the stick
     SCREEN_PAGE_NAME,
+    SCREEN_PAGE_FIRMWARE, // new firmware is available
     SCREEN_PAGE_COUNT,
 } screen_page_t;
 

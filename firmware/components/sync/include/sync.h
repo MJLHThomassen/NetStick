@@ -41,6 +41,12 @@ void sync_start(void);
 void sync_run_now(void);
 
 /**
+ * @brief Let the sync task go on, if it waits for something new. An update of the files that failed
+ *        still waits before the next try.
+ */
+void sync_wake(void);
+
+/**
  * @brief Get the state of the sync.
  *
  * @return The state

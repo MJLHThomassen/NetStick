@@ -11,6 +11,7 @@
 #include "web_page_change.h"
 #include "web_page_drive.h"
 #include "web_page_file.h"
+#include "web_page_firmware.h"
 #include "web_page_hostname.h"
 #include "web_page_json.h"
 #include "web_page_list.h"
@@ -92,6 +93,9 @@ static const httpd_uri_t s_routes[] = {
     KEY_ROUTE("/api/delete", HTTP_POST, web_page_change_handle_delete),
     KEY_ROUTE("/api/take", HTTP_POST, web_page_change_handle_take),
     KEY_ROUTE("/api/send", HTTP_POST, web_page_send_handle_post),
+    KEY_ROUTE("/api/firmware", HTTP_GET, web_page_firmware_handle_get),
+    KEY_ROUTE("/api/firmware/check", HTTP_POST, web_page_firmware_handle_check),
+    KEY_ROUTE("/api/firmware/update", HTTP_POST, web_page_firmware_handle_update),
     KEY_ROUTE("/api/hostname", HTTP_POST, web_page_hostname_handle_post),
     KEY_ROUTE("/api/screen", HTTP_POST, web_page_screen_handle_post),
     KEY_ROUTE("/api/screen/picture", HTTP_GET, web_page_screen_handle_get_picture),

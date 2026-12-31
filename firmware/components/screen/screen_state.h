@@ -48,10 +48,11 @@ typedef struct screen_state_s
     screen_files_t files;
 
     // Firmware
-    bool is_firmware_loading; // the stick downloads new firmware
-    bool is_firmware_waiting; // new firmware is ready, but the machine uses the drive
-    bool is_firmware_busy;    // the stick starts or checks new firmware
-    int firmware_percent;     // how much is downloaded
+    bool is_firmware_available; // the user can install new firmware
+    bool is_firmware_loading;   // the stick downloads new firmware
+    bool is_firmware_waiting;   // new firmware is ready, but the machine uses the drive
+    bool is_firmware_busy;      // the stick starts or checks new firmware
+    int firmware_percent;       // how much is downloaded
     char firmware_version[SETTINGS_FIRMWARE_VERSION_SIZE]; // of the new firmware
 } screen_state_t;
 

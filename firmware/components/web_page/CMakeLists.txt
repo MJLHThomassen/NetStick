@@ -7,6 +7,7 @@ idf_component_register(
         "web_page_code.c"
         "web_page_drive.c"
         "web_page_file.c"
+        "web_page_firmware.c"
         "web_page_hostname.c"
         "web_page_json.c"
         "web_page_list.c"
@@ -31,6 +32,7 @@ idf_component_register(
         esp_http_server
         esp_hw_support
         esp_timer
+        firmware_update
         network
         screen
         settings
