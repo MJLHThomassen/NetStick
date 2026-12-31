@@ -31,6 +31,8 @@ static const char* get_state_name(sync_state_t state)
 {
     switch (state)
     {
+        case SYNC_STATE_ALONE:
+            return "alone";
         case SYNC_STATE_NOT_PAIRED:
             return "not_paired";
         case SYNC_STATE_PAIRING:

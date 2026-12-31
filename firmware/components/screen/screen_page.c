@@ -32,7 +32,7 @@ bool screen_page_is_useful(screen_page_t page, const screen_state_t* state)
             return state->network == NETWORK_STATE_SETUP;
 
         case SCREEN_PAGE_SERVER:
-            return state->network == NETWORK_STATE_ONLINE;
+            return state->network == NETWORK_STATE_ONLINE && state->sync != SYNC_STATE_ALONE;
 
         case SCREEN_PAGE_SPACE:
             return state->total_bytes > 0;

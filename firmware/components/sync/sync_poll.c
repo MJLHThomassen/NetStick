@@ -236,9 +236,7 @@ static void handle_removed(void)
 {
     if (sync_get_state() != SYNC_STATE_REMOVED)
     {
-        sync_state_set(
-            SYNC_STATE_REMOVED, "The server doesn't know this stick anymore. Pair it again."
-        );
+        sync_state_set(SYNC_STATE_REMOVED, "The server did not recognize this stick.");
     }
 
     sync_retry_clear();

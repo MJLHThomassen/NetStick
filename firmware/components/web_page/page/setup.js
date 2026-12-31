@@ -1,32 +1,68 @@
 // The pages for the first setup, and for a phone or computer that the stick doesn't know yet.
 import { savePairing, saveSetup } from "./api.js";
 import { banner } from "./cards.js";
-import { h } from "./dom.js";
+import { field, h } from "./dom.js";
 import { icon } from "./icons.js";
 import { showRestart } from "./restart.js";
 import { makeForm, networkFields, pairingFields, passwordField } from "./settings.js";
 
 const CODE_HINT = "In the dashboard, open Sticks and choose Add stick to get a code. It works for 15 minutes.";
 
-/** Show the form for the Wi-Fi and the server. */
+/** @returns true if the stick has a server that it can keep */
+const isPaired = (status) => Boolean(status.server) && !["alone", "not_paired", "removed"].includes(status.state);
+
+/**
+ * Make the choice between a stick with and without a server.
+ * @returns The fields, and a function to get what the user chose
+ */
+function useFields(status) {
+  const pairing = pairingFields(status.server);
+  const name = h("input", { maxlength: 32, value: status.name, placeholder: "For example Sewing room", autocomplete: "off" });
+  const parts = {
+    alone: field("Name of the stick", name),
+    server: h("div", { class: "stack" }, pairing.fields, h("p", { class: "small" }, isPaired(status) ? "This stick is already paired. Leave the code empty to keep it that way." : CODE_HINT)),
+  };
+  let use;
+  const show = (value) => {
+    use = value;
+    for (const [part, element] of Object.entries(parts)) element.hidden = part !== use;
+  };
+  const start = status.server ? "server" : "alone";
+  const choice = (value, title, text) => h("label", { class: "choice" },
+    h("input", { type: "radio", name: "use", checked: value === start, onchange: () => show(value) }),
+    h("span", {}, h("strong", {}, title), h("span", { class: "small" }, text)));
+  show(start);
+  return {
+    fields: [
+      h("div", { class: "choices", role: "radiogroup", "aria-label": "How do you want to use the stick?" },
+        choice("alone", "Without a server", "You put files on the stick with its own page. You can connect to a server later."),
+        choice("server", "With a server", "Your NetStick server sends the files to the stick.")),
+      parts.alone, parts.server],
+    getUse: () => {
+      if (use === "alone") return { use, name: name.value.trim() };
+      const keeps = isPaired(status) && !pairing.getPairing().code;
+      return keeps ? {} : { use, ...pairing.getPairing() };
+    },
+  };
+}
+
+/** Show the form for the first setup, or for a stick that can't connect to its Wi-Fi. */
 export function showSetup(view, status) {
-  const isPaired = status.name && status.state !== "removed";
   const network = networkFields(status.ssid);
   const password = passwordField();
-  const pairing = pairingFields(status.server);
+  const use = useFields(status);
   const form = makeForm([
     h("section", { class: "card panel stack" }, h("h2", {}, icon("wifi", 24), "Wi-Fi"), network.fields, password.element),
-    h("section", { class: "card panel stack" }, h("h2", {}, icon("server", 24), "Server"), pairing.fields,
-      h("p", { class: "small" }, isPaired ? "This stick is already paired. Leave the code empty to keep it that way." : CODE_HINT)),
+    h("section", { class: "card panel stack" }, h("h2", {}, icon("usb", 24), "How do you want to use the stick?"), use.fields),
   ], async () => {
-    await saveSetup({ ...pairing.getPairing(), ssid: network.getNetwork(), pass: password.input.value, keepPairing: Boolean(isPaired) });
+    await saveSetup({ ...use.getUse(), ssid: network.getNetwork(), pass: password.input.value });
     showRestart(view, status.hostname, [
       h("ol", {}, h("li", {}, `Connect your phone to your own Wi-Fi, ${network.getNetwork()}.`), h("li", {}, "Open the page of the stick to see if it worked.")),
       h("p", { class: "small" }, "Doesn't it open? Then look for the network of the stick again. The page there tells you what went wrong."),
     ]);
   });
   view.replaceChildren(h("div", { class: "setup stack" },
-    status.wifiError ? banner("is-bad", status.wifiError) : h("p", {}, "Connect this stick to your Wi-Fi and your server."), form));
+    status.wifiError ? banner("is-bad", status.wifiError) : h("p", {}, "Connect this stick to your Wi-Fi."), form));
 }
 
 /** Show the form for a stick that has Wi-Fi, but no server yet. */

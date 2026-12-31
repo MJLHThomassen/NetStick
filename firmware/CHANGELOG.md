@@ -2,6 +2,14 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.10.0
+
+- You can use the stick without a server, and connect it to one later
+- You can disconnect the stick from its server. All files stay on the stick, and you can change them there
+- The version is in the top bar of the page. Click it to see what is new in every version
+- The buttons under "Settings" are easier to use on a phone
+- The stick has a new icon
+
 ## 0.9.6
 
 - The stick looks for new firmware by itself, and its page asks if you want to update

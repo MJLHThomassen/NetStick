@@ -89,8 +89,11 @@ bool web_page_pairing_is_allowed(void)
     char token[SETTINGS_TOKEN_SIZE];
     bool is_paired = settings_read(SETTINGS_KEY_TOKEN, token, sizeof(token));
 
-    return !is_paired || sync_get_state() == SYNC_STATE_REMOVED ||
-           esp_timer_get_time() < s_allowed_until_us;
+    // Without a server, others on the network must not be able to connect the stick to theirs.
+    sync_state_t state = sync_get_state();
+    bool needs_server = !is_paired && state != SYNC_STATE_ALONE;
+
+    return needs_server || state == SYNC_STATE_REMOVED || esp_timer_get_time() < s_allowed_until_us;
 }
 
 const char* web_page_pairing_save(const cJSON* json)

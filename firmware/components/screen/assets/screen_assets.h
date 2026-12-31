@@ -19,7 +19,7 @@ typedef enum screen_font_e
 
 typedef enum screen_icon_e
 {
-    SCREEN_ICON_USB_PLUG,
+    SCREEN_ICON_USB_STICK,
     SCREEN_ICON_SERVER,
     SCREEN_ICON_WIFI_DOT,
     SCREEN_ICON_WIFI_ARC_1,

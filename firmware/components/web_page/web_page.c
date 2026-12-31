@@ -7,6 +7,7 @@
 
 #include "network.h"
 #include "web_page_access.h"
+#include "web_page_alone.h"
 #include "web_page_assets.h"
 #include "web_page_change.h"
 #include "web_page_drive.h"
@@ -96,6 +97,8 @@ static const httpd_uri_t s_routes[] = {
     KEY_ROUTE("/api/firmware", HTTP_GET, web_page_firmware_handle_get),
     KEY_ROUTE("/api/firmware/check", HTTP_POST, web_page_firmware_handle_check),
     KEY_ROUTE("/api/firmware/update", HTTP_POST, web_page_firmware_handle_update),
+    KEY_ROUTE("/api/name", HTTP_POST, web_page_alone_handle_name),
+    KEY_ROUTE("/api/disconnect", HTTP_POST, web_page_alone_handle_disconnect),
     KEY_ROUTE("/api/hostname", HTTP_POST, web_page_hostname_handle_post),
     KEY_ROUTE("/api/screen", HTTP_POST, web_page_screen_handle_post),
     KEY_ROUTE("/api/screen/picture", HTTP_GET, web_page_screen_handle_get_picture),

@@ -1,6 +1,6 @@
 # Stick firmware
 
-Firmware for ESP32-S3 boards. The board looks like a normal USB drive to your machine, and gets its files from your NetStick server over Wi-Fi.
+Firmware for ESP32-S3 boards. The board looks like a normal USB drive to your machine. It gets its files over Wi-Fi, from your NetStick server or from its own web page.
 
 ## Boards
 
@@ -32,7 +32,8 @@ The stick keeps its Wi-Fi network, pairing, name and files. Don't use **Erase Fl
 
 You can update a stick in the dashboard, or on the page of the stick.
 
-- The stick asks your server for new firmware when it starts, when somebody opens its page, and once a day. The page then asks if you want to update. **Not now** hides the message in that browser until there is a newer version. You can still update under **Settings**.
+- The stick asks your server for new firmware when it starts, when somebody opens its page, and once a day. The page then asks if you want to update. **Not now** hides the message in that browser until there is a newer version. You can still update later: click the version in the top bar.
+- A stick without a server doesn't look for new firmware. Use the cable for that.
 - It only updates after you click **Update**.
 - The stick downloads the new firmware while the machine keeps using the drive.
 - It restarts when the machine has not used the drive for a minute. The drive disconnects for a few seconds.
@@ -41,10 +42,13 @@ You can update a stick in the dashboard, or on the page of the stick.
 
 ## Set it up
 
-1. In the dashboard, open **Sticks**, add a stick and copy the pairing code. It works for 15 minutes.
+You can use the stick with or without a server.
+
+1. Do you have a server? Open **Sticks** in the dashboard, add a stick and copy the pairing code. It works for 15 minutes.
 2. Connect your phone to the Wi-Fi network `NetStick-XXXX`. The setup page opens by itself. If it doesn't, open `http://192.168.4.1`.
-3. Choose your Wi-Fi network and enter the server address and the pairing code. The network has to be 2.4 GHz.
-4. The stick restarts and connects. Open `http://netstick-xxxx.local` to see if it worked. The setup page shows the exact address.
+3. Choose your Wi-Fi network. It has to be 2.4 GHz.
+4. Choose **Without a server** and give the stick a name, or choose **With a server** and enter the server address and the pairing code.
+5. The stick restarts and connects. Open `http://netstick-xxxx.local` to see if it worked. The setup page shows the exact address.
 
 ## The page of the stick
 
@@ -57,7 +61,16 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 - After a change, the drive disconnects from the machine and connects again.
 - On a stick with a screen, you choose the direction of the screen, the pages and their time under **Settings**. A preview next to it shows how the screen looks.
 - With the button at the top right you choose light or dark mode, or the same as your device. The browser remembers your choice.
+- Click the version in the top bar to see what is new in every version.
 - You can change the Wi-Fi network and the server under **Settings**. You can also give the stick another name for its address there, like `http://sewing-room.local`.
+
+## Without a server
+
+Without a server, all files on the stick are your own. You put them on the stick with its page, or with a PC.
+
+- To connect to a server later, open **Settings** on the page of the stick and choose **Connect**. Files with the same name and contents as on the server become synced, without a download.
+- To disconnect, choose **Disconnect** there. All files stay on the stick and become your own files. The dashboard keeps the stick as "Disconnected", with its choice of files. If you pair it again there, files that are still the same are synced again.
+- The stick gets the date and time from `pool.ntp.org`. With a server, it gets them from the server.
 
 ## How it works
 
@@ -89,9 +102,9 @@ These pages take turns, 5 seconds each. The bar at the bottom shows which page y
 
 | Page | What you see |
 | --- | --- |
-| Connections | A block for the machine, the Wi-Fi and the server. Green works |
+| Connections | A block for the machine, the Wi-Fi and the server. Green works. Without a server there are two blocks |
 | Wi-Fi | The network, the strength of the signal in dBm, and the address of the stick. Closer to 0 dBm is better |
-| Server | The address of the server, and how long ago the last sync was |
+| Server | The address of the server, and how long ago the last sync was. You don't see this page without a server |
 | Free space | How much is free, and the number of files |
 | Newest file | Its name, type, date and folder. The date is in GMT |
 | QR code | Scan it to open the page of the stick |
@@ -108,7 +121,7 @@ If something needs your attention, a message fills the screen or takes a turn be
 | Green, slow blinking | There are changes, but the machine is using the drive |
 | Orange | Updating the drive or the firmware. Don't unplug the stick |
 | Orange, slow blinking | The server can't be reached, or the last update failed. The web page and the dashboard show why |
-| Purple, slow blinking | Not paired with a server |
+| Purple, slow blinking | Pairing failed, or the server did not recognize the stick. The web page shows what you can do |
 | Blue, fast blinking | Connecting to Wi-Fi |
 | Blue, slow blinking | The setup network is open |
 | Red, slow blinking | Can't connect to the saved Wi-Fi network. The setup network is open |

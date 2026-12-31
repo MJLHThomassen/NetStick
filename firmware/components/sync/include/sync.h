@@ -21,6 +21,7 @@ typedef enum sync_state_e
     SYNC_STATE_UPDATING,
     SYNC_STATE_FAILED,
     SYNC_STATE_OK,
+    SYNC_STATE_ALONE, // the stick is used without a server
 } sync_state_t;
 
 /**
@@ -45,6 +46,19 @@ void sync_run_now(void);
  *        still waits before the next try.
  */
 void sync_wake(void);
+
+/**
+ * @brief Disconnect from the server. The sync task does this as soon as it can. All files stay on
+ *        the drive and belong to the user.
+ */
+void sync_disconnect(void);
+
+/**
+ * @brief Remove the saved server. Restart the stick after this, or call sync_disconnect() instead.
+ *
+ * @return true if it is gone
+ */
+bool sync_forget_server(void);
 
 /**
  * @brief Get the state of the sync.

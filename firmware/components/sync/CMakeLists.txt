@@ -3,7 +3,9 @@ idf_component_register(
         "sync.c"
         "sync_about.c"
         "sync_change_settings.c"
+        "sync_clock.c"
         "sync_conflicts.c"
+        "sync_disconnect.c"
         "sync_download.c"
         "sync_error.c"
         "sync_file.c"
@@ -41,6 +43,7 @@ idf_component_register(
     PRIV_REQUIRES
         cjson
         esp_app_format
+        esp_netif
         esp_timer
         firmware_update
         mbedtls

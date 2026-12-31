@@ -83,12 +83,13 @@ class Pen:
         self.draw.arc(box, start, end, fill=fill, width=int(self.size(width)))
 
 
-def usb_plug(p):
-    p.box(12, 3, 16, 13, 1.5)
-    p.box(15.5, 7, 3.2, 4, fill=0)
-    p.box(21.3, 7, 3.2, 4, fill=0)
-    p.box(8, 14, 24, 17, 4)
-    p.box(17.5, 30, 5, 8)
+def usb_stick(p):
+    p.box(13, 2.5, 14, 10.5)
+    p.box(16, 5.8, 2.8, 3.6, fill=0)
+    p.box(21.2, 5.8, 2.8, 3.6, fill=0)
+    p.box(9.5, 15, 21, 22.5, 3.5)
+    p.box(9.5, 15, 21, 12)  # only the bottom is round
+    p.dot(20, 31.5, 2.4, 0)
 
 
 def server(p):
@@ -233,7 +234,7 @@ def video(p):
 
 
 ICONS = {  # name: (function, scale)
-    "USB_PLUG": (usb_plug, 1.05),
+    "USB_STICK": (usb_stick, 1.05),
     "SERVER": (server, 1.05),
     "WIFI_DOT": (wifi_dot, 1.1),
     "WIFI_ARC_1": (wifi_arc(13), 1.1),

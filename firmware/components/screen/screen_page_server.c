@@ -74,7 +74,7 @@ static void draw_no_server(void)
     screen_canvas_clear(is_upright, SCREEN_COLOR_PURPLE);
 
     screen_icon_draw(
-        SCREEN_ICON_USB_PLUG, is_upright ? 19 : 8, is_upright ? 2 : 10, SCREEN_COLOR_INK
+        SCREEN_ICON_USB_STICK, is_upright ? 19 : 8, is_upright ? 2 : 10, SCREEN_COLOR_INK
     );
     screen_icon_draw(
         SCREEN_ICON_SERVER, is_upright ? 19 : 110, is_upright ? 72 : 10, SCREEN_COLOR_INK

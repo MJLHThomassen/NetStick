@@ -272,6 +272,6 @@ export function showDetails(file, title, buttons) {
     extra,
     buttons,
     h("p", { class: "small" }, `${formatSize(file.size)}. `, file.own
-      ? "This file is only on this stick. The server never changes it."
+      ? "This file is not on a server. You can change it here."
       : "This file is synced with the server. You can rename, move or delete it on the server.")));
 }
