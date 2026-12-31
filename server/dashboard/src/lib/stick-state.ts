@@ -1,4 +1,4 @@
-import type { Stick } from "../../../src/types.ts";
+import type { Stick, StickDevice } from "../../../src/types.ts";
 import { ago } from "./format.ts";
 import type { SolidIcon } from "./icons.ts";
 
@@ -29,4 +29,9 @@ export function stateOf({ paired, progress, error, upToDate, online, lastSeenAt,
 /** Check if this is a mock stick, a program on a computer. */
 export function isMock(stick: Stick): boolean {
   return stick.board === "Simulated stick";
+}
+
+/** Get the address of the page of a stick. */
+export function addressOf({ ip, port }: StickDevice): string {
+  return port ? `${ip}:${port}` : ip;
 }

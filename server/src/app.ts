@@ -18,6 +18,7 @@ import { sendFile } from "./send-file.ts";
 import { StickCopies } from "./stick-copies.ts";
 import { StickTasks } from "./stick-tasks.ts";
 import { Sticks } from "./sticks.ts";
+import { readHostname, readScreen } from "./stick-settings.ts";
 import type { OwnFile, ScreenSettings, Selection, StickSettings } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -27,7 +28,7 @@ const MAX_WAIT_SECONDS = 25;
 const OPEN_PAGE_MS = 5000;
 const SESSION_COOKIE = "netstick_session";
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
-const MOCK_STICK = new URL("../tools/sim-stick.ts", import.meta.url);
+const MOCK_STICK = new URL("../dist-mock/mock-stick.mjs", import.meta.url);
 /** The built dashboard. */
 const DASHBOARD_DIR = fileURLToPath(new URL("../dist", import.meta.url));
 
@@ -85,22 +86,21 @@ function uploadFrom(request: FastifyRequest, maxBytes: number): [Readable, Uploa
 }
 
 function screenFrom(value: unknown): ScreenSettings {
-  const { turn, seconds, hidden } = Object(value) as Fields;
-  const isName = (name: unknown) => typeof name === "string" && /^[a-z]{1,20}$/.test(name);
-  const isValid =
-    [0, 90, 180, 270].includes(turn as number) && Number.isInteger(seconds) && (seconds as number) >= 3 && (seconds as number) <= 60 &&
-    Array.isArray(hidden) && hidden.length <= 20 && hidden.every(isName);
-  if (!isValid) throw new HttpError(400, "The screen settings are not valid.");
-  return { turn: turn as number, seconds: seconds as number, hidden: hidden as string[] };
+  const screen = readScreen(value);
+  if (!screen) throw new HttpError(400, "The screen settings are not valid.");
+  return screen;
 }
 
-/** Read a hostname. Empty means the standard name. */
+/** Read the port of the page of a stick. Only a mock stick sends it. */
+function portFrom(value: unknown): number {
+  if (Number.isInteger(value) && (value as number) > 0 && (value as number) < 65536) return value as number;
+  throw new HttpError(400, "The port is not valid.");
+}
+
 function hostnameFrom(value: unknown): string {
-  const name = typeof value === "string" ? value.trim().toLowerCase() : null;
-  if (name === null || name.length > 32 || !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?)?$/.test(name)) {
-    throw new HttpError(400, "Use letters, numbers and dashes, at most 32. It can't start or end with a dash.");
-  }
-  return name;
+  const hostname = readHostname(value);
+  if (hostname === null) throw new HttpError(400, "Use letters, numbers and dashes, at most 32. It can't start or end with a dash.");
+  return hostname;
 }
 
 /**
@@ -384,12 +384,13 @@ export async function buildApp(
       );
 
       signedIn.get("/api/firmware", async () => ({ cable: firmware.forCable() }));
-      signedIn.get("/api/mock-stick", async (_request, reply) =>
-        reply
-          .type("text/plain; charset=utf-8")
-          .header("Content-Disposition", 'attachment; filename="mock-stick.ts"')
-          .send(readFileSync(MOCK_STICK)),
-      );
+      signedIn.get("/api/mock-stick", async (_request, reply) => {
+        if (!existsSync(MOCK_STICK)) throw new HttpError(404, "The mock stick isn't built yet. Run npm run build.");
+        return reply
+          .type("text/javascript; charset=utf-8")
+          .header("Content-Disposition", 'attachment; filename="mock-stick.mjs"')
+          .send(readFileSync(MOCK_STICK));
+      });
       signedIn.get("/api/sticks", async () => sticks.list());
       signedIn.post("/api/sticks", async (request, reply) => reply.code(201).send(sticks.create(body(request).name)));
       signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id", async (request) => {
@@ -626,7 +627,7 @@ export async function buildApp(
     });
 
     device.post("/api/device/settings", async (request, reply) => {
-      const { name, ip, hostname, screen, firmware: own } = body(request);
+      const { name, ip, port, hostname, screen, firmware: own } = body(request);
       const fields = Object(own) as Fields;
       const board = shortText(fields.board, 60);
       const version = shortText(fields.version, 60);
@@ -635,6 +636,7 @@ export async function buildApp(
       sticks.setDevice(request.stickId, {
         name: shortText(name, 200) ?? "",
         ip,
+        ...(port !== undefined && { port: portFrom(port) }),
         hostname: hostnameFrom(hostname),
         screen: screen ? screenFrom(screen) : null,
         updateBoard: board,

@@ -1,16 +1,22 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
+import { promisify } from "node:util";
 import { buildApp } from "../src/app.ts";
 import { openDatabase } from "../src/db.ts";
 import { FirmwareUpdates } from "../src/firmware-updates.ts";
 import { Firmware, isNewer } from "../src/firmware.ts";
 import { Library } from "../src/library.ts";
 import { Sticks } from "../src/sticks.ts";
+import { loadAssets } from "../tools/mock-stick/assets.ts";
+import { buildScreen } from "../tools/mock-stick/build-screen.ts";
+import { StickPage } from "../tools/mock-stick/page.ts";
 import { SimStick } from "../tools/sim-stick.ts";
 import { startReleases } from "./releases.ts";
 
@@ -923,12 +929,97 @@ test("download the newest firmware for the cable", async () => {
   assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null });
 });
 
-test("download the mock stick", async () => {
+test("download the mock stick and run it", async () => {
+  await import("../tools/mock-stick/build.ts");
   const s = await startServer();
   const { status, headers, text } = await s.call("GET", "/api/mock-stick");
   assert.equal(status, 200);
-  assert.match(headers.get("content-disposition")!, /attachment; filename="mock-stick.ts"/);
-  assert.equal(text, readFileSync(new URL("../tools/sim-stick.ts", import.meta.url), "utf8"));
+  assert.match(headers.get("content-disposition")!, /attachment; filename="mock-stick.mjs"/);
+
+  const dir = tempDir();
+  writeFileSync(join(dir, "mock-stick.mjs"), text);
+  const { json } = await s.call("POST", "/api/sticks", { name: "Mock" });
+  const { stdout } = await promisify(execFile)(process.execPath, ["mock-stick.mjs", s.url, "files", json.pairCode, "--once"], { cwd: dir });
+  assert.match(stdout, /Paired as "Mock"/);
+});
+
+/** Start the page of a mock stick, with a function to use it. */
+async function startPage(sim: SimStick) {
+  const page = new StickPage(sim, loadAssets());
+  const url = await page.start();
+  cleanups.push(() => page.stop());
+  let key = "";
+  async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+    const response = await fetch(url + path, {
+      method,
+      headers: { ...(key && { authorization: `Bearer ${key}` }), "content-type": "application/json", ...headers },
+      body: Buffer.isBuffer(body) ? new Uint8Array(body) : method === "GET" ? undefined : JSON.stringify(body ?? {}),
+    });
+    const data = Buffer.from(await response.arrayBuffer());
+    const isJson = response.headers.get("content-type") === "application/json";
+    return { status: response.status, data, json: isJson ? JSON.parse(data.toString()) : null };
+  }
+  const getAccess = async (code?: string) => (key = (await call("POST", "/api/access", { code })).json.key);
+  return { url, call, getAccess };
+}
+
+test("use the page of a mock stick", async () => {
+  const s = await startServer();
+  const folder = await s.folder("Flowers");
+  await s.upload("rose.pes", "rose", folder);
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/folders/${folder}`);
+  await sim.sync();
+  const page = await startPage(sim);
+  await sim.sendSettings();
+  assert.equal((await s.call("GET", "/api/sticks")).json[0].device.port, sim.port);
+
+  assert.match((await page.call("GET", "/")).data.toString(), /<title>NetStick/);
+  assert.ok((await page.call("GET", "/restart.js")).data.toString().includes(`http://127.0.0.1:${sim.port}/?restarted`), "the link after a restart works");
+  assert.equal((await page.call("GET", "/api/files")).status, 401);
+  assert.equal((await page.call("POST", "/api/access")).status, 403);
+  await page.call("POST", "/mock/button", { held: 100, released: true });
+  assert.ok(await page.getAccess());
+  assert.equal((await page.call("POST", "/api/access")).status, 403, "every press is for one browser");
+
+  const name = encodeURIComponent("Own/tulip.pes");
+  assert.equal((await page.call("PUT", `/api/file?path=${name}`, Buffer.from("tulip"))).status, 200);
+  assert.equal((await page.call("PUT", `/api/file?path=${name}`, Buffer.from("tulip"))).status, 409);
+  assert.equal((await page.call("GET", `/api/file?path=${name}`)).data.toString(), "tulip");
+  assert.equal((await page.call("GET", `/api/file?path=${encodeURIComponent("../state.json")}`)).status, 400);
+  assert.equal((await page.call("POST", "/api/delete", { path: "Flowers" })).status, 409, "this comes from the server");
+  assert.equal((await page.call("POST", "/api/move", { from: "Own/tulip.pes", to: "tulip.pes" })).status, 200);
+  const lines = (await page.call("GET", "/api/files")).data.toString().trim().split("\n").map((line) => JSON.parse(line));
+  assert.deepEqual(lines.map(({ path, own }) => [path, own]), [["Flowers", undefined], ["Flowers/rose.pes", false], ["Own", undefined], ["tulip.pes", true], [undefined, undefined]]);
+
+  await page.call("POST", "/api/send", { path: "tulip.pes" });
+  while ((await page.call("GET", "/api/status")).json.send.state === "sending") await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal((await page.call("GET", "/api/status")).json.send.state, "done");
+
+  await page.call("POST", "/mock/button", { held: 5000, released: false });
+  assert.equal(sim.paired, false);
+  assert.ok(existsSync(join(sim.drive, "tulip.pes")), "the files are kept");
+  assert.equal((await page.call("GET", "/api/files")).status, 401, "a reset makes a new key");
+});
+
+test("only this computer can use the page of a mock stick", async () => {
+  const page = await startPage(new SimStick("", tempDir()));
+  const status = await new Promise((resolve) =>
+    request(`${page.url}/api/status`, { headers: { host: "example.com" } }, (answer) => resolve(answer.resume().statusCode)).end(),
+  );
+  assert.equal(status, 403);
+  assert.equal((await page.call("POST", "/mock/button", {}, { "content-type": "text/plain" })).status, 400, "other websites can't press the button");
+});
+
+test("draw the screen of a mock stick", async () => {
+  const sim = new SimStick("", tempDir());
+  const page = new StickPage(sim, { ...loadAssets(), screen: Buffer.from(await buildScreen()) });
+  const url = await page.start();
+  cleanups.push(() => page.stop());
+  const answer = await fetch(`${url}/mock/screen`);
+  const pixels = Buffer.from(await answer.arrayBuffer());
+  assert.equal(pixels.length, 160 * 80 * 2);
+  assert.ok(new Set(pixels).size > 5, "there is something on the screen");
 });
 
 test("only the right stick can download firmware, also a part of it", async () => {

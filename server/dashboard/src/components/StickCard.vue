@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { ago, count, formatBytes } from "../lib/format.ts";
-import { isMock, stateOf } from "../lib/stick-state.ts";
+import { addressOf, isMock, stateOf } from "../lib/stick-state.ts";
 import { act, api, newPairCode, openStick, tree, updateStick } from "../store.ts";
 import EditableText from "./EditableText.vue";
 import IconButton from "./IconButton.vue";
@@ -66,7 +66,7 @@ function remove() {
         >
           <h3>{{ stick.name }}</h3>
           <template #tools>
-            <IconButton v-if="stick.device" icon="visit" :label="`Open the page of ${stick.name}`" @click="openStick(stick, stick.device.ip)" />
+            <IconButton v-if="stick.device" icon="visit" :label="`Open the page of ${stick.name}`" @click="openStick(stick, addressOf(stick.device))" />
             <IconButton v-if="stick.paired" icon="pair" :label="`Pair ${stick.name} again`" @click="act(() => newPairCode(stick))" />
             <IconButton icon="delete" :label="`Remove ${stick.name}`" @click="remove" />
           </template>

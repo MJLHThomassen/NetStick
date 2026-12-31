@@ -112,6 +112,8 @@ export interface StickDevice {
   name: string;
   hostname: string;
   ip: string;
+  /** The port of its page, if it is not 80. Only a mock stick has this. */
+  port?: number;
   /** Null if the stick has no screen. */
   screen: ScreenSettings | null;
   /** The type of board, by its name in a release. */

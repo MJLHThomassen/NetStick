@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock stick</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+  main { display: grid; gap: 16px; justify-items: center; padding: 16px; }
+  .stick-room { width: 100%; min-height: 280px; }
+  .row { justify-content: center; }
+  p { max-width: 420px; margin: 0; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="name">Mock stick</h1>
+  <div class="stick-room"><div class="stick" data-turn="0"><canvas width="160" height="80" role="img" aria-label="The screen of the stick"></canvas></div></div>
+  <div class="row">
+    <button id="button" title="Press the button of the stick">Press the button</button>
+    <a class="button main" href="/" target="_blank">Open its page</a>
+  </div>
+  <p class="small" id="text">Press the button to use the page of the stick in a new browser. Hold it for 5 seconds to remove all settings.</p>
+</main>
+<script type="module">
+const DRAW_MS = 150;
+const HOLD_MS = 200;
+const canvas = document.querySelector("canvas");
+const stick = document.querySelector(".stick");
+const text = document.querySelector("#text");
+const help = text.textContent;
+
+/** Draw the pixels. Every pixel has 5 bits red, 6 bits green and 5 bits blue. */
+function draw(buffer, turn) {
+  const [width, height] = turn % 180 ? [80, 160] : [160, 80];
+  if (canvas.width !== width) [canvas.width, canvas.height] = [width, height];
+  stick.dataset.turn = turn;
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(width, height);
+  const pixels = new DataView(buffer);
+  for (let i = 0; i < width * height; i++) {
+    const color = pixels.getUint16(i * 2, true);
+    image.data.set([(color >> 11) * 255 / 31, (color >> 5 & 63) * 255 / 63, (color & 31) * 255 / 31, 255], i * 4);
+  }
+  context.putImageData(image, 0, 0);
+}
+
+async function update() {
+  try {
+    const answer = await fetch("/mock/screen");
+    if (!answer.ok) throw new Error();
+    draw(await answer.arrayBuffer(), Number(answer.headers.get("x-turn")));
+    const name = decodeURIComponent(answer.headers.get("x-name")) || "Mock stick";
+    document.querySelector("#name").textContent = name;
+    document.title = name;
+    stick.style.opacity = "";
+    text.textContent = help;
+  } catch {
+    stick.style.opacity = 0.3;
+    text.textContent = "The mock stick is not running.";
+  }
+  setTimeout(update, DRAW_MS);
+}
+update();
+
+const button = document.querySelector("#button");
+let pressedAt = 0;
+let timer;
+const send = (released) =>
+  fetch("/mock/button", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ held: Date.now() - pressedAt, released }) }).catch(() => {});
+
+function press() {
+  if (pressedAt) return;
+  pressedAt = Date.now();
+  timer = setInterval(send, HOLD_MS, false);
+}
+function release() {
+  if (!pressedAt) return;
+  clearInterval(timer);
+  send(true);
+  pressedAt = 0;
+}
+const isKey = (event) => event.key === " " || event.key === "Enter";
+button.addEventListener("pointerdown", (event) => { button.setPointerCapture(event.pointerId); press(); });
+button.addEventListener("pointerup", release);
+button.addEventListener("pointercancel", release);
+button.addEventListener("keydown", (event) => { if (isKey(event)) press(); });
+button.addEventListener("keyup", (event) => { if (isKey(event)) release(); });
+button.addEventListener("blur", release);
+</script>
+</body>
+</html>

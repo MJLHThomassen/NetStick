@@ -112,14 +112,17 @@ To run everything from one address, use `npm run build` and `npm start`, and ope
 
 You can try NetStick without a real stick. Click **Add stick** in the dashboard, get a pairing code and open **Use a mock stick on your computer**. There you find a download and the command to start it.
 
+A window opens with the screen of the stick, drawn by the code of the real screen. Its button works like the one on a real stick. The mock stick also has the page of a real stick, but only on the computer where it runs.
+
 To run it from the source code, use the pairing code in this command:
 
 ```sh
 cd server
+npm run build            # makes the screen, you only need this once
 npm run sim -- http://localhost:8080 ./data/sim ABCD-EFGH
 ```
 
-The files are synced to `data/sim/drive`. You only need the code the first time.
+The files are synced to `data/sim/drive`. You only need the code the first time. Add `--no-window` to start it without the window.
 
 ### Project structure
 
@@ -127,7 +130,8 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 | --- | --- |
 | `server/src` | Server code |
 | `server/dashboard` | Dashboard. Add support for other file types in `src/lib/previews.ts` |
-| `server/tools/sim-stick.ts` | Mock stick, also a download in the dashboard |
+| `server/tools/sim-stick.ts` | The sync of the mock stick, also used by the tests |
+| `server/tools/mock-stick` | The page and the screen of the mock stick, and the script that makes the download |
 | `firmware` | Stick firmware, see [its README](firmware/README.md) |
 | `docs/sync-protocol.md` | Protocol between the sticks and the server |
 

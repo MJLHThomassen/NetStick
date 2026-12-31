@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # NetStick server data
 server/data/
+
+# The mock stick for the dashboard
+server/dist-mock/
