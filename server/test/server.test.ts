@@ -250,16 +250,27 @@ test("deleted files are removed after 30 days", async () => {
   assert.equal(s.blobs(), 1);
 });
 
-test("a database with other tables is refused", () => {
+test("a database from the first version is upgraded", () => {
   const dir = tempDir();
   const db = openDatabase(dir);
-  db.exec("INSERT INTO sticks (name) VALUES ('One')");
+  db.exec(`DROP INDEX folder_names; DROP INDEX file_names; DROP INDEX folder_trash; DROP INDEX file_trash;
+    ALTER TABLE folders DROP COLUMN trash_id; ALTER TABLE files DROP COLUMN trash_id; DROP TABLE trash;
+    ALTER TABLE sticks DROP COLUMN root;
+    ALTER TABLE sticks DROP COLUMN mirror; ALTER TABLE sticks DROP COLUMN deleted_at;
+    DROP TABLE stick_folders_left_out; DROP TABLE stick_files_left_out;
+    ALTER TABLE sticks DROP COLUMN root_left_out; ALTER TABLE sticks DROP COLUMN own_files; ALTER TABLE sticks DROP COLUMN own_count; ALTER TABLE sticks DROP COLUMN own_at;
+    ALTER TABLE sticks DROP COLUMN device; ALTER TABLE sticks DROP COLUMN firmware_update; PRAGMA user_version = 1;
+    CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key);
+    CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key);
+    INSERT INTO folders (name, name_key) VALUES ('Roses', 'roses');
+    INSERT INTO sticks (name) VALUES ('One'); INSERT INTO stick_folders VALUES (1, 1);`);
   db.close();
-  const again = openDatabase(dir);
-  assert.equal(again.prepare("SELECT name FROM sticks").get()!.name, "One");
-  again.exec("PRAGMA user_version = 1");
-  again.close();
-  assert.throws(() => openDatabase(dir), /another version/);
+  const upgraded = openDatabase(dir);
+  const library = new Library(upgraded, dir);
+  assert.equal(library.folders()[0]!.name, "Roses");
+  library.restore(library.deleteFolder(1));
+  assert.deepEqual(sticksOf(upgraded, library, dir).get(1).folderIds, [1]);
+  upgraded.close();
 });
 
 test("sync the files in the root", async () => {

@@ -28,7 +28,9 @@ Bad:
 
 ## No backwards compatibility
 
-Until 1.0.0, don't write code for older servers, firmware, databases or settings. The newest server only has to work with the newest firmware. Still never erase files of the user.
+Until 1.0.0, don't write code for older servers, firmware or settings. The newest server only has to work with the newest firmware. Still never erase files of the user.
+
+The database is the exception. A new server has to keep the data of the old one, so add an upgrade to `server/src/db.ts` if you change the tables.
 
 ## Checks
 
