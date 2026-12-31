@@ -141,7 +141,7 @@ export function watchSticks(): () => void {
     timer = setTimeout(async () => {
       if (!document.hidden) await refreshSticks().catch(() => {});
       next();
-    }, sticks.value.some((stick) => stick.progress) ? 1000 : 5000);
+    }, sticks.value.some((stick) => stick.progress || stick.firmwareUpdate?.state === "copying") ? 1000 : 5000);
   };
   next();
   return () => {
@@ -216,6 +216,37 @@ export function updateStick(stick: Stick, change: Partial<Pick<Stick, "name" | "
 export function changeDevice(stick: Stick, change: Omit<StickSettings, "name">, done: string): Promise<boolean> {
   showToast("Sending this to the stick…");
   return act(() => api("PATCH", `/api/sticks/${stick.id}/device`, change), done);
+}
+
+/** Check if the firmware of a stick can be updated now. */
+export const canUpdateFirmware = ({ newFirmware, firmwareUpdate, online }: Stick): boolean =>
+  newFirmware !== null && !newFirmware.needsCable && online && (!firmwareUpdate || firmwareUpdate.state === "failed");
+
+/** Update the firmware of these sticks. If one fails, the others still update. */
+export function startFirmwareUpdate(chosen: Stick[]): Promise<boolean> {
+  return act(async () => {
+    const results = await Promise.allSettled(chosen.map((stick) => api("POST", `/api/sticks/${stick.id}/firmware`)));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) {
+      await refresh();
+      throw failed.reason;
+    }
+  });
+}
+
+/** Open the page of a stick in a new tab. The code in the link gives access, so you don't have to press the button on the stick. */
+export async function openStick(stick: Stick, address: string): Promise<void> {
+  // Open the tab right away, because the browser blocks it if we wait for the server first.
+  const tab = window.open("", "_blank");
+  if (tab) tab.document.body.textContent = `Opening ${stick.name}…`;
+  const { code } = await api<{ code: string | null }>("POST", `/api/sticks/${stick.id}/open`).catch(() => ({ code: null }));
+  const url = `http://${address}/${code ? `#open=${code}` : ""}`;
+  if (!tab) {
+    location.href = url;
+    return;
+  }
+  tab.opener = null;
+  tab.location.replace(url);
 }
 
 /** Put one item on a stick, or take it off. */

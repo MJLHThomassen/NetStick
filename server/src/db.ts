@@ -104,6 +104,7 @@ const MIGRATIONS = [
   `
   ALTER TABLE sticks ADD COLUMN device TEXT;
   `,
+  `ALTER TABLE sticks ADD COLUMN firmware_update TEXT;`,
 ];
 
 export function openDatabase(dataDir: string): DatabaseSync {

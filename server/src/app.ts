@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, rmSync } from "node:fs";
 import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -9,6 +10,8 @@ import { Auth, FailureLimiter } from "./auth.ts";
 import type { Config } from "./config.ts";
 import { openDatabase } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { FirmwareUpdates } from "./firmware-updates.ts";
+import { Firmware } from "./firmware.ts";
 import { Library, type UploadLimits } from "./library.ts";
 import { checkStickPath } from "./names.ts";
 import { sendFile } from "./send-file.ts";
@@ -20,6 +23,8 @@ import type { OwnFile, ScreenSettings, Selection, StickSettings } from "./types.
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The longest time that a stick can wait for something to do. */
 const MAX_WAIT_SECONDS = 25;
+/** Open the page of a stick without a code if the stick doesn't answer within this time. */
+const OPEN_PAGE_MS = 5000;
 const SESSION_COOKIE = "netstick_session";
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 /** The built dashboard. */
@@ -97,6 +102,37 @@ function hostnameFrom(value: unknown): string {
   return name;
 }
 
+/**
+ * Read which bytes of a file a stick asks for, for example "bytes=500-".
+ * @returns The first byte. This is 0 if the stick wants the whole file.
+ */
+function startSending(request: FastifyRequest, reply: FastifyReply, size: number): number {
+  reply.header("Accept-Ranges", "bytes");
+  const from = /^bytes=(\d+)-$/.exec(request.headers.range ?? "")?.[1];
+  const start = Number(from ?? 0);
+  if (from !== undefined && start >= size) {
+    reply.header("Content-Range", `bytes */${size}`);
+    throw new HttpError(416, "The range is past the end of the file.");
+  }
+  if (from !== undefined) reply.code(206).header("Content-Range", `bytes ${start}-${size - 1}/${size}`);
+  reply.header("Content-Length", size - start).type("application/octet-stream");
+  return start;
+}
+
+/** Create a stream for a file, and count the bytes that are sent. */
+function countedStream(path: string, start: number, onSent: (bytes: number) => void): Transform {
+  const counter = new Transform({
+    transform(part: Buffer, _encoding, done) {
+      onSent(part.length);
+      done(null, part);
+    },
+  });
+  const content = createReadStream(path, { start });
+  content.on("error", (error) => counter.destroy(error));
+  counter.on("close", () => content.destroy());
+  return content.pipe(counter);
+}
+
 /** Read the list of own files that a stick sends, with one JSON object per line. */
 function ownFilesFrom(text: unknown): { files: OwnFile[]; more: number } {
   const invalid = new HttpError(400, "The list of files is not valid.");
@@ -124,7 +160,9 @@ export async function buildApp(
   const db = openDatabase(config.dataDir);
   const auth = new Auth(db, options.announceSetupCode);
   const library = new Library(db, config.dataDir);
-  const sticks = new Sticks(db, library, config.pollSeconds);
+  const firmware = new Firmware(db, config.dataDir, config.firmwareUrl);
+  const updates = new FirmwareUpdates(db);
+  const sticks = new Sticks(db, library, firmware, updates, config.pollSeconds);
   const tasks = new StickTasks();
   const copies = new StickCopies();
   const loginFailures = new FailureLimiter();
@@ -139,9 +177,16 @@ export async function buildApp(
     library.emptyTrash(Date.now() - 30 * DAY_MS);
     sticks.emptyTrash(Date.now() - DAY_MS);
     copies.clean();
+    firmware.clean(updates.inUse());
   };
   cleanTrash();
-  const trashTimer = setInterval(cleanTrash, 60 * 60 * 1000).unref();
+  /** Look for new firmware. Without internet everything else keeps working, so only log the error. */
+  const checkFirmware = () => firmware.check().catch((error) => app.log.warn(`Can't look for new firmware: ${error.message}`));
+  void checkFirmware();
+  const trashTimer = setInterval(() => {
+    cleanTrash();
+    void checkFirmware();
+  }, 60 * 60 * 1000).unref();
   // Sticks can wait for an answer. Stop that, or the server can't close.
   app.addHook("preClose", async () => tasks.stop());
   app.addHook("onClose", () => {
@@ -358,6 +403,25 @@ export async function buildApp(
         if (device) sticks.setDevice(stick.id, { ...device, ...change, hostname: change.hostname || device.hostname });
         return sticks.get(stick.id);
       });
+      signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/open", async (request) => {
+        const stick = sticks.get(idFrom(request.params.id));
+        const isBusy = stick.progress !== null || stick.firmwareUpdate?.state === "copying";
+        if (!stick.device || !stick.online || isBusy) return { code: null };
+        const code = randomBytes(16).toString("hex");
+        const isReady = await tasks.runWithin(OPEN_PAGE_MS, stick.id, { type: "open-page", code });
+        return { code: isReady ? code : null };
+      });
+      signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/firmware", async (request, reply) => {
+        const { id, device, newFirmware } = askable(idFrom(request.params.id));
+        if (!newFirmware) throw new HttpError(409, "This stick already has the newest firmware.");
+        if (!device?.updateBoard) throw new HttpError(409, "This stick needs the cable for this update.");
+        updates.start(id, await firmware.get(device.updateBoard));
+        return reply.code(204).send();
+      });
+      signedIn.delete<{ Params: { id: string } }>("/api/sticks/:id/firmware", async (request, reply) => {
+        updates.cancel(sticks.get(idFrom(request.params.id)).id);
+        return reply.code(204).send();
+      });
       signedIn.put<{ Params: { id: string } }>("/api/sticks/:id/contents", { bodyLimit: 1024 * 1024 }, async (request) =>
         sticks.choose(idFrom(request.params.id), "chosen", selectionFrom(body(request))),
       );
@@ -460,29 +524,25 @@ export async function buildApp(
     device.get<{ Params: { sha256: string } }>("/api/device/files/:sha256", async (request, reply) => {
       const file = sticks.manifest(request.stickId).files.find((entry) => entry.sha256 === request.params.sha256);
       if (!file) throw new HttpError(404, "This file isn't assigned to this stick.");
-      reply.header("Accept-Ranges", "bytes");
-      const from = /^bytes=(\d+)-$/.exec(request.headers.range ?? "")?.[1];
-      const start = Number(from ?? 0);
-      if (from !== undefined && start >= file.size) {
-        reply.header("Content-Range", `bytes */${file.size}`);
-        throw new HttpError(416, "The range is past the end of the file.");
-      }
+      const start = startSending(request, reply, file.size);
       const download = sticks.followDownload(request.stickId, file.path, start);
-      const counter = new Transform({
-        transform(part: Buffer, _encoding, done) {
-          download.sent(part.length);
-          tasks.active(request.stickId);
-          done(null, part);
-        },
-      });
       reply.raw.once("finish", download.complete);
-      if (from !== undefined) reply.code(206).header("Content-Range", `bytes ${start}-${file.size - 1}/${file.size}`);
-      const content = createReadStream(library.blobPath(file.sha256), { start });
-      content.on("error", (error) => counter.destroy(error));
-      return reply
-        .header("Content-Length", file.size - start)
-        .type("application/octet-stream")
-        .send(content.pipe(counter));
+      const onSent = (bytes: number) => {
+        download.sent(bytes);
+        tasks.active(request.stickId);
+      };
+      return reply.send(countedStream(library.blobPath(file.sha256), start, onSent));
+    });
+
+    device.get<{ Params: { sha256: string } }>("/api/device/firmware/:sha256", async (request, reply) => {
+      const id = request.stickId;
+      const { sha256, size } = updates.build(id, request.params.sha256);
+      let bytesDone = startSending(request, reply, size);
+      const onSent = (bytes: number) => {
+        updates.setBytesDone(id, (bytesDone += bytes));
+        tasks.active(id);
+      };
+      return reply.send(countedStream(firmware.path(sha256), bytesDone, onSent));
     });
 
     device.post("/api/device/progress", async (request, reply) => {
@@ -503,16 +563,21 @@ export async function buildApp(
       tasks.active(id);
       sendName(id);
       const seconds = Math.min(Number(request.query.wait) || 0, MAX_WAIT_SECONDS);
+      const needsSync = () => !sticks.exists(id) || sticks.hasOldManifest(id);
       const closed = new AbortController();
       reply.raw.once("close", () => closed.abort());
-      const todo = await tasks.next(id, seconds * 1000, () => !sticks.exists(id) || sticks.hasOldManifest(id), closed.signal);
+      const todo = await tasks.next(id, seconds * 1000, needsSync, () => updates.tasks(id), closed.signal);
       if (!sticks.exists(id)) throw new HttpError(401, "This stick isn't paired with this server.");
       return todo.length ? { tasks: todo } : reply.code(204).send();
     });
 
     device.post<{ Params: { id: string } }>("/api/device/tasks/:id", { bodyLimit: config.maxUploadBytes }, async (request, reply) => {
-      const { task, onProgress } = tasks.find(request.stickId, request.params.id);
       const error = shortText(body(request).error);
+      if (updates.hasTask(request.stickId, request.params.id)) {
+        updates.answer(request.stickId, request.params.id, error);
+        return reply.code(204).send();
+      }
+      const { task, onProgress } = tasks.find(request.stickId, request.params.id);
       const isFile = request.headers["content-type"] === "application/octet-stream";
       if (error || !isFile) {
         tasks.finish(request.stickId, task.id, error ? new HttpError(502, error) : null);
@@ -533,6 +598,11 @@ export async function buildApp(
       return reply.code(204).send();
     });
 
+    device.post<{ Params: { id: string } }>("/api/device/tasks/:id/start", async (request, reply) => {
+      updates.restart(request.stickId, request.params.id);
+      return reply.code(204).send();
+    });
+
     device.post<{ Querystring: Record<string, string> }>("/api/device/files", { bodyLimit: config.maxUploadBytes }, async (request, reply) => {
       const { path, replace } = request.query;
       checkStickPath(path);
@@ -547,14 +617,18 @@ export async function buildApp(
     });
 
     device.post("/api/device/settings", async (request, reply) => {
-      const { name, ip, hostname, screen } = body(request);
+      const { name, ip, hostname, screen, firmware: own } = body(request);
+      const { board, version } = Object(own) as Fields;
       if (typeof ip !== "string" || !isIP(ip)) throw new HttpError(400, "The IP address is not valid.");
       sticks.setDevice(request.stickId, {
         name: shortText(name, 200) ?? "",
         ip,
         hostname: hostnameFrom(hostname),
         screen: screen ? screenFrom(screen) : null,
+        updateBoard: shortText(board, 60),
       });
+      const newVersion = shortText(version, 60);
+      if (newVersion) sticks.setFirmware(request.stickId, newVersion);
       sendName(request.stickId);
       return reply.code(204).send();
     });

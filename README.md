@@ -26,6 +26,8 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 - Changes to your files are synced to the sticks automatically.
 - See which other files are on a stick, open them, and put them on the server with one click.
 - Change the name, address and screen of a stick from the dashboard.
+- Open the page of a stick from the dashboard, without pressing the button on the stick.
+- Update the firmware of a stick over Wi-Fi with one click.
 - Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
 
 ## Install
@@ -69,6 +71,7 @@ Set these as environment variables in Portainer, or in a `.env` file next to `do
 | `NETSTICK_PUBLISH` | `8080` | Port on your server |
 | `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
+| `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks once a day for new stick firmware. Leave it empty to turn that off |
 
 ### Use it over the internet
 
