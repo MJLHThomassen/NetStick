@@ -11,6 +11,8 @@ interface State {
   token: string;
   /** Browsers with this key can use the page of the stick. */
   accessKey: string;
+  /** The user disconnected the stick, and uses it without a server. */
+  isAlone: boolean;
   etag: string | null;
   /** SHA-256 per path of the files from the server. Other files on the drive belong to the user. */
   files: Record<string, string>;
@@ -42,6 +44,7 @@ const newState = (): State => ({
   server: "",
   token: "",
   accessKey: randomBytes(16).toString("hex"),
+  isAlone: false,
   etag: null,
   files: {},
   settings: { name: "", hostname: HOSTNAME, screen: { turn: 0, seconds: 5, hidden: [] } },
@@ -110,9 +113,10 @@ export class SimStick {
     mkdirSync(this.drive, { recursive: true });
     const saved = existsSync(this.#statePath) ? (JSON.parse(readFileSync(this.#statePath, "utf8")) as Partial<State>) : {};
     this.#state = { ...newState(), ...saved };
-    if (server) this.#state.server = cleanAddress(server);
+    if (server && !this.isAlone) this.#state.server = cleanAddress(server);
     this.#save();
-    if (!this.paired) this.#setNotPaired();
+    if (this.isAlone) this.#setAlone();
+    else if (!this.paired) this.#setNotPaired();
   }
 
   get server(): string {
@@ -152,6 +156,32 @@ export class SimStick {
     this.message = "The stick is not paired with a server.";
   }
 
+  #setAlone(): void {
+    this.syncState = "alone";
+    this.message = "No server connected";
+  }
+
+  /** Disconnect from the server. All files stay on the drive and belong to the user. */
+  async disconnect(): Promise<void> {
+    const request = this.#fetch("/api/device/disconnect", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    this.#state = { ...this.#state, server: "", token: "", isAlone: true, etag: null, files: {}, update: null };
+    this.#save();
+    this.syncedAt = null;
+    this.progress = { done: 0, total: 0 };
+    this.conflict = null;
+    this.isFull = false;
+    this.availableFirmware = null;
+    this.firmwareError = "";
+    this.#start = "none";
+    this.#setAlone();
+    this.wake();
+    await request.catch(() => {}); // then the server only sees that the stick is offline
+  }
+
   get settings(): Settings {
     return this.#state.settings;
   }
@@ -177,6 +207,10 @@ export class SimStick {
   /** True if new firmware waits until the machine doesn't use the drive. */
   get isReadyToUpdate(): boolean {
     return this.#state.update !== null;
+  }
+
+  get isAlone(): boolean {
+    return this.#state.isAlone;
   }
 
   get paired(): boolean {
@@ -209,7 +243,7 @@ export class SimStick {
     });
     const answer = (await response.json()) as { token: string; name: string; error?: string };
     if (!response.ok) throw new Error(answer.error);
-    this.#state = { ...this.#state, server: address, token: answer.token, etag: null, settings: { ...this.#state.settings, name: answer.name } };
+    this.#state = { ...this.#state, server: address, token: answer.token, isAlone: false, etag: null, settings: { ...this.#state.settings, name: answer.name } };
     this.#save();
     this.#sentOwnFiles = "";
     this.syncState = "connecting";
@@ -223,14 +257,16 @@ export class SimStick {
    * @returns Changes, or null if there are none
    */
   async sync(): Promise<{ added: string[]; removed: string[] } | null> {
+    const { token } = this.#state;
     try {
       const changes = await this.#update();
+      if (token !== this.#state.token) return null; // the user disconnected the stick
       this.syncState = "ok";
       this.message = "The files are up to date.";
       this.syncedAt = Date.now();
       return changes;
     } catch (error) {
-      this.#setFailed(error);
+      if (token === this.#state.token) this.#setFailed(error);
       throw error;
     } finally {
       await this.reportOwnFiles().catch(() => {});
@@ -241,7 +277,7 @@ export class SimStick {
     this.message = error instanceof Error ? error.message : String(error);
     if (error instanceof AnswerError && error.status === 401) {
       this.syncState = "removed";
-      this.message = "The server doesn't know this stick anymore.";
+      this.message = "The server did not recognize this stick.";
     } else if (error instanceof TypeError) {
       this.syncState = "offline";
       this.message = "The stick can't reach the server.";
@@ -254,7 +290,7 @@ export class SimStick {
     const response = await this.#fetch("/api/device/manifest", {
       headers: this.#state.etag ? { "if-none-match": this.#state.etag } : {},
     });
-    if (response.status === 304) return null;
+    if (response.status === 304 || !this.paired) return null;
     if (!response.ok) throw new AnswerError(response.status);
     const [header, ...entries] = (await response.text()).trimEnd().split("\n").map((line) => JSON.parse(line));
     // With an incomplete list we would delete files that are still assigned.
@@ -488,7 +524,8 @@ export class SimStick {
    * @returns False if the update was cancelled
    */
   async installFirmware(problem?: string): Promise<boolean> {
-    const { id, version } = this.#state.update!;
+    if (!this.#state.update) return false;
+    const { id, version } = this.#state.update;
     this.#state.update = null;
     this.#save();
     const response = await this.#fetch(`/api/device/tasks/${id}/start`, { method: "POST" });

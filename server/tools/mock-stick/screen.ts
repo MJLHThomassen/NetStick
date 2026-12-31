@@ -5,7 +5,7 @@ import type { ScreenSettings } from "../../src/types.ts";
 /** The pages of the screen, in the order of screen_page_t. */
 const PAGES = ["problem", "links", "wifi", "setup", "server", "space", "file", "open", "name", "firmware"];
 /** The states of the sync, in the order of sync_state_t. */
-export const SYNC_STATES = ["not_paired", "pairing", "no_answer", "removed", "connecting", "offline", "waiting", "updating", "failed", "ok"] as const;
+export const SYNC_STATES = ["not_paired", "pairing", "no_answer", "removed", "connecting", "offline", "waiting", "updating", "failed", "ok", "alone"] as const;
 export type SyncState = (typeof SYNC_STATES)[number];
 
 /** What the stick is doing with new firmware, in the order of firmware_state_t in mock_screen.c. */

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { promisify } from "node:util";
@@ -917,6 +917,25 @@ test("update the firmware of a stick", async () => {
   assert.equal((await s.call("POST", s.url)).status, 409, "nothing newer");
 });
 
+test("a stick sends the progress of its own firmware download", async () => {
+  const s = await startWithFirmware();
+  await s.sim.disconnect();
+  const { pairCode } = (await s.call("POST", `/api/sticks/${s.id}/pair-code`)).json;
+  const { token } = (await s.call("POST", "/api/device/pair", { code: pairCode, board: "T-Dongle-S3", firmware: "0.1.0" })).json;
+  const headers = { authorization: `Bearer ${token}` };
+  const firmware = { board: "t_dongle_s3", version: "0.1.0" };
+  await s.call("POST", "/api/device/settings", { name: "t_dongle_s3", ip: "10.0.0.5", hostname: "a", firmware }, headers);
+  await s.call("POST", s.url);
+  const { tasks } = (await s.call("GET", "/api/device/tasks", undefined, headers)).json;
+  const send = async (bytesDone: unknown) => (await s.call("POST", `/api/device/tasks/${tasks[0].id}/progress`, { bytesDone }, headers)).status;
+  assert.equal(await send(120_000), 204);
+  assert.equal((await s.stick()).firmwareUpdate.bytesDone, 120_000);
+  assert.equal(await send(300_001), 400);
+  assert.equal(await send("all"), 400);
+  await s.call("DELETE", s.url);
+  assert.equal(await send(200_000), 404, "somebody cancelled the update");
+});
+
 test("cancel a firmware update, and show what went wrong", async () => {
   const s = await startWithFirmware();
   await s.call("POST", s.url);
@@ -1097,6 +1116,47 @@ test("use the page of a mock stick", async () => {
   assert.equal(sim.paired, false);
   assert.ok(existsSync(join(sim.drive, "tulip.pes")), "the files are kept");
   assert.equal((await page.call("GET", "/api/files")).status, 401, "a reset makes a new key");
+});
+
+test("use a mock stick without a server", async () => {
+  const s = await startServer();
+  const folder = await s.folder("Flowers");
+  await s.upload("rose.pes", "rose", folder);
+  const { id, sim } = await s.pairedStick("One");
+  await s.call("PUT", `/api/sticks/${id}/folders/${folder}`);
+  await sim.sync();
+  const page = await startPage(sim);
+  await page.call("POST", "/mock/button", { held: 100, released: true });
+  await page.getAccess();
+  const status = async () => (await page.call("GET", "/api/status")).json;
+  assert.match((await page.call("GET", "/changelog.md")).data.toString(), /^## \d+\.\d+\.\d+$/m);
+  assert.equal((await page.call("POST", "/api/name", { name: "Mine" })).status, 400, "the name comes from the server");
+
+  const syncing = sim.sync();
+  assert.equal((await page.call("POST", "/api/disconnect")).status, 200);
+  await syncing.catch(() => {});
+  const { state, server, name } = await status();
+  assert.deepEqual([state, server, name], ["alone", "", "One"]);
+  const stick = async () => (await s.call("GET", "/api/sticks")).json[0];
+  while ((await stick()).paired) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal((await page.call("POST", "/api/name", { name: "x".repeat(129) })).status, 400);
+  assert.equal((await page.call("POST", "/api/name", { name: "Mine" })).status, 200);
+  assert.equal((await status()).name, "Mine");
+  assert.equal((await page.call("POST", "/api/move", { from: "Flowers/rose.pes", to: "Flowers/tulip.pes" })).status, 200, "all files belong to the user");
+  await page.call("POST", "/api/move", { from: "Flowers/tulip.pes", to: "Flowers/rose.pes" });
+  assert.ok(new SimStick(s.url, dirname(sim.drive)).isAlone, "also after a restart");
+
+  const { pairCode } = (await s.call("POST", `/api/sticks/${id}/pair-code`)).json;
+  const pairing = { server: s.url, code: pairCode };
+  assert.equal((await fetch(`${page.url}/api/pair`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status, 400, "the button was pressed");
+  assert.equal((await page.call("POST", "/api/pair", pairing)).status, 200);
+  assert.deepEqual(await sim.sync(), { added: [], removed: [] });
+  assert.equal((await page.call("POST", "/api/delete", { path: "Flowers" })).status, 409, "the file comes from the server again");
+
+  await sim.disconnect();
+  assert.equal((await status()).mayPair, false, "others can't connect it to their server");
+  const other = await fetch(`${page.url}/api/pair`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(pairing) });
+  assert.equal(other.status, 403);
 });
 
 test("update the firmware from the page of a mock stick", async () => {

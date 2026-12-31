@@ -3,6 +3,7 @@ FROM node:24-alpine AS build
 WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci
+COPY firmware/CHANGELOG.md ../firmware/
 COPY firmware/components ../firmware/components
 COPY server ./
 RUN npm run build

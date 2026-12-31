@@ -2,6 +2,10 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.15.1
+
+- You can disconnect a mock stick from the server on its own page, and use it without a server. Download the mock stick again for this
+
 ## 0.15.0
 
 - The library and the sticks are easier to use on a phone
