@@ -13,6 +13,7 @@
 #include "sync_error.h"
 #include "sync_list.h"
 #include "sync_manifest.h"
+#include "sync_missing.h"
 #include "sync_own_files.h"
 #include "sync_report.h"
 #include "sync_retry.h"
@@ -164,6 +165,7 @@ static void update_drive(const char* revision)
     sync_error_t error;
     sync_update_result_t result = sync_update_run(&error);
     sync_report_update_space();
+    sync_missing_remember();
     storage_give(true);
     sync_own_files_request();
 
@@ -249,8 +251,23 @@ static void handle_offline(const char* message)
     }
 }
 
+/**
+ * @brief Make sure that the next update puts deleted files back.
+ */
+static void handle_missing_files(void)
+{
+    // Without a version, the server sends all files, also if nothing changed there.
+    sync_list_clear_version();
+    sync_retry_allow_now();
+}
+
 bool sync_poll_run(void)
 {
+    if (sync_missing_check())
+    {
+        handle_missing_files();
+    }
+
     first_line_t line = {0};
     int status = request_changes(&line);
 

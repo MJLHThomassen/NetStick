@@ -15,6 +15,8 @@
 #include "sync_manifest.h"
 #include "sync_move.h"
 #include "sync_path.h"
+#include "sync_plan.h"
+#include "sync_progress.h"
 #include "sync_remove.h"
 #include "sync_state.h"
 
@@ -196,21 +198,20 @@ static file_result_t update_file(
     char full_path[SYNC_PATH_FULL_SIZE];
     sync_path_get_full(file->path, full_path);
 
-    struct stat info;
-    bool exists = stat(full_path, &info) == 0;
-    uint32_t old_size = exists ? (uint32_t)info.st_size : 0;
+    uint32_t old_size;
+    sync_plan_t plan = sync_plan_get(file, synced, &old_size);
 
-    if (exists && synced == NULL)
-    {
-        return adopt_file(file, full_path, error);
-    }
-
-    if (exists && synced->sha_hash == sync_path_hash(file->sha) && old_size == file->size)
+    if (plan == SYNC_PLAN_NOTHING)
     {
         return FILE_RESULT_SAME;
     }
 
-    if (exists && !keep_user_changes(file, synced, full_path, &old_size, error))
+    if (plan == SYNC_PLAN_CHECK_OWN)
+    {
+        return adopt_file(file, full_path, error);
+    }
+
+    if (synced != NULL && !keep_user_changes(file, synced, full_path, &old_size, error))
     {
         return FILE_RESULT_PROBLEM;
     }
@@ -355,6 +356,8 @@ static sync_update_result_t apply_manifest(
         sync_error_set_write_failed(error);
         return SYNC_UPDATE_FAILED;
     }
+
+    sync_progress_send(list);
 
     sync_update_result_t result = add_new_files(manifest, list, error);
     if (result != SYNC_UPDATE_OK)

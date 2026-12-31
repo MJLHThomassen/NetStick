@@ -17,7 +17,7 @@
 #define BUTTON_PIN    GPIO_NUM_0 // the BOOT button, the same on every ESP32-S3 board
 #define STEP_MS       50
 #define LONG_PRESS_MS 1500 // from here on it is not a short press anymore
-#define FORGET_MS     5000
+#define RESET_MS      5000
 
 static const char* TAG = "button";
 
@@ -37,16 +37,12 @@ static bool is_pressed(void)
 }
 
 /**
- * @brief Forget the Wi-Fi network and the browsers with access, and restart.
- *
- * The files and the pairing are kept.
+ * @brief Remove all settings and restart. The files on the drive are kept.
  */
-static void forget_wifi(void)
+static void reset_to_factory_settings(void)
 {
-    ESP_LOGW(TAG, "forgetting Wi-Fi");
-    settings_remove(SETTINGS_KEY_WIFI_NAME);
-    settings_remove(SETTINGS_KEY_WIFI_PASSWORD);
-    settings_remove(SETTINGS_KEY_ACCESS_KEY);
+    ESP_LOGW(TAG, "resetting to factory settings");
+    settings_factory_reset();
     storage_restart_when_safe();
 }
 
@@ -70,9 +66,9 @@ static void button_task(void* argument)
             held_ms += STEP_MS;
             status_light_set_button_held(held_ms >= LONG_PRESS_MS);
 
-            if (held_ms >= FORGET_MS)
+            if (held_ms >= RESET_MS)
             {
-                forget_wifi();
+                reset_to_factory_settings();
             }
         }
         else

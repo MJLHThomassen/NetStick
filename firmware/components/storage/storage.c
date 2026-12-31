@@ -156,14 +156,10 @@ void storage_give(bool changed)
 {
     storage_fat_unmount();
 
+    // Also reconnect if no machine is connected now. It can have given up during a long update.
     if (changed)
     {
         s_change_count++;
-    }
-
-    bool reconnect = changed && usb_drive_is_connected();
-    if (reconnect)
-    {
         usb_drive_disconnect();
         vTaskDelay(pdMS_TO_TICKS(RECONNECT_DELAY_MS));
     }
@@ -171,7 +167,7 @@ void storage_give(bool changed)
     usb_drive_insert();
     drive_set_owner(DRIVE_USER_MACHINE);
 
-    if (reconnect)
+    if (changed)
     {
         usb_drive_connect();
     }

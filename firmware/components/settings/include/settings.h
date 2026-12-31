@@ -6,6 +6,7 @@
 
 // The settings are saved as text in the chip's own flash, not on the drive.
 // Every setting has a key (its name) and a size (the longest text, plus 1 for the '\0' at the end).
+// Add a new key to settings_factory_reset() too.
 
 #define SETTINGS_KEY_WIFI_NAME     "ssid"
 #define SETTINGS_KEY_WIFI_PASSWORD "pass"
@@ -62,5 +63,15 @@ bool settings_save(const char* key, const char* value);
  * @return true if the setting doesn't exist anymore
  */
 bool settings_remove(const char* key);
+
+/**
+ * @brief Remove all settings of the user. After this, no settings can be saved until a restart.
+ *
+ * This keeps SETTINGS_KEY_FORMATTED. Without it the stick thinks that its flash is new, and can
+ * format it.
+ *
+ * @return true if all of them are gone
+ */
+bool settings_factory_reset(void);
 
 #endif // SETTINGS_H

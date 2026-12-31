@@ -9,6 +9,23 @@ static const char* TAG = "settings";
 // NVS (non-volatile storage) is the part of ESP-IDF that saves values in flash.
 static nvs_handle_t s_nvs;
 
+// Set by a factory reset. Otherwise pairing that is still busy could save the server again.
+static volatile bool s_is_reset;
+
+// Everything that a factory reset removes. Wi-Fi is last, so if the stick opens its setup
+// network after a power cut, the rest is gone too.
+static const char* const USER_KEYS[] = {
+    SETTINGS_KEY_ACCESS_KEY,
+    SETTINGS_KEY_TOKEN,
+    SETTINGS_KEY_SERVER,
+    SETTINGS_KEY_STICK_NAME,
+    SETTINGS_KEY_NEW_CODE,
+    SETTINGS_KEY_NEW_SERVER,
+    SETTINGS_KEY_HOSTNAME,
+    SETTINGS_KEY_WIFI_PASSWORD,
+    SETTINGS_KEY_WIFI_NAME,
+};
+
 /**
  * @brief Make the last change permanent.
  */
@@ -61,6 +78,11 @@ bool settings_save(const char* key, const char* value)
         return settings_remove(key);
     }
 
+    if (s_is_reset)
+    {
+        return false;
+    }
+
     return commit_change(key, nvs_set_str(s_nvs, key, value));
 }
 
@@ -74,4 +96,17 @@ bool settings_remove(const char* key)
     }
 
     return commit_change(key, result);
+}
+
+bool settings_factory_reset(void)
+{
+    s_is_reset = true;
+    bool ok = true;
+
+    for (size_t i = 0; i < sizeof(USER_KEYS) / sizeof(USER_KEYS[0]); i++)
+    {
+        ok = settings_remove(USER_KEYS[i]) && ok;
+    }
+
+    return ok;
 }

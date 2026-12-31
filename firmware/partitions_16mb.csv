@@ -1,5 +1,6 @@
+# The settings (nvs) come after the firmware. New firmware is written from address 0 up to the end of
+# the app, so this way the settings stay. Don't move "storage", because the user's files are in it.
 # Name,   Type, SubType, Offset,   Size
-nvs,      data, nvs,     0x9000,   0x6000
-phy_init, data, phy,     0xf000,   0x1000
-factory,  app,  factory, 0x10000,  0x300000
+factory,  app,  factory, 0x10000,  0x2F0000
+nvs,      data, nvs,     0x300000, 0x10000
 storage,  data, fat,     0x310000, 0xCF0000
