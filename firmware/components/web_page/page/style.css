@@ -40,6 +40,8 @@ svg { flex: none; }
 
 /* Header */
 header { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.home { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: var(--control-size); color: inherit; text-decoration: none; }
+.home svg { flex: none; }
 header svg { stroke: var(--accent); }
 nav { display: flex; align-self: stretch; margin-left: 12px; }
 nav a { display: flex; align-items: center; padding: 3px 12px 0; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
@@ -131,6 +133,11 @@ label.upload input { position: absolute; inset: 0; height: 100%; opacity: 0; cur
 /* Preview */
 .picture { display: grid; place-items: center; align-content: center; gap: 12px; aspect-ratio: 4 / 3; color: var(--muted); background: var(--soft); border-bottom: 1px solid var(--border); overflow: hidden; }
 .picture canvas { width: 100%; height: 100%; object-fit: contain; background: var(--cloth); }
+.picture img { width: 100%; height: 100%; min-height: 0; object-fit: scale-down; background: var(--cloth); }
+.picture video { width: 100%; height: 100%; min-height: 0; background: #000; }
+.picture audio { width: calc(100% - 32px); }
+.picture iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+.picture:has(img, video, iframe) { grid-template-rows: minmax(0, 1fr); align-content: stretch; }
 .picture pre { justify-self: stretch; align-self: stretch; margin: 0; padding: 16px; overflow: auto; font: 14px/1.5 ui-monospace, Consolas, monospace; color: var(--text); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
 .picture:has(pre) { align-content: stretch; }
 .details { padding: 16px; }

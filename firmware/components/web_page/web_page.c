@@ -14,8 +14,10 @@
 #include "web_page_hostname.h"
 #include "web_page_json.h"
 #include "web_page_list.h"
+#include "web_page_media.h"
 #include "web_page_pairing.h"
 #include "web_page_screen.h"
+#include "web_page_send.h"
 #include "web_page_setup.h"
 #include "web_page_status.h"
 
@@ -81,6 +83,7 @@ static const httpd_uri_t s_routes[] = {
     OPEN_ROUTE("/api/networks", HTTP_GET, web_page_setup_handle_get_networks),
     OPEN_ROUTE("/api/setup", HTTP_POST, web_page_setup_handle_post),
     OPEN_ROUTE("/api/pair", HTTP_POST, web_page_pairing_handle_post),
+    OPEN_ROUTE("/api/media", HTTP_GET, web_page_media_handle_get),
     KEY_ROUTE("/api/files", HTTP_GET, web_page_list_handle_get),
     KEY_ROUTE("/api/file", HTTP_GET, web_page_file_handle_get),
     KEY_ROUTE("/api/file", HTTP_PUT, web_page_file_handle_put),
@@ -88,6 +91,7 @@ static const httpd_uri_t s_routes[] = {
     KEY_ROUTE("/api/move", HTTP_POST, web_page_change_handle_move),
     KEY_ROUTE("/api/delete", HTTP_POST, web_page_change_handle_delete),
     KEY_ROUTE("/api/take", HTTP_POST, web_page_change_handle_take),
+    KEY_ROUTE("/api/send", HTTP_POST, web_page_send_handle_post),
     KEY_ROUTE("/api/hostname", HTTP_POST, web_page_hostname_handle_post),
     KEY_ROUTE("/api/screen", HTTP_POST, web_page_screen_handle_post),
     KEY_ROUTE("/api/screen/picture", HTTP_GET, web_page_screen_handle_get_picture),

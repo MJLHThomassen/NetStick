@@ -58,10 +58,19 @@ export const saveScreen = (screen) => post("/api/screen", screen);
 export const getScreenPicture = async (name, isUpright) =>
   (await send(`/api/screen/picture?page=${name}&upright=${isUpright ? 1 : 0}`)).arrayBuffer();
 export const syncNow = () => post("/api/sync");
+export const sendToServer = (path, replace) => post("/api/send", { path, replace });
 export const reconnectDrive = () => post("/api/reconnect");
 export const makeFolder = (path) => post("/api/folder", { path });
 export const movePath = (from, to) => post("/api/move", { from, to });
 export const deletePath = (path) => post("/api/delete", { path });
+
+/** @returns The address of a sound or video, for a player */
+export function getMediaUrl(path) {
+  // A player can't send the key in a header. Other websites can't use this cookie.
+  document.cookie = `key=${key}; path=/api/media; SameSite=Strict`;
+  return "/api/media?path=" + encodeURIComponent(path);
+}
+
 export const readFile = async (path) => (await send(filePath(path))).blob();
 
 /**
