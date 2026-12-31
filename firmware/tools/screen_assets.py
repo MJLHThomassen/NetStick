@@ -11,7 +11,7 @@ The folder needs BarlowCondensed-Bold.ttf and BarlowCondensed-SemiBold.ttf from
 https://github.com/google/fonts/tree/main/ofl/barlowcondensed
 
 Every letter and icon is a mask: a small picture that says how much color every pixel gets, from
-0 (nothing) to 15 (all). Two pixels fit in one byte. screen_mask.h explains the files.
+0 (nothing) to 15 (all). screen_mask.h explains the files.
 """
 import struct
 import sys
@@ -283,13 +283,23 @@ ICONS = {  # name: (function, scale)
 
 
 def pack(image):
-    """@returns The pixels, two in every byte. Every row starts with a new byte."""
-    result = bytearray()
+    """@returns The pixels as bits. A pixel is short if it is the same as the one above or before."""
+    bits = ""
+    above = [0] * image.width
     for y in range(image.height):
         row = [(image.getpixel((x, y)) + 8) // 17 for x in range(image.width)]
-        row += [0] * (len(row) % 2)
-        result += bytes(row[i] << 4 | row[i + 1] for i in range(0, len(row), 2))
-    return bytes(result)
+        before = 0
+        for x, amount in enumerate(row):
+            if amount == above[x]:
+                bits += "1"
+            elif amount == before:
+                bits += "01"
+            else:
+                bits += f"00{amount:04b}"
+            before = amount
+        above = row
+    bits += "0" * (-len(bits) % 8)
+    return bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits), 8))
 
 
 def cut(image, origin_x, origin_y):

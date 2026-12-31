@@ -100,16 +100,21 @@ void screen_icon_draw_storage(int x, int y, float used_part)
 void screen_icon_draw_ring(int x, int y, float part, screen_color_t color, screen_color_t off_color)
 {
     screen_mask_t ring = screen_mask_read(s_file, TABLE_COUNT, SCREEN_ICON_RING);
+    screen_mask_reader_t reader;
+    screen_mask_reader_start(&reader, s_file, &ring);
 
     for (int row = 0; row < ring.height; row++)
     {
+        screen_mask_reader_next_row(&reader);
+
         for (int column = 0; column < ring.width; column++)
         {
             int ring_x = ring.left + column;
             int ring_y = ring.top + row;
-            int amount = screen_mask_get_amount(s_file, &ring, column, row);
             bool is_on = get_ring_position(ring_x, ring_y) < part;
-            screen_canvas_mix(x + ring_x, y + ring_y, is_on ? color : off_color, amount);
+            screen_canvas_mix(
+                x + ring_x, y + ring_y, is_on ? color : off_color, reader.row[column]
+            );
         }
     }
 }
