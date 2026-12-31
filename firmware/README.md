@@ -62,7 +62,7 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 | Press | What it does |
 | --- | --- |
 | Short | Sync now, and give one phone or computer access to the page of the stick. For the next 5 minutes you can also pair the stick with another server on its web page. |
-| 5 seconds | Forget the Wi-Fi network and open the setup network. Every phone and computer also has to press the button again. Files and pairing are kept. |
+| 5 seconds | Reset the stick to factory settings. This removes the Wi-Fi network, the server, the names and the access of every phone and computer. The files on the drive are kept. After this, set up the stick again. |
 
 ## Status light
 
