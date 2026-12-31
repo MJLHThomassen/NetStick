@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, shallowRef } from "vue";
+import { shallowRef } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import FileTree from "../components/FileTree.vue";
 import MirrorSwitch from "../components/MirrorSwitch.vue";
@@ -7,12 +7,10 @@ import OwnFiles from "../components/OwnFiles.vue";
 import StickWarnings from "../components/StickWarnings.vue";
 import SyncProgress from "../components/SyncProgress.vue";
 import { count, formatBytes } from "../lib/format.ts";
-import { watchSticks } from "../store.ts";
 
 defineProps<{ stick: Stick }>();
 const find = shallowRef("");
 const onlyOnStick = shallowRef(false);
-onBeforeUnmount(watchSticks());
 </script>
 
 <template>

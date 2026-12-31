@@ -23,9 +23,3 @@ export function stateOf({ paired, progress, error, upToDate, online, lastSeenAt 
   if (upToDate) return { type: null, icon: "usb", text };
   return { type: "warn", icon: "warning", text, help: "It gets the new files when it is back online." };
 }
-
-const URGENCY = ["bad", "warn", "new", "good", null];
-
-/** Put the sticks that need attention first. */
-export const byUrgency = (sticks: Stick[]): Stick[] =>
-  [...sticks].sort((a, b) => URGENCY.indexOf(stateOf(a).type) - URGENCY.indexOf(stateOf(b).type));

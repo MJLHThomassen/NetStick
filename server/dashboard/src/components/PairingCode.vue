@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The box with the pairing code, or a button to get one.
+// The box with the pairing code. A new stick gets a button to ask for one.
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { act, newPairCode, pairCodes } from "../store.ts";
@@ -22,8 +22,8 @@ const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
       <button type="button" class="quiet" @click="pairCodes.delete(stick.id)">Hide</button>
     </div>
   </div>
-  <div v-else>
-    <button type="button" @click="act(() => newPairCode(stick))">{{ stick.paired ? "Pair again" : "Get pairing code" }}</button>
+  <div v-else-if="!stick.paired">
+    <button type="button" @click="act(() => newPairCode(stick))">Get pairing code</button>
   </div>
 </template>
 

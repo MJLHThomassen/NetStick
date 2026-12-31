@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, shallowRef } from "vue";
+import { shallowRef } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import EditBox from "../components/EditBox.vue";
 import EmptyBox from "../components/EmptyBox.vue";
 import SolidIcon from "../components/SolidIcon.vue";
 import StickCard from "../components/StickCard.vue";
-import { act, api, pairCodes, sticks, watchSticks } from "../store.ts";
+import { act, api, pairCodes, sticks } from "../store.ts";
 
 const adding = shallowRef(false);
-onBeforeUnmount(watchSticks());
 
 function add(name: string) {
   return act(async () => {

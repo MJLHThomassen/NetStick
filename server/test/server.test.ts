@@ -598,6 +598,14 @@ test("show the progress of a sync", async () => {
   await device("status", { revision: null, error: "Full" });
   assert.equal(await progress(), null);
 
+  // The storage space is known before the sync is done.
+  await device("progress", { files: 1, bytes: 1000, totalBytes: 5000, freeBytes: 4000 });
+  const [{ totalBytes, freeBytes }] = (await s.call("GET", "/api/sticks")).json;
+  assert.deepEqual([totalBytes, freeBytes], [5000, 4000]);
+  await device("progress", { files: 1, bytes: 1000 });
+  assert.equal((await s.call("GET", "/api/sticks")).json[0].totalBytes, 5000, "older firmware doesn't erase it");
+  await device("status", { revision: null, error: "Full" });
+
   // Sticks with older firmware don't send the totals.
   await (await device(`files/${a.sha256}`)).text();
   assert.deepEqual(await progress(), { files: null, bytes: null, filesDone: 1, bytesDone: 1000, path: "a.pes" });

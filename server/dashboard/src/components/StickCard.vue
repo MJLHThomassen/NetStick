@@ -3,7 +3,7 @@ import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { ago, count, formatBytes } from "../lib/format.ts";
 import { stateOf } from "../lib/stick-state.ts";
-import { act, api, tree, updateStick } from "../store.ts";
+import { act, api, newPairCode, tree, updateStick } from "../store.ts";
 import EditableText from "./EditableText.vue";
 import IconButton from "./IconButton.vue";
 import MirrorSwitch from "./MirrorSwitch.vue";
@@ -62,12 +62,15 @@ function remove() {
           :save="(name) => updateStick(stick, { name }, `Renamed to ${name}`)"
         >
           <h3>{{ stick.name }}</h3>
-          <template #tools><IconButton icon="delete" :label="`Remove ${stick.name}`" @click="remove" /></template>
+          <template #tools>
+            <IconButton v-if="stick.paired" icon="pair" :label="`Pair ${stick.name} again`" @click="act(() => newPairCode(stick))" />
+            <IconButton icon="delete" :label="`Remove ${stick.name}`" @click="remove" />
+          </template>
         </EditableText>
         <p class="state" :class="state.type === 'good' && 'good'"><SolidIcon v-if="state.type" :name="state.icon" :size="18" />{{ state.text }}</p>
       </div>
     </div>
-    <PairingCode v-if="!stick.paired" :stick="stick" />
+    <PairingCode :stick="stick" />
     <SyncProgress v-if="stick.progress" :progress="stick.progress" />
     <StickWarnings :stick="stick" />
     <section class="part">
@@ -81,9 +84,12 @@ function remove() {
       <div class="contents"><span>Mirror the whole server</span><MirrorSwitch :stick="stick" /></div>
       <p v-if="stick.ownFiles?.count" class="small muted">{{ count(stick.ownFiles.count, "other file") }} on the stick</p>
     </section>
-    <section v-if="stick.totalBytes !== null && stick.freeBytes !== null && used !== null" class="part storage" :class="used > .9 && 'is-warn'">
-      <ProgressBar label="Space used" :part="used" />
-      <p class="small muted">{{ formatBytes(stick.freeBytes) }} free of {{ formatBytes(stick.totalBytes) }}</p>
+    <section v-if="stick.paired" class="part storage" :class="used !== null && used > .9 && 'is-warn'">
+      <template v-if="used !== null">
+        <ProgressBar label="Space used" :part="used" />
+        <p class="small muted">{{ formatBytes(stick.freeBytes!) }} free of {{ formatBytes(stick.totalBytes!) }}</p>
+      </template>
+      <p v-else class="small muted">You can see the storage space after the first sync.</p>
     </section>
     <section v-if="facts.length" class="part">
       <dl class="facts">
@@ -101,7 +107,6 @@ function remove() {
         </EditableText>
         <p class="small muted hint">Only needed if your machine reads files from a fixed folder, like EMB/Embf on some Janome machines.</p>
       </div>
-      <PairingCode v-if="stick.paired" :stick="stick" />
     </section>
   </article>
 </template>

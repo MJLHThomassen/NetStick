@@ -134,12 +134,16 @@ export class SimStick {
     return { added, removed };
   }
 
+  #storage(): { totalBytes: number; freeBytes: number } {
+    return { totalBytes: this.capacity, freeBytes: Math.max(0, this.capacity - this.#used()) };
+  }
+
   /** Tell the server how much there is to download. */
   async #sendProgress(files: { size: number }[]): Promise<void> {
     await this.#fetch("/api/device/progress", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ files: files.length, bytes: files.reduce((sum, file) => sum + file.size, 0) }),
+      body: JSON.stringify({ files: files.length, bytes: files.reduce((sum, file) => sum + file.size, 0), ...this.#storage() }),
     });
   }
 
@@ -200,8 +204,7 @@ export class SimStick {
         revision,
         error,
         firmware: FIRMWARE,
-        totalBytes: this.capacity,
-        freeBytes: Math.max(0, this.capacity - this.#used()),
+        ...this.#storage(),
       }),
     });
     if (!response.ok) throw new Error(`The server answered ${response.status} to the status report`);

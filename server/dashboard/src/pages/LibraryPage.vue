@@ -8,7 +8,6 @@ import FileTile from "../components/FileTile.vue";
 import FolderRow from "../components/FolderRow.vue";
 import FormDialog from "../components/FormDialog.vue";
 import ItemTitle from "../components/ItemTitle.vue";
-import StickTiles from "../components/StickTiles.vue";
 import StickToggles from "../components/StickToggles.vue";
 import TrashDialog from "../components/TrashDialog.vue";
 import UploadList from "../components/UploadList.vue";
@@ -87,7 +86,6 @@ function drop(event: DragEvent) {
       <button type="button" class="primary" @click="picker!.click()">Upload files</button>
       <input ref="picker" type="file" multiple hidden @change="uploadPicked">
     </div>
-    <StickTiles v-if="!folder && sticks.length" />
     <div v-if="folder && sticks.length" class="row on-sticks">
       <span class="muted">Sticks:</span>
       <StickToggles :folder="folder" />

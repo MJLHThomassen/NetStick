@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Stick } from "../../src/types.ts";
-import { byUrgency, stateOf } from "../src/lib/stick-state.ts";
+import { stateOf } from "../src/lib/stick-state.ts";
 
 const stick = (change: Partial<Stick>) =>
   ({ paired: true, online: true, upToDate: true, error: null, progress: null, lastSeenAt: Date.now(), ...change }) as Stick;
@@ -19,8 +19,4 @@ test("describe how a stick is doing", () => {
   assert.equal(stateOf(off).text, "Offline, last seen just now");
   assert.equal(stateOf(stick({ online: false, upToDate: false })).type, "warn", "it still has to get files");
   assert.equal(stateOf(stick({ progress, error: "Old problem" })).text, "Syncing", "it is trying again");
-});
-
-test("put the sticks that need attention first", () => {
-  assert.deepEqual(byUrgency([off, good, fresh, waiting, failed]), [failed, waiting, fresh, good, off]);
 });
