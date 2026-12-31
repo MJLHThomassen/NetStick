@@ -2,11 +2,12 @@
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { ago, count, formatBytes } from "../lib/format.ts";
-import { stateOf } from "../lib/stick-state.ts";
+import { isMock, stateOf } from "../lib/stick-state.ts";
 import { act, api, newPairCode, openStick, tree, updateStick } from "../store.ts";
 import EditableText from "./EditableText.vue";
 import IconButton from "./IconButton.vue";
 import MirrorSwitch from "./MirrorSwitch.vue";
+import MockStick from "./MockStick.vue";
 import PairingCode from "./PairingCode.vue";
 import ProgressBar from "./ProgressBar.vue";
 import SolidIcon from "./SolidIcon.vue";
@@ -99,6 +100,7 @@ function remove() {
       <dl class="facts">
         <div v-for="[label, value] in facts" :key="label!"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
       </dl>
+      <MockStick v-if="stick.paired && isMock(stick)" :stick="stick" />
     </section>
     <section class="part">
       <StickDevice v-if="stick.device" :stick="stick" :device="stick.device" />

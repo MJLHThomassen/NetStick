@@ -27,6 +27,7 @@ const MAX_WAIT_SECONDS = 25;
 const OPEN_PAGE_MS = 5000;
 const SESSION_COOKIE = "netstick_session";
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+const MOCK_STICK = new URL("../tools/sim-stick.ts", import.meta.url);
 /** The built dashboard. */
 const DASHBOARD_DIR = fileURLToPath(new URL("../dist", import.meta.url));
 
@@ -383,6 +384,12 @@ export async function buildApp(
       );
 
       signedIn.get("/api/firmware", async () => ({ cable: firmware.forCable() }));
+      signedIn.get("/api/mock-stick", async (_request, reply) =>
+        reply
+          .type("text/plain; charset=utf-8")
+          .header("Content-Disposition", 'attachment; filename="mock-stick.ts"')
+          .send(readFileSync(MOCK_STICK)),
+      );
       signedIn.get("/api/sticks", async () => sticks.list());
       signedIn.post("/api/sticks", async (request, reply) => reply.code(201).send(sticks.create(body(request).name)));
       signedIn.patch<{ Params: { id: string } }>("/api/sticks/:id", async (request) => {

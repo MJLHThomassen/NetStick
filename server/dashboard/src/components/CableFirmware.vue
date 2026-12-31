@@ -15,7 +15,8 @@ const { isOpen, toggle, hide, escape } = useMenu(area);
       <LineIcon name="download" />Firmware<LineIcon name="open" />
     </button>
     <div v-if="isOpen" class="menu cable" role="group" aria-label="Download firmware" @keydown.esc.prevent="escape">
-      <p class="small muted">Firmware {{ cableFirmware.version }}, to install with the cable. Choose your board:</p>
+      <p><strong>Firmware {{ cableFirmware.version }}: Flash via USB</strong></p>
+      <p class="small muted">Choose your board:</p>
       <a v-for="file in cableFirmware.files" :key="file.board" class="item" :href="file.url" download @click="hide">
         <LineIcon name="download" />{{ file.name }}
       </a>

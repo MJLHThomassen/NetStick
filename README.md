@@ -108,9 +108,11 @@ npm run typecheck
 
 To run everything from one address, use `npm run build` and `npm start`, and open http://localhost:8080.
 
-### Simulated stick
+### Mock stick
 
-Click **Add stick** in the dashboard and use the code in this command:
+You can try NetStick without a real stick. Click **Add stick** in the dashboard, get a pairing code and open **Use a mock stick on your computer**. There you find a download and the command to start it.
+
+To run it from the source code, use the pairing code in this command:
 
 ```sh
 cd server
@@ -125,7 +127,7 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 | --- | --- |
 | `server/src` | Server code |
 | `server/dashboard` | Dashboard. Add support for other file types in `src/lib/previews.ts` |
-| `server/tools/sim-stick.ts` | Simulated stick |
+| `server/tools/sim-stick.ts` | Mock stick, also a download in the dashboard |
 | `firmware` | Stick firmware, see [its README](firmware/README.md) |
 | `docs/sync-protocol.md` | Protocol between the sticks and the server |
 
