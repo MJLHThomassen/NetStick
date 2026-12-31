@@ -90,6 +90,7 @@ static const httpd_uri_t s_routes[] = {
     KEY_ROUTE("/api/take", HTTP_POST, web_page_change_handle_take),
     KEY_ROUTE("/api/hostname", HTTP_POST, web_page_hostname_handle_post),
     KEY_ROUTE("/api/screen", HTTP_POST, web_page_screen_handle_post),
+    KEY_ROUTE("/api/screen/picture", HTTP_GET, web_page_screen_handle_get_picture),
     KEY_ROUTE("/api/reconnect", HTTP_POST, web_page_change_handle_reconnect),
     KEY_ROUTE("/api/sync", HTTP_POST, web_page_change_handle_sync),
     OPEN_ROUTE("/*", HTTP_GET, handle_get_asset),

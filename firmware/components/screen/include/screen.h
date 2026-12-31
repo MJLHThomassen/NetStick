@@ -2,9 +2,14 @@
 #define SCREEN_H
 
 #include <stdbool.h>
+#include <stdint.h>
+
+#include "screen_settings.h"
 
 // The small screen on the stick. It shows the state of the stick by itself. On a board without a
 // screen, these functions do nothing.
+
+#define SCREEN_PIXEL_COUNT (160 * 80)
 
 /**
  * @brief Start the screen. It begins with the logo.
@@ -31,5 +36,17 @@ void screen_set_reset_countdown(int seconds_left);
  * @param[in] seconds How long the page waits for a phone, or 0 to stop
  */
 void screen_show_access(int seconds);
+
+/**
+ * @brief Draw a page for the preview in the browser. The screen itself doesn't change.
+ *
+ * @param[in] page The page
+ * @param[in] is_upright true for 80 x 160 pixels, false for 160 x 80 pixels
+ * @param[out] pixels Gets SCREEN_PIXEL_COUNT pixels, row by row. Every pixel has 5 bits red, 6 bits
+ *                    green and 5 bits blue.
+ *
+ * @return false if the page has nothing to show now
+ */
+bool screen_draw_preview(screen_page_t page, bool is_upright, uint16_t* pixels);
 
 #endif // SCREEN_H

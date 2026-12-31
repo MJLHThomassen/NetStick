@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "screen.h"
 #include "screen_color.h"
 
 // The picture for the screen. We first draw it in memory, and then send it to the screen.
@@ -11,7 +12,7 @@
 
 #define SCREEN_CANVAS_LONG_SIDE   160
 #define SCREEN_CANVAS_SHORT_SIDE  80
-#define SCREEN_CANVAS_PIXEL_COUNT (SCREEN_CANVAS_LONG_SIDE * SCREEN_CANVAS_SHORT_SIDE)
+#define SCREEN_CANVAS_PIXEL_COUNT SCREEN_PIXEL_COUNT
 
 /**
  * @brief Start a new picture with one color.

@@ -48,6 +48,8 @@ extern const char s_preview_js[] asm("_binary_preview_js_start");
 extern const char s_preview_js_end[] asm("_binary_preview_js_end");
 extern const char s_restart_js[] asm("_binary_restart_js_start");
 extern const char s_restart_js_end[] asm("_binary_restart_js_end");
+extern const char s_screen_preview_js[] asm("_binary_screen_preview_js_start");
+extern const char s_screen_preview_js_end[] asm("_binary_screen_preview_js_end");
 extern const char s_screen_js[] asm("_binary_screen_js_start");
 extern const char s_screen_js_end[] asm("_binary_screen_js_end");
 extern const char s_settings_js[] asm("_binary_settings_js_start");
@@ -78,6 +80,7 @@ static const asset_t s_assets[] = {
     {"/icons.js", TYPE_JS, s_icons_js, s_icons_js_end},
     {"/preview.js", TYPE_JS, s_preview_js, s_preview_js_end},
     {"/restart.js", TYPE_JS, s_restart_js, s_restart_js_end},
+    {"/screen-preview.js", TYPE_JS, s_screen_preview_js, s_screen_preview_js_end},
     {"/screen.js", TYPE_JS, s_screen_js, s_screen_js_end},
     {"/settings.js", TYPE_JS, s_settings_js, s_settings_js_end},
     {"/setup.js", TYPE_JS, s_setup_js, s_setup_js_end},

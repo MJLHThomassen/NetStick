@@ -54,6 +54,9 @@ export const saveSetup = (body) => post("/api/setup", body);
 export const savePairing = (body) => post("/api/pair", body);
 export const saveHostname = (hostname) => post("/api/hostname", { hostname });
 export const saveScreen = (screen) => post("/api/screen", screen);
+/** @returns The pixels of a page of the screen, with 2 bytes for every pixel */
+export const getScreenPicture = async (name, isUpright) =>
+  (await send(`/api/screen/picture?page=${name}&upright=${isUpright ? 1 : 0}`)).arrayBuffer();
 export const syncNow = () => post("/api/sync");
 export const reconnectDrive = () => post("/api/reconnect");
 export const makeFolder = (path) => post("/api/folder", { path });

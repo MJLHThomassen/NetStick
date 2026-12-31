@@ -1,11 +1,13 @@
 #include "screen.h"
 
 #include <stdint.h>
+#include <string.h>
 
 #include <esp_log.h>
 #include <esp_rom_crc.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 
 #include "screen_canvas.h"
@@ -31,6 +33,9 @@ static volatile int s_reset_seconds;
 static volatile int s_access_seconds;      // the start of the countdown
 static volatile int64_t s_access_until_ms; // the end of the countdown
 static screen_state_t s_state;             // not on the stack, because it is large
+
+// Take this before you use the canvas or s_state. The preview uses them from another task.
+static SemaphoreHandle_t s_lock;
 
 static int64_t get_time_ms(void)
 {
@@ -114,8 +119,11 @@ static void show_logo(void)
     const screen_moment_t moment = {0};
     int turn = screen_settings_read().turn;
 
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     screen_message_draw(SCREEN_MESSAGE_LOGO, &s_state, &moment, turn == 90 || turn == 270);
     show(turn);
+    xSemaphoreGive(s_lock);
+
     screen_panel_turn_on_light();
     vTaskDelay(pdMS_TO_TICKS(LOGO_MS));
 }
@@ -137,6 +145,7 @@ static void screen_task(void* argument)
     for (;;)
     {
         int64_t time_ms = get_time_ms();
+        xSemaphoreTake(s_lock, portMAX_DELAY);
 
         if (time_ms - read_ms >= READ_MS)
         {
@@ -147,18 +156,46 @@ static void screen_task(void* argument)
 
         draw(&settings, time_ms);
         show(settings.turn);
+
+        xSemaphoreGive(s_lock);
         vTaskDelay(pdMS_TO_TICKS(DRAW_MS));
     }
 }
 
 void screen_start(void)
 {
+    s_lock = xSemaphoreCreateMutex();
+    if (s_lock == NULL)
+    {
+        ESP_LOGE(TAG, "not enough memory");
+        return;
+    }
+
     xTaskCreate(screen_task, "screen", TASK_STACK_SIZE, NULL, TASK_PRIORITY, NULL);
 }
 
 bool screen_is_available(void)
 {
     return true;
+}
+
+bool screen_draw_preview(screen_page_t page, bool is_upright, uint16_t* pixels)
+{
+    if (s_lock == NULL)
+    {
+        return false;
+    }
+
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool is_useful = screen_page_is_useful(page, &s_state);
+    if (is_useful)
+    {
+        screen_page_draw(page, &s_state, is_upright);
+        memcpy(pixels, screen_canvas_get_pixels(), SCREEN_PIXEL_COUNT * sizeof(*pixels));
+    }
+    xSemaphoreGive(s_lock);
+
+    return is_useful;
 }
 
 void screen_set_reset_countdown(int seconds_left)

@@ -48,6 +48,7 @@ idf_component_register(
         "page/preview.js"
         "page/restart.js"
         "page/screen.js"
+        "page/screen-preview.js"
         "page/settings.js"
         "page/setup.js"
         "page/tree.js"

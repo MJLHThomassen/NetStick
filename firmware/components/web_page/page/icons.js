@@ -24,6 +24,7 @@ const LINES = {
   save: "M5 12l5 5 9-10",
   cancel: "M6 6l12 12M18 6L6 18",
   upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
+  left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
   down: "M5 9l7 7 7-7",
   play: "M8 5v14l11-7z",
