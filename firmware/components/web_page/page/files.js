@@ -1,8 +1,9 @@
 // The page with all files on the stick.
 import { deletePath, getFiles, makeFolder, movePath, uploadFile } from "./api.js";
 import { change, changeNow, isPending, listen, sendHeld } from "./changes.js";
-import { makeBanner, makeCards } from "./cards.js";
-import { formatSize, h, icon, iconButton, toast } from "./dom.js";
+import { makeBanner, makeTiles } from "./cards.js";
+import { formatSize, h, iconButton, toast } from "./dom.js";
+import { icon } from "./icons.js";
 import { showDetails, thumbnail } from "./preview.js";
 import { buildTree, countFiles, folderOf, freePath, isInside, isTaken, join, nameOf, nameProblem } from "./tree.js";
 
@@ -22,13 +23,14 @@ const openFolders = new Set();
 const waiting = new Set(); // paths that the stick doesn't have yet
 
 // Parts of the page that change on their own.
-const top = h("div", { class: "stack" });
+const tiles = h("div", { class: "tiles" });
+const top = h("div", { class: "stack" }, tiles);
 const list = h("div", { class: "card list" });
 const aside = h("aside", { class: "card", "aria-label": "Preview" });
 const tools = h("div", { class: "row tools" });
 const filters = h("div", { class: "row", role: "group", "aria-label": "Show" });
 const hint = h("p", { class: "small" }, "Drag files from your computer onto a folder to put them on the stick. Drag a file in the list to move it.");
-const page = [top, h("div", { class: "columns" }, h("section", { class: "stack", "aria-label": "Files" }, tools, filters, list, hint), aside)];
+const page = [top, h("div", { class: "columns" }, h("section", { class: "stack files", "aria-label": "Files" }, tools, filters, list, hint), aside)];
 
 const canChange = () => status.storageOk && status.state !== "updating";
 
@@ -174,7 +176,7 @@ function renameForm(path) {
       move(path, to, "Renamed to " + name);
     },
     onkeydown: (event) => { if (event.key === "Escape") stop(); },
-  }, input, iconButton("check", "Save", undefined, "good"), iconButton("cross", "Cancel", stop), problem);
+  }, input, iconButton("save", "Save", undefined, "good"), iconButton("cancel", "Cancel", stop), problem);
   form.querySelector("button").type = "submit";
   requestAnimationFrame(() => {
     input.focus();
@@ -192,15 +194,15 @@ function moveMenu(path) {
   collect(buildTree(entries));
   return h("div", { class: "menu", role: "group", "aria-label": "Move to" }, h("p", { class: "small" }, "Move to"),
     folders.filter((folder) => folder !== folderOf(path)).map((folder) =>
-      h("button", { type: "button", onclick: () => moveTo(path, folder) }, h("span", { class: "folder" }, icon("folder", 26)), folder || "Root")));
+      h("button", { type: "button", onclick: () => moveTo(path, folder) }, h("span", { class: "folder" }, icon("folder", 24)), folder || "Root")));
 }
 
 /** @returns The buttons to rename, move and delete */
 function makeButtons({ path, name }, isFile) {
   return h("span", { class: "buttons" },
-    iconButton("pencil", "Rename " + name, () => { sendHeld(); [editing, menu] = [path, ""]; drawFiles(); }),
-    isFile && iconButton("move", "Move " + name, () => { menu = menu === path ? "" : path; drawFiles(); }),
-    iconButton("trash", "Delete " + name, () => { menu = ""; remove(path); }, "bad"),
+    iconButton("rename", "Rename " + name, () => { sendHeld(); [editing, menu] = [path, ""]; drawFiles(); }),
+    isFile && iconButton("move", "Move " + name, () => { menu = menu === path ? "" : path; drawFiles(); document.querySelector(".menu")?.scrollIntoView({ block: "nearest" }); }),
+    iconButton("delete", "Delete " + name, () => { menu = ""; remove(path); }, "bad"),
     menu === path && moveMenu(path));
 }
 
@@ -221,8 +223,8 @@ function openOnClick(row, open) {
 
 function folderRow(folder, depth, isOpen, amount) {
   const row = h("div", {}, h("div", { class: "item" }, editing === folder.path ? renameForm(folder.path) : [
-    h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, h("span", { class: "folder row" }, icon(isOpen ? "down" : "right", 16), icon("folder", 26)),
-      h("span", {}, h("span", {}, folder.name), h("span", { class: "small" }, amount === 1 ? "1 file" : amount + " files"))),
+    h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, h("span", { class: "folder row" }, icon(isOpen ? "down" : "right", 16), icon("folder", 24)),
+      h("span", {}, h("span", { title: folder.name }, folder.name), h("span", { class: "small" }, amount === 1 ? "1 file" : amount + " files"))),
     canChange() && [folder.own && makeButtons(folder, false), uploadButton("Upload to " + folder.name, folder.path, "icon")],
   ]));
   row.style.setProperty("--depth", depth);
@@ -237,7 +239,7 @@ function fileRow(file, depth) {
   const note = isWaiting ? h("span", { class: "small waiting" }, formatSize(file.size) + " · Not saved yet")
     : h("span", { class: file.own ? "small mine" : "small" }, `${formatSize(file.size)} · ${file.own ? "Only on this stick" : "From the server"}`);
   const row = h("div", { class: isOpen ? "selected" : "" }, h("div", { class: "item" }, editing === file.path ? renameForm(file.path) : [
-    h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, isWaiting ? h("span", { class: "thumb" }, icon("upload")) : thumbnail(file), h("span", {}, h("span", {}, file.name), note)),
+    h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, isWaiting ? h("span", { class: "thumb" }, icon("upload")) : thumbnail(file), h("span", {}, h("span", { title: file.name }, file.name), note)),
     changeable && !phone.matches && makeButtons(file, true),
   ]));
   row.style.setProperty("--depth", depth);
@@ -278,14 +280,20 @@ function makeRows(folder, depth) {
 
 const countMatches = (folder) => folder.files.filter(matches).length + folder.folders.reduce((sum, inner) => sum + countMatches(inner), 0);
 
+/** @returns What the list shows if there is nothing in it */
+function emptyList() {
+  if (entries.length) return h("p", { class: "message" }, "No files found.");
+  return h("p", { class: "empty" }, icon("folder", 48), "There are no files on this stick yet." + (canChange() ? " Drop files here or click Upload files." : ""));
+}
+
 function drawFiles() {
   if (!entries) {
-    list.replaceChildren(h("p", { class: "message" }, "Loading the files…"));
+    list.replaceChildren(h("p", { class: "message" }, status.storageOk ? "Loading the files…" : "The files can't be shown now."));
     aside.hidden = true;
     return;
   }
   const rows = makeRows(buildTree(entries), 0);
-  list.replaceChildren(...(rows.length ? rows : [h("p", { class: "message" }, entries.length ? "No files found." : "There are no files on this stick yet.")]));
+  list.replaceChildren(...(rows.length ? rows : [emptyList()]));
   const file = entries.find((entry) => entry.path === selected && !entry.folder);
   aside.hidden = phone.matches;
   if (!phone.matches) aside.replaceChildren(file ? getDetails({ ...file, name: nameOf(file.path) }, false) : h("p", { class: "message" }, "Choose a file to see it here."));
@@ -298,8 +306,21 @@ function drawTools() {
   hint.hidden = !canChange() || matchMedia("(pointer: coarse)").matches;
 }
 
+/** Draw the tiles that changed. The others stay, so a link in them keeps the focus. */
+function drawTiles() {
+  const isSame = (a, b) => a.className === b.className && a.textContent === b.textContent;
+  makeTiles(status).forEach((tile, i) => {
+    const old = tiles.children[i];
+    if (!old) tiles.append(tile);
+    else if (!isSame(old, tile)) old.replaceWith(tile);
+  });
+}
+
 function drawTop() {
-  top.replaceChildren(makeCards(status), ...[makeBanner(status, findConflict())].filter(Boolean));
+  drawTiles();
+  while (tiles.nextSibling) tiles.nextSibling.remove();
+  const message = makeBanner(status, findConflict());
+  if (message) top.append(message);
 }
 
 function drawAll() {

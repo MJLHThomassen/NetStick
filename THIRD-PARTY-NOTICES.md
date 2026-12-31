@@ -58,7 +58,7 @@ THE SOFTWARE.
 
 ## Barlow
 
-The dashboard uses the fonts [Barlow and Barlow Condensed](https://github.com/jpt/barlow), in `server/dashboard/src/fonts`.
+The dashboard and the page on the stick use the fonts [Barlow and Barlow Condensed](https://github.com/jpt/barlow), in `server/dashboard/src/fonts` and `firmware/components/web_page/page/fonts`.
 
 ```text
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)

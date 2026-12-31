@@ -1,7 +1,8 @@
 // Shows what is in a file: an embroidery design, a picture or text.
 import { readFile } from "./api.js";
 import { DESIGN_EXTENSION, drawDesign, measure, readDesign } from "./designs.js";
-import { formatSize, h, icon, toast } from "./dom.js";
+import { formatSize, h, toast } from "./dom.js";
+import { icon } from "./icons.js";
 
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp)$/i;
 const TEXT = /\.(txt|csv|md|log|nc|gcode|ngc|tap)$/i;
@@ -101,12 +102,13 @@ function makePlayer(canvas, design) {
   const show = () => {
     const sewn = Number(slider.value), all = design.stitches.toLocaleString("en");
     drawDesign(canvas, design, sewn);
+    slider.style.setProperty("--part", sewn / design.stitches);
     label.textContent = sewn === design.stitches ? all + " stitches" : `${sewn.toLocaleString("en")} of ${all}`;
   };
   const setPlaying = (on) => {
     playing = on;
     last = undefined;
-    button.replaceChildren(icon(on ? "pause" : "play", 18));
+    button.replaceChildren(icon(on ? "pause" : "play"));
     button.setAttribute("aria-label", on ? "Pause" : "Play the sewing");
     if (on) requestAnimationFrame(step);
   };
@@ -145,7 +147,7 @@ function designFacts(design) {
 /** Show a file in the picture box, with the details below it. */
 async function fill(file, picture, extra) {
   if (file.size > MAX_SIZE || file.size === 0 || !(DESIGN_EXTENSION.test(file.name) || PICTURE.test(file.name) || TEXT.test(file.name))) {
-    picture.textContent = "No preview for this file.";
+    picture.replaceChildren(icon("file", 48), "There is no preview for this file.");
     return;
   }
   const blob = await load(file);
