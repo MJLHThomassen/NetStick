@@ -3,6 +3,7 @@ import { askAccess, getStatus } from "./api.js";
 import { h, toast } from "./dom.js";
 import { clearFiles, updateFiles } from "./files.js";
 import { isRestarting } from "./restart.js";
+import { updateSends } from "./sends.js";
 import { updateSettings } from "./settings.js";
 import { showLocked, showPairing, showSetup } from "./setup.js";
 
@@ -43,6 +44,7 @@ async function showStatus(status) {
     screen = name;
     if (name === "settings") updateSettings(view, status);
     else await updateFiles(view, status);
+    await updateSends(status);
   }
 }
 

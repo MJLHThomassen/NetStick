@@ -23,6 +23,7 @@ const LINES = {
   delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   save: "M5 12l5 5 9-10",
   cancel: "M6 6l12 12M18 6L6 18",
+  send: "M4 14h16v6H4zM8 17h.01M12 10V2M8 6l4-4 4 4",
   upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",

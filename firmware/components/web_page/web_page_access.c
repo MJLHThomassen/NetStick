@@ -87,6 +87,17 @@ bool web_page_access_is_given(httpd_req_t* request)
            is_same_text(&header[start_length], key);
 }
 
+bool web_page_access_is_given_in_cookie(httpd_req_t* request)
+{
+    char key[SETTINGS_ACCESS_KEY_SIZE];
+    char cookie[SETTINGS_ACCESS_KEY_SIZE];
+    size_t size = sizeof(cookie);
+
+    return settings_read(SETTINGS_KEY_ACCESS_KEY, key, sizeof(key)) &&
+           httpd_req_get_cookie_val(request, "key", cookie, &size) == ESP_OK &&
+           is_same_text(cookie, key);
+}
+
 esp_err_t web_page_access_handle_post(httpd_req_t* request)
 {
     cJSON* body = web_page_json_receive(request);

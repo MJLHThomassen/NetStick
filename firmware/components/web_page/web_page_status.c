@@ -17,6 +17,7 @@
 #include "web_page_json.h"
 #include "web_page_pairing.h"
 #include "web_page_screen.h"
+#include "web_page_send.h"
 #include "web_page_version.h"
 
 #define US_PER_SECOND 1000000LL
@@ -158,7 +159,9 @@ esp_err_t web_page_status_handle_get(httpd_req_t* request)
     cJSON_AddBoolToObject(json, "access", has_access);
     if (has_access)
     {
-        add_conflicts(json); // the names of files are not for everyone
+        // The names of files are not for everyone.
+        add_conflicts(json);
+        web_page_send_add_status(json);
     }
 
     return web_page_json_send(request, json);

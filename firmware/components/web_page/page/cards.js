@@ -90,11 +90,14 @@ function changesBanner(status) {
 }
 
 /** @returns A message about what is going on, or null */
-export function makeBanner(status, conflict) {
+export function makeBanner(status, conflict, question) {
   if (!status.storageOk) return banner("is-bad", "The stick can't read its " + status.storage, "Format an SD card as FAT32 on a PC, then restart the stick.");
   const own = changesBanner(status);
   if (own) return own;
   if (status.state === "updating") return banner("is-warn", "Updating the drive", "Don't unplug the stick. You can change files again when it's done.", status.progress.total > 0 && fileProgress(status.progress));
+  if (question) return banner("is-warn", "The server already has a different " + question.name, "Do you want to replace the file on the server with the one from this stick?",
+    h("button", { type: "button", onclick: question.replace }, "Replace it"),
+    h("button", { type: "button", onclick: question.skip }, "Keep the server's file"));
   if (conflict) return banner("is-warn", conflict.name + " was not copied from the server", conflict.text,
     h("button", { type: "button", onclick: conflict.keepBoth }, "Keep both"),
     h("button", { type: "button", onclick: conflict.useServer }, "Use the server's file"));

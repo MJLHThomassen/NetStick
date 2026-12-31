@@ -5,6 +5,7 @@ import { makeBanner, makeTiles } from "./cards.js";
 import { formatSize, h, iconButton, toast } from "./dom.js";
 import { icon } from "./icons.js";
 import { showDetails, thumbnail } from "./preview.js";
+import { addSends, getSendQuestion, getSendText, onSend } from "./sends.js";
 import { buildTree, countFiles, folderOf, freePath, isInside, isTaken, join, nameOf, nameProblem } from "./tree.js";
 
 const FILTERS = ["All files", "From the server", "Only on this stick"];
@@ -20,6 +21,7 @@ let editing = "";       // path of the file or folder that gets a new name
 let menu = "";          // path of the file with an open "Move to" menu
 let dragged = "";
 const openFolders = new Set();
+const closedFolders = new Set(); // closed by the user while searching
 const waiting = new Set(); // paths that the stick doesn't have yet
 
 // Parts of the page that change on their own.
@@ -32,6 +34,8 @@ const filters = h("div", { class: "row", role: "group", "aria-label": "Show" });
 const hint = h("p", { class: "small" }, "Drag files from your computer onto a folder to put them on the stick. Drag a file in the list to move it.");
 const page = [top, h("div", { class: "columns" }, h("section", { class: "stack files", "aria-label": "Files" }, tools, filters, list, hint), aside)];
 
+/** @returns true if the stick is paired, so its files can go to the server */
+const hasServer = () => !["not_paired", "pairing", "removed"].includes(status.state);
 const canChange = () => status.storageOk && status.state !== "updating";
 
 // ---- Changes
@@ -197,11 +201,26 @@ function moveMenu(path) {
       h("button", { type: "button", onclick: () => moveTo(path, folder) }, h("span", { class: "folder" }, icon("folder", 24)), folder || "Root")));
 }
 
-/** @returns The buttons to rename, move and delete */
+const hasOwnFiles = (path) => entries.some((entry) => !entry.folder && entry.own && isInside(entry.path, path));
+
+/** Put a file, or all files in a folder, on the server. After that they are files from the server. */
+function send(path) {
+  sendHeld();
+  addSends(entries.filter((entry) => !entry.folder && entry.own && isInside(entry.path, path)).map((entry) => entry.path));
+}
+
+const canSend = (path) => hasServer() && hasOwnFiles(path);
+
+function sendButton({ path, name }) {
+  return canSend(path) && canChange() && iconButton("send", `Put ${name} on the server`, () => { menu = ""; send(path); });
+}
+
+/** @returns The buttons to rename, move, delete, and put on the server */
 function makeButtons({ path, name }, isFile) {
   return h("span", { class: "buttons" },
     iconButton("rename", "Rename " + name, () => { sendHeld(); [editing, menu] = [path, ""]; drawFiles(); }),
     isFile && iconButton("move", "Move " + name, () => { menu = menu === path ? "" : path; drawFiles(); document.querySelector(".menu")?.scrollIntoView({ block: "nearest" }); }),
+    !(isFile && phone.matches) && sendButton({ path, name }), // on a phone it is a button with text
     iconButton("delete", "Delete " + name, () => { menu = ""; remove(path); }, "bad"),
     menu === path && moveMenu(path));
 }
@@ -225,18 +244,22 @@ function folderRow(folder, depth, isOpen, amount) {
   const row = h("div", {}, h("div", { class: "item" }, editing === folder.path ? renameForm(folder.path) : [
     h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, h("span", { class: "folder row" }, icon(isOpen ? "down" : "right", 16), icon("folder", 24)),
       h("span", {}, h("span", { title: folder.name }, folder.name), h("span", { class: "small" }, amount === 1 ? "1 file" : amount + " files"))),
-    canChange() && [folder.own && makeButtons(folder, false), uploadButton("Upload to " + folder.name, folder.path, "icon")],
+    canChange() && [folder.own ? makeButtons(folder, false) : sendButton(folder), uploadButton("Upload to " + folder.name, folder.path, "icon")],
   ]));
   row.style.setProperty("--depth", depth);
   dropTarget(row, folder.path);
-  openOnClick(row, () => openFolders[isOpen ? "delete" : "add"](folder.path));
+  openOnClick(row, () => {
+    openFolders[isOpen ? "delete" : "add"](folder.path);
+    closedFolders[isOpen ? "add" : "delete"](folder.path);
+  });
   return row;
 }
 
 function fileRow(file, depth) {
   const isOpen = selected === file.path, isWaiting = waiting.has(file.path);
-  const changeable = file.own && canChange() && !isWaiting;
-  const note = isWaiting ? h("span", { class: "small waiting" }, formatSize(file.size) + " · Not saved yet")
+  const sendText = getSendText(file.path);
+  const changeable = file.own && canChange() && !isWaiting && !sendText;
+  const note = isWaiting || sendText ? h("span", { class: "small waiting" }, `${formatSize(file.size)} · ${sendText || "Not saved yet"}`)
     : h("span", { class: file.own ? "small mine" : "small" }, `${formatSize(file.size)} · ${file.own ? "Only on this stick" : "From the server"}`);
   const row = h("div", { class: isOpen ? "selected" : "" }, h("div", { class: "item" }, editing === file.path ? renameForm(file.path) : [
     h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, isWaiting ? h("span", { class: "thumb" }, icon("upload")) : thumbnail(file), h("span", {}, h("span", { title: file.name }, file.name), note)),
@@ -254,9 +277,12 @@ let shown = { key: "" }; // so that a playing preview goes on when the list chan
 
 function getDetails(file, changeable) {
   if (waiting.has(file.path)) return h("p", { class: "message" }, "The stick is still saving this file.");
-  const key = [file.path, file.size, file.version, file.own, changeable, phone.matches, menu === file.path].join("/");
+  const key = [file.path, file.size, file.version, file.own, changeable, hasServer(), phone.matches, menu === file.path].join("/");
   if (shown.key !== key) {
-    shown = { key, element: showDetails(file, status.server, phone.matches && changeable && makeButtons(file, true)) };
+    shown = { key, element: showDetails(file, status.server, changeable && [
+      canSend(file.path) && h("button", { type: "button", onclick: () => send(file.path) }, "Put on the server"),
+      phone.matches && makeButtons(file, true),
+    ]) };
     if (phone.matches) shown.element.querySelector("h2").hidden = true;
   }
   return shown.element;
@@ -266,12 +292,14 @@ const matches = (file) => (filter === FILTERS[0] || (filter === FILTERS[2]) === 
 
 /** @returns The rows for a folder and everything in it */
 function makeRows(folder, depth) {
-  const narrow = filter !== FILTERS[0] || search.trim() !== "";
+  const isSearching = search.trim() !== "";
+  const narrow = filter !== FILTERS[0] || isSearching;
   const rows = [];
   for (const inner of folder.folders) {
     const amount = narrow ? countMatches(inner) : countFiles(inner);
     if (narrow && !amount) continue;
-    const isOpen = narrow || openFolders.has(inner.path);
+    // A search opens the folders, to show what it found.
+    const isOpen = isSearching ? !closedFolders.has(inner.path) : openFolders.has(inner.path);
     rows.push(folderRow(inner, depth, isOpen, amount));
     if (isOpen) rows.push(...makeRows(inner, depth + 1));
   }
@@ -296,11 +324,11 @@ function drawFiles() {
   list.replaceChildren(...(rows.length ? rows : [emptyList()]));
   const file = entries.find((entry) => entry.path === selected && !entry.folder);
   aside.hidden = phone.matches;
-  if (!phone.matches) aside.replaceChildren(file ? getDetails({ ...file, name: nameOf(file.path) }, false) : h("p", { class: "message" }, "Choose a file to see it here."));
+  if (!phone.matches) aside.replaceChildren(file ? getDetails({ ...file, name: nameOf(file.path) }, file.own) : h("p", { class: "message" }, "Choose a file to see it here."));
 }
 
 function drawTools() {
-  const input = h("input", { type: "search", "aria-label": "Search files", placeholder: "Search files", value: search, oninput: () => { search = input.value; drawFiles(); } });
+  const input = h("input", { type: "search", "aria-label": "Search files", placeholder: "Search files", value: search, oninput: () => { search = input.value; closedFolders.clear(); drawFiles(); } });
   tools.replaceChildren(input, ...(entries && canChange() ? [h("button", { type: "button", onclick: addFolder }, "New folder"), uploadButton("Upload files", "", "main")] : []));
   filters.replaceChildren(...FILTERS.map((name) => h("button", { type: "button", class: "filter", "aria-pressed": String(filter === name), onclick: () => { filter = name; drawAll(); } }, name)));
   hint.hidden = !canChange() || matchMedia("(pointer: coarse)").matches;
@@ -319,7 +347,7 @@ function drawTiles() {
 function drawTop() {
   drawTiles();
   while (tiles.nextSibling) tiles.nextSibling.remove();
-  const message = makeBanner(status, findConflict());
+  const message = makeBanner(status, findConflict(), getSendQuestion());
   if (message) top.append(message);
 }
 
@@ -336,7 +364,6 @@ async function loadFiles() {
   try {
     const answer = await getFiles();
     if (isPending()) return; // the page is ahead of the stick
-    if (!entries && answer.length <= 40) answer.forEach((entry) => openFolders.add(entry.folder ? entry.path : folderOf(entry.path)));
     entries = answer;
     version = asked;
     waiting.clear();
@@ -380,6 +407,10 @@ function reload() {
 }
 
 listen(() => { if (top.isConnected) drawTop(); }, () => { version = null; }, reload);
+onSend(() => {
+  if (top.isConnected) drawTop();
+  if (entries && !editing) drawFiles();
+});
 phone.onchange = () => { if (entries) drawAll(); };
 dropTarget(list, "");
 document.addEventListener("click", (event) => {

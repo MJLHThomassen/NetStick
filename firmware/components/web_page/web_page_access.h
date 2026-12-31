@@ -18,6 +18,17 @@
 bool web_page_access_is_given(httpd_req_t* request);
 
 /**
+ * @brief Check if the browser sent the right key in the cookie "key".
+ *
+ * Only use this for requests that don't change anything.
+ *
+ * @param[in] request The request
+ *
+ * @return true if it has access
+ */
+bool web_page_access_is_given_in_cookie(httpd_req_t* request);
+
+/**
  * @brief Answer POST /api/access: send the key if the user just pressed the button.
  */
 esp_err_t web_page_access_handle_post(httpd_req_t* request);

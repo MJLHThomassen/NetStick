@@ -38,8 +38,9 @@ Updating from version 0.2 or older? Then you have to set up Wi-Fi and pair the s
 
 Open `http://netstick-xxxx.local` on a phone or computer in the same network. The first time, press the button on the stick within a minute. You only do this once on each phone or computer. Without it, everyone on your network could change the files.
 
-- You see all files on the stick, with a preview. For embroidery designs you can play the sewing.
+- You see all files on the stick, with a preview. For embroidery designs you can play the sewing. Pictures, sound, video, PDF files, web pages and text files have previews too, if your browser can show them.
 - You can upload, rename, move and delete your own files. Files from the server can only be changed in the dashboard.
+- You can put your own files on the server, one file or a whole folder at a time. Keep the page open if you send more than one file. After that they are files from the server.
 - A change waits 6 seconds, so you can undo it. If the machine is using the drive, it waits until the machine is done. Keep the page open until then.
 - After a change, the drive disconnects from the machine and connects again.
 - On a stick with a screen, you choose the direction of the screen, the pages and their time under **Settings**. A preview next to it shows how the screen looks.
