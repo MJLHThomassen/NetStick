@@ -19,17 +19,29 @@
   <div class="stick-room"><div class="stick" data-turn="0"><canvas width="160" height="80" role="img" aria-label="The screen of the stick"></canvas></div></div>
   <div class="row">
     <button id="button" title="Press the button of the stick">Press the button</button>
-    <a class="button main" href="/" target="_blank">Open its page</a>
+    <a class="button main" id="open" href="/" target="_blank" title="Open the page of the stick in your browser">Open its page</a>
   </div>
   <p class="small" id="text">Press the button to use the page of the stick in a new browser. Hold it for 5 seconds to remove all settings.</p>
 </main>
 <script type="module">
 const DRAW_MS = 150;
 const HOLD_MS = 200;
+const WIDTH = 460;
 const canvas = document.querySelector("canvas");
 const stick = document.querySelector(".stick");
 const text = document.querySelector("#text");
 const help = text.textContent;
+
+const post = (path, body = {}) =>
+  fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+/** Make the window as large as the content. A browser ignores this in a normal tab. */
+function fitWindow() {
+  const height = Math.ceil(document.querySelector("main").getBoundingClientRect().bottom) + 2;
+  resizeTo(WIDTH + outerWidth - innerWidth, height + outerHeight - innerHeight);
+}
+// The height can change when the text wraps in another place.
+new ResizeObserver(fitWindow).observe(document.querySelector("main"));
 
 /** Draw the pixels. Every pixel has 5 bits red, 6 bits green and 5 bits blue. */
 function draw(buffer, turn) {
@@ -67,8 +79,7 @@ update();
 const button = document.querySelector("#button");
 let pressedAt = 0;
 let timer;
-const send = (released) =>
-  fetch("/mock/button", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ held: Date.now() - pressedAt, released }) }).catch(() => {});
+const send = (released) => post("/mock/button", { held: Date.now() - pressedAt, released }).catch(() => {});
 
 function press() {
   if (pressedAt) return;
@@ -88,6 +99,13 @@ button.addEventListener("pointercancel", release);
 button.addEventListener("keydown", (event) => { if (isKey(event)) press(); });
 button.addEventListener("keyup", (event) => { if (isKey(event)) release(); });
 button.addEventListener("blur", release);
+
+// A link would open in the browser of this window, and that is not always the default browser.
+document.querySelector("#open").addEventListener("click", async (event) => {
+  event.preventDefault();
+  const { isOpen } = await post("/mock/open").then((answer) => answer.json()).catch(() => ({}));
+  if (!isOpen) location.href = "/";
+});
 </script>
 </body>
 </html>

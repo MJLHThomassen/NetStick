@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readHostname, readScreen } from "../../src/stick-settings.ts";
 import type { SimStick } from "../sim-stick.ts";
 import type { Assets } from "./assets.ts";
+import { openInBrowser } from "./browser.ts";
 import { Drive, PageError } from "./drive.ts";
 import { MockScreen, type ScreenState } from "./screen.ts";
 
@@ -147,6 +148,7 @@ export class StickPage {
     "POST /api/pair": ({ json, headers }) => this.#pair(json, headers),
     "GET /api/media": (request) => this.#sendMedia(request),
     "GET /mock/screen": ({ response }) => this.#sendScreen(response),
+    "POST /mock/open": async () => ({ isOpen: await openInBrowser(`http://127.0.0.1:${this.#stick.port}`) }),
     "POST /mock/button": ({ json }) => this.#useButton(Number(json.held), json.released === true),
   };
 
