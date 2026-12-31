@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.9.3
+
+- The page of the stick shows the right number of files during an update
+
 ## 0.9.2
 
 - If the server gives an error, the stick tries again within a few minutes instead of an hour

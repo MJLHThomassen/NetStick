@@ -277,8 +277,6 @@ static sync_update_result_t update_files(
 
     for (int i = 0; i < file_count; i++)
     {
-        sync_state_set_progress(i, file_count);
-
         sync_error_t file_error;
         file_result_t result = update_next_file(manifest_file, list, &file_error);
 
