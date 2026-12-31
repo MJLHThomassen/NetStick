@@ -37,18 +37,22 @@ static bool is_pressed(void)
 }
 
 /**
- * @brief Forget the Wi-Fi network and restart. The files and the pairing are kept.
+ * @brief Forget the Wi-Fi network and the browsers with access, and restart.
+ *
+ * The files and the pairing are kept.
  */
 static void forget_wifi(void)
 {
     ESP_LOGW(TAG, "forgetting Wi-Fi");
     settings_remove(SETTINGS_KEY_WIFI_NAME);
     settings_remove(SETTINGS_KEY_WIFI_PASSWORD);
+    settings_remove(SETTINGS_KEY_ACCESS_KEY);
     storage_restart_when_safe();
 }
 
 static void handle_short_press(void)
 {
+    web_page_allow_access();
     web_page_allow_pairing();
     sync_run_now();
 }

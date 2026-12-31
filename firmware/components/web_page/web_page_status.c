@@ -2,19 +2,27 @@
 
 #include <cJSON.h>
 #include <esp_app_desc.h>
+#include <esp_timer.h>
 #include <sdkconfig.h>
 
 #include "drive.h"
 #include "network.h"
 #include "settings.h"
 #include "storage.h"
+#include "storage_files.h"
 #include "sync.h"
+#include "sync_own_change.h"
 #include "usb_drive.h"
+#include "web_page_access.h"
 #include "web_page_json.h"
 #include "web_page_pairing.h"
+#include "web_page_version.h"
+
+#define US_PER_SECOND 1000000LL
+#define IDLE_MS       (CONFIG_NETSTICK_IDLE_SECONDS * 1000)
 
 /**
- * @brief Get the name of a state for the web page. index.html uses the same names.
+ * @brief Get the name of a state for the web page. page/cards.js uses the same names.
  */
 static const char* get_state_name(sync_state_t state)
 {
@@ -50,6 +58,28 @@ static void add_sync(cJSON* json)
 
     cJSON_AddStringToObject(json, "state", get_state_name(state));
     cJSON_AddStringToObject(json, "message", message);
+    cJSON_AddNumberToObject(json, "synced", sync_get_seconds_since_sync());
+
+    int done_count;
+    int total_count;
+    sync_get_progress(&done_count, &total_count);
+    cJSON* progress = cJSON_AddObjectToObject(json, "progress");
+    cJSON_AddNumberToObject(progress, "done", done_count);
+    cJSON_AddNumberToObject(progress, "total", total_count);
+}
+
+/**
+ * @brief Add the files that have the same name as a file of the user.
+ */
+static void add_conflicts(cJSON* json)
+{
+    cJSON* paths = cJSON_AddArrayToObject(json, "conflicts");
+    char path[SYNC_OWN_CHANGE_PATH_SIZE];
+
+    for (int i = 0; sync_get_conflict(i, path, sizeof(path)); i++)
+    {
+        cJSON_AddItemToArray(paths, cJSON_CreateString(path));
+    }
 }
 
 static void add_server(cJSON* json)
@@ -83,7 +113,9 @@ static void add_network(cJSON* json)
     cJSON_AddStringToObject(json, "ssid", wifi_name);
     cJSON_AddStringToObject(json, "wifiError", error != NULL ? error : "");
     cJSON_AddStringToObject(json, "hostname", network_get_hostname());
+    cJSON_AddStringToObject(json, "setupName", network_get_setup_name());
     cJSON_AddStringToObject(json, "ip", ip);
+    cJSON_AddNumberToObject(json, "rssi", network_get_signal_dbm());
 }
 
 static void add_drive(cJSON* json)
@@ -91,12 +123,23 @@ static void add_drive(cJSON* json)
     cJSON_AddStringToObject(json, "storage", drive_get_name());
     cJSON_AddBoolToObject(json, "storageOk", storage_is_ok());
     cJSON_AddBoolToObject(json, "machine", usb_drive_is_connected());
+    cJSON_AddBoolToObject(json, "driveInUse", usb_drive_get_idle_ms() < IDLE_MS);
+    cJSON_AddBoolToObject(json, "driveAway", storage_is_ok() && storage_is_taken());
+    cJSON_AddNumberToObject(json, "filesVersion", web_page_version_get_files());
+
+    uint64_t total_bytes;
+    uint64_t free_bytes;
+    storage_files_get_known_space(&total_bytes, &free_bytes);
+    cJSON* space = cJSON_AddObjectToObject(json, "space");
+    cJSON_AddNumberToObject(space, "total", (double)total_bytes);
+    cJSON_AddNumberToObject(space, "free", (double)free_bytes);
 }
 
 static void add_device(cJSON* json)
 {
     cJSON_AddStringToObject(json, "board", CONFIG_NETSTICK_BOARD_NAME);
     cJSON_AddStringToObject(json, "firmware", esp_app_get_description()->version);
+    cJSON_AddNumberToObject(json, "uptime", (double)(esp_timer_get_time() / US_PER_SECOND));
 }
 
 esp_err_t web_page_status_handle_get(httpd_req_t* request)
@@ -107,5 +150,13 @@ esp_err_t web_page_status_handle_get(httpd_req_t* request)
     add_network(json);
     add_drive(json);
     add_device(json);
+
+    bool has_access = web_page_access_is_given(request);
+    cJSON_AddBoolToObject(json, "access", has_access);
+    if (has_access)
+    {
+        add_conflicts(json); // the names of files are not for everyone
+    }
+
     return web_page_json_send(request, json);
 }

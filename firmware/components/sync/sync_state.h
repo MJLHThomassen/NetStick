@@ -3,7 +3,8 @@
 
 #include "sync.h"
 
-// The state that the user sees. sync_get_state() and sync_get_message() are in sync_state.c too.
+// The state that the user sees. The functions in sync.h that
+// get the state are in sync_state.c too.
 
 /**
  * @brief Prepare the state. Call this first.
@@ -18,5 +19,18 @@ void sync_state_start(void);
  */
 void sync_state_set(sync_state_t state, const char* format, ...)
     __attribute__((format(printf, 2, 3)));
+
+/**
+ * @brief Set how many files are checked. sync_get_progress() is for the user.
+ *
+ * @param[in] done_count The files that are checked
+ * @param[in] total_count All files, or 0 if this is not known yet
+ */
+void sync_state_set_progress(int done_count, int total_count);
+
+/**
+ * @brief Remember that the drive is the same as the server now.
+ */
+void sync_state_set_synced(void);
 
 #endif // SYNC_STATE_H

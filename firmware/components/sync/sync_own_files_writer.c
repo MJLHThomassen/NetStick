@@ -102,7 +102,7 @@ static bool add_file_line(sync_own_files_writer_t* writer, const char* path, uin
 /**
  * @brief Add a file to the list, unless the stick put it on the drive.
  */
-static bool handle_file(void* argument, const char* path, uint32_t size)
+static bool handle_entry(void* argument, const storage_list_entry_t* entry)
 {
     sync_own_files_writer_t* writer = argument;
 
@@ -111,7 +111,8 @@ static bool handle_file(void* argument, const char* path, uint32_t size)
         return false; // what we read now can be wrong
     }
 
-    if (sync_list_find(&writer->synced, sync_path_hash_any_case(path)) != NULL)
+    if (entry->is_folder ||
+        sync_list_find(&writer->synced, sync_path_hash_any_case(entry->path)) != NULL)
     {
         return true;
     }
@@ -123,7 +124,7 @@ static bool handle_file(void* argument, const char* path, uint32_t size)
         return true;
     }
 
-    return add_file_line(writer, path, size);
+    return add_file_line(writer, entry->path, entry->size);
 }
 
 /**
@@ -137,7 +138,7 @@ static bool write_list(sync_own_files_writer_t* writer)
     writer->hash = 0;
     writer->buffer_length = 0;
 
-    if (!storage_list_files(handle_file, writer))
+    if (!storage_list_run("", handle_entry, writer))
     {
         return false;
     }

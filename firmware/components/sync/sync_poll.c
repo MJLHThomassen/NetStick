@@ -152,6 +152,7 @@ static void handle_failure(const char* revision, const char* message, bool needs
  */
 static void update_drive(const char* revision)
 {
+    sync_state_set_progress(0, 0);
     sync_state_set(SYNC_STATE_UPDATING, "Updating");
 
     if (!storage_take())
@@ -173,6 +174,7 @@ static void update_drive(const char* revision)
     }
 
     sync_retry_clear();
+    sync_state_set_synced();
     sync_state_set(SYNC_STATE_OK, "Up to date");
     sync_report_request();
     sync_report_send_if_needed();
@@ -211,6 +213,7 @@ static void handle_changes(const char* revision)
 
 static void handle_no_changes(void)
 {
+    sync_state_set_synced();
     sync_report_send_if_needed();
 
     if (sync_get_state() != SYNC_STATE_OK)

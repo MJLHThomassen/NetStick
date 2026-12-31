@@ -32,14 +32,25 @@ This also removes the saved Wi-Fi network and pairing. Files on the SD card are 
 3. Choose your Wi-Fi network and enter the server address and the pairing code. The network has to be 2.4 GHz.
 4. The stick restarts and connects. Open `http://netstick-xxxx.local` to see if it worked. The setup page shows the exact address.
 
+## The page of the stick
+
+Open `http://netstick-xxxx.local` on a phone or computer in the same network. The first time, press the button on the stick within a minute. You only do this once on each phone or computer. Without it, everyone on your network could change the files.
+
+- You see all files on the stick, with a preview. For embroidery designs you can play the sewing.
+- You can upload, rename, move and delete your own files. Files from the server can only be changed in the dashboard.
+- A change waits 6 seconds, so you can undo it. If the machine is using the drive, it waits until the machine is done. Keep the page open until then.
+- After a change, the drive disconnects from the machine and connects again.
+- You can change the Wi-Fi network and the server under **Settings**. You can also give the stick another name for its address there, like `http://sewing-room.local`.
+
 ## How it works
 
 - The stick asks the server for changes every 30 seconds.
 - During an update the machine can't use the drive. The stick only starts when the machine has not used the drive for 10 seconds. Don't start an update while the machine is stitching from the drive.
 - After an update the stick disconnects and connects again, so the machine reads the new files. On some machines you have to open the USB menu again.
-- Your own files on the drive are never changed or removed. If one has the same name as a file from the server, the dashboard shows an error. After you fix it, press the button on the stick to sync again.
+- The stick never changes or removes your own files by itself. If one has the same name as a file from the server, the page of the stick asks if you want to keep both or use the file from the server.
 - The stick sends the names and sizes of your own files to the server, so the dashboard can show them. It does this after an update, and 10 seconds after the machine saved something. The machine can keep reading the drive. Hidden files are left out.
 - If you delete a synced file on the machine, it comes back with the next change on the server.
+- If you change a synced file on the machine, the stick keeps your version under a new name, like `Rose 2.pes`, before it copies a new version from the server. If your version has a different size, this also happens with the next change of another file.
 - The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
 - The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.
 - The connection to an `https://` server needs a normal certificate, like one from Let's Encrypt. Self-signed certificates don't work.
@@ -48,8 +59,8 @@ This also removes the saved Wi-Fi network and pairing. Files on the SD card are 
 
 | Press | What it does |
 | --- | --- |
-| Short | Sync now. For the next 5 minutes you can also pair the stick with another server on its web page. |
-| 5 seconds | Forget the Wi-Fi network and open the setup network. Files and pairing are kept. |
+| Short | Sync now, and give one phone or computer access to the page of the stick. For the next 5 minutes you can also pair the stick with another server on its web page. |
+| 5 seconds | Forget the Wi-Fi network and open the setup network. Every phone and computer also has to press the button again. Files and pairing are kept. |
 
 ## Status light
 
@@ -90,7 +101,7 @@ Every part of the stick is a folder in `components/`. The files in its `include/
 | `network` | Wi-Fi and the setup network |
 | `server_client` | Sends requests to the server |
 | `sync` | Keeps the drive the same as the server, see [the protocol](../docs/sync-protocol.md) |
-| `web_page` | The web page of the stick |
+| `web_page` | The web page of the stick. The page itself is in `web_page/page/` |
 | `status_light` | The status light |
 | `button` | The button |
 

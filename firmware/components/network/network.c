@@ -88,6 +88,16 @@ const char* network_get_hostname(void)
     return network_names_get_hostname();
 }
 
+const char* network_set_hostname(const char* hostname)
+{
+    return network_names_save_hostname(hostname);
+}
+
+const char* network_get_setup_name(void)
+{
+    return network_names_get_setup_name();
+}
+
 void network_get_ip(char* ip, size_t size)
 {
     ip[0] = '\0';
@@ -96,4 +106,9 @@ void network_get_ip(char* ip, size_t size)
     {
         network_wifi_get_ip(ip, size);
     }
+}
+
+int network_get_signal_dbm(void)
+{
+    return s_state == NETWORK_STATE_ONLINE ? network_wifi_get_signal_dbm() : 0;
 }

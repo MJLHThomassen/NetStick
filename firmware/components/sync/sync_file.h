@@ -8,7 +8,7 @@
 #include "sync_path.h"
 
 // Room for a line in one of the stick's own files.
-#define SYNC_FILE_LINE_SIZE 512
+#define SYNC_FILE_LINE_SIZE 528 // a line can have two long paths, see sync_move.h
 
 // A SHA-256 is a checksum of the data in a file. It is written with 64 letters and digits.
 #define SYNC_FILE_SHA_LENGTH 64
@@ -51,6 +51,16 @@ bool sync_file_close(FILE* file);
  * @return false at the end of the file, or if the line is not complete
  */
 bool sync_file_read_line(FILE* file, char* line);
+
+/**
+ * @brief Calculate the SHA-256 of a file on the drive.
+ *
+ * @param[in] full_path The full path
+ * @param[out] sha Gets the SHA-256. Has room for SYNC_FILE_SHA_LENGTH + 1 bytes.
+ *
+ * @return true if it worked
+ */
+bool sync_file_get_sha(const char* full_path, char* sha);
 
 /**
  * @brief Check if a file on the drive has the right data.

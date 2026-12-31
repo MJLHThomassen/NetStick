@@ -50,6 +50,8 @@ Then update the drive:
 
 If the user already has a different file with the same name, don't overwrite it. Report an error.
 
+The user can also change a synced file on the machine. Before you replace or delete it, check its SHA-256. If it is different, keep the user's version under a new name.
+
 ## 4. Report: `POST /api/device/status`
 
 ```json

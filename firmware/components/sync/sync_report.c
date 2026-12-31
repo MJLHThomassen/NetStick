@@ -10,8 +10,6 @@
 #include "storage_files.h"
 #include "sync_list.h"
 
-static uint64_t s_total_bytes;
-static uint64_t s_free_bytes;
 static bool s_is_needed;
 
 /**
@@ -34,8 +32,11 @@ static bool send_report(const char* problem)
         cJSON_AddNullToObject(json, "error");
     }
 
-    cJSON_AddNumberToObject(json, "totalBytes", (double)s_total_bytes);
-    cJSON_AddNumberToObject(json, "freeBytes", (double)s_free_bytes);
+    uint64_t total_bytes;
+    uint64_t free_bytes;
+    storage_files_get_known_space(&total_bytes, &free_bytes);
+    cJSON_AddNumberToObject(json, "totalBytes", (double)total_bytes);
+    cJSON_AddNumberToObject(json, "freeBytes", (double)free_bytes);
     cJSON_AddStringToObject(json, "firmware", esp_app_get_description()->version);
 
     char* text = cJSON_PrintUnformatted(json);
@@ -75,5 +76,8 @@ bool sync_report_send_problem(const char* message)
 
 void sync_report_update_space(void)
 {
-    storage_files_get_space(&s_total_bytes, &s_free_bytes);
+    // storage_files.c remembers the result, for storage_files_get_known_space().
+    uint64_t total_bytes;
+    uint64_t free_bytes;
+    storage_files_get_space(&total_bytes, &free_bytes);
 }

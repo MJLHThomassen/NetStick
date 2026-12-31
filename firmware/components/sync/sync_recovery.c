@@ -11,6 +11,7 @@
 #include "storage_files.h"
 #include "sync_file.h"
 #include "sync_list.h"
+#include "sync_move.h"
 #include "sync_path.h"
 
 static bool file_exists(const char* full_path)
@@ -87,7 +88,7 @@ static void finish_rename(const char* entry)
  */
 static void finish_remove(const char* short_path)
 {
-    char full_path[SYNC_PATH_FULL_SIZE + STORAGE_FILES_SHORT_NAME_SIZE];
+    char full_path[SYNC_MOVE_PATH_SIZE + STORAGE_FILES_SHORT_NAME_SIZE];
     int length = snprintf(full_path, sizeof(full_path), STORAGE_FOLDER "/%s", short_path);
 
     if ((size_t)length < sizeof(full_path))
@@ -114,6 +115,10 @@ void sync_recovery_run(void)
     else if (line[0] == '~')
     {
         finish_remove(&line[1]);
+    }
+    else if (line[0] == '>')
+    {
+        sync_move_finish(&line[1]);
     }
 
     free(line);

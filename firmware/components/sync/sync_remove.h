@@ -16,6 +16,15 @@
 bool sync_remove_path(const char* full_path);
 
 /**
+ * @brief Remove a folder with everything in it.
+ *
+ * @param[in] full_path The full path
+ *
+ * @return true if it doesn't exist anymore
+ */
+bool sync_remove_folder(const char* full_path);
+
+/**
  * @brief Remove the synced files that are not in the manifest anymore.
  *
  * @param[in] list The synced files

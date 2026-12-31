@@ -7,7 +7,7 @@
 // Connects FatFs to the drive. FatFs is the library that reads and writes files on a FAT drive.
 
 // Room for a path in FatFs.
-#define STORAGE_FAT_PATH_SIZE 160
+#define STORAGE_FAT_PATH_SIZE 300
 
 typedef enum storage_fat_result_e
 {

@@ -1,10 +1,20 @@
 idf_component_register(
     SRCS
         "web_page.c"
+        "web_page_access.c"
+        "web_page_assets.c"
+        "web_page_change.c"
+        "web_page_drive.c"
+        "web_page_file.c"
+        "web_page_hostname.c"
         "web_page_json.c"
+        "web_page_list.c"
         "web_page_pairing.c"
+        "web_page_restart.c"
         "web_page_setup.c"
         "web_page_status.c"
+        "web_page_url.c"
+        "web_page_version.c"
 
     INCLUDE_DIRS
         "include"
@@ -14,6 +24,7 @@ idf_component_register(
         drive
         esp_app_format
         esp_http_server
+        esp_hw_support
         esp_timer
         network
         settings
@@ -22,5 +33,18 @@ idf_component_register(
         usb_drive
 
     EMBED_TXTFILES
-        "index.html"
+        "page/index.html"
+        "page/style.css"
+        "page/api.js"
+        "page/app.js"
+        "page/cards.js"
+        "page/changes.js"
+        "page/designs.js"
+        "page/dom.js"
+        "page/files.js"
+        "page/preview.js"
+        "page/restart.js"
+        "page/settings.js"
+        "page/setup.js"
+        "page/tree.js"
 )

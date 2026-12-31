@@ -10,6 +10,7 @@
 #include "settings.h"
 #include "sync.h"
 #include "web_page.h"
+#include "web_page_access.h"
 #include "web_page_json.h"
 
 #define ALLOW_PAIRING_US (5 * 60 * 1000000LL) // 5 minutes
@@ -123,7 +124,7 @@ const char* web_page_pairing_save(const cJSON* json)
 
 esp_err_t web_page_pairing_handle_post(httpd_req_t* request)
 {
-    if (!web_page_pairing_is_allowed())
+    if (!web_page_pairing_is_allowed() && !web_page_access_is_given(request))
     {
         return web_page_json_send_error(
             request, WEB_PAGE_JSON_FORBIDDEN, "Press the button on the stick first."

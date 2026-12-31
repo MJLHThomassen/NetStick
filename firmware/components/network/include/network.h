@@ -42,11 +42,35 @@ const char* network_get_error(void);
 const char* network_get_hostname(void);
 
 /**
+ * @brief Save another name for the stick. It is used after the next restart.
+ *
+ * @param[in] hostname The new name, with only letters, digits and dashes. An empty text goes back
+ *                     to the first name, like "netstick-a1b2".
+ *
+ * @return NULL if it worked, or a message for the user
+ */
+const char* network_set_hostname(const char* hostname);
+
+/**
+ * @brief Get the name of the setup network.
+ *
+ * @return For example "NetStick-A1B2"
+ */
+const char* network_get_setup_name(void);
+
+/**
  * @brief Get the IP address of the stick.
  *
  * @param[out] ip Gets the address, or an empty text if the stick is offline
  * @param[in] size Size of ip. Use NETWORK_IP_SIZE.
  */
 void network_get_ip(char* ip, size_t size);
+
+/**
+ * @brief Get how strong the Wi-Fi signal is.
+ *
+ * @return The strength in dBm, from about -90 (weak) to -30 (strong). 0 if the stick is offline.
+ */
+int network_get_signal_dbm(void);
 
 #endif // NETWORK_H

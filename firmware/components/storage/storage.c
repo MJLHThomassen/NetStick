@@ -21,6 +21,7 @@
 static const char* TAG = "storage";
 
 static bool s_is_ok;
+static volatile uint32_t s_change_count;
 
 // Only one task can use the files at a time. Others wait until it is done.
 static SemaphoreHandle_t s_files_lock;
@@ -120,6 +121,17 @@ bool storage_is_taken(void)
     return drive_get_owner() == DRIVE_USER_STICK;
 }
 
+bool storage_is_busy(void)
+{
+    TaskHandle_t user = xSemaphoreGetMutexHolder(s_files_lock);
+    return user != NULL && user != xTaskGetCurrentTaskHandle();
+}
+
+uint32_t storage_get_change_count(void)
+{
+    return s_change_count;
+}
+
 bool storage_take(void)
 {
     if (!s_is_ok)
@@ -143,6 +155,11 @@ bool storage_take(void)
 void storage_give(bool changed)
 {
     storage_fat_unmount();
+
+    if (changed)
+    {
+        s_change_count++;
+    }
 
     bool reconnect = changed && usb_drive_is_connected();
     if (reconnect)

@@ -5,13 +5,20 @@
 #include <string.h>
 
 #include <esp_log.h>
+#include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+
+#define US_PER_SECOND 1000000LL
+#define NEVER         (-1)
 
 static const char* TAG = "sync_state";
 
 static volatile sync_state_t s_state = SYNC_STATE_CONNECTING;
 static char s_message[SYNC_MESSAGE_SIZE];
+static volatile int s_done_count;
+static volatile int s_total_count;
+static volatile int64_t s_synced_at_us = NEVER;
 
 // Makes sure that nobody reads the message while it changes.
 static SemaphoreHandle_t s_lock;
@@ -33,6 +40,33 @@ void sync_state_set(sync_state_t state, const char* format, ...)
     xSemaphoreGive(s_lock);
 
     va_end(arguments);
+}
+
+void sync_state_set_progress(int done_count, int total_count)
+{
+    s_done_count = done_count;
+    s_total_count = total_count;
+}
+
+void sync_state_set_synced(void)
+{
+    s_synced_at_us = esp_timer_get_time();
+}
+
+void sync_get_progress(int* done_count, int* total_count)
+{
+    *done_count = s_done_count;
+    *total_count = s_total_count;
+}
+
+int sync_get_seconds_since_sync(void)
+{
+    if (s_synced_at_us == NEVER)
+    {
+        return -1;
+    }
+
+    return (int)((esp_timer_get_time() - s_synced_at_us) / US_PER_SECOND);
 }
 
 sync_state_t sync_get_state(void)
