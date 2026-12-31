@@ -29,6 +29,8 @@ const MAX_WAIT_SECONDS = 25;
 const OPEN_PAGE_MS = 5000;
 /** Tell a stick about the firmware that the server knows if GitHub doesn't answer within this time. */
 const FIRMWARE_CHECK_MS = 5000;
+/** A stick doesn't have the memory for a longer answer about new firmware. */
+const MAX_FIRMWARE_ANSWER_BYTES = 6 * 1024;
 const SESSION_COOKIE = "netstick_session";
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const MOCK_STICK = new URL("../dist-mock/mock-stick.mjs", import.meta.url);
@@ -559,6 +561,8 @@ export async function buildApp(
       const { newFirmware } = sticks.get(request.stickId);
       if (!newFirmware) return reply.code(204).send();
       const { version, notes } = newFirmware;
+      // The oldest changes are at the end. Leave them out if the list is too long.
+      while (notes.length && Buffer.byteLength(JSON.stringify({ version, notes })) > MAX_FIRMWARE_ANSWER_BYTES) notes.pop();
       return { version, notes };
     });
 

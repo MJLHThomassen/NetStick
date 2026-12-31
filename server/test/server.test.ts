@@ -972,9 +972,18 @@ test("let a stick ask for new firmware and start the update", async (t) => {
   const { tasks } = (await s.call("GET", "/api/device/tasks?wait=0", undefined, headers)).json;
   assert.deepEqual([tasks[0].type, tasks[0].version], ["install-firmware", "0.2.0"]);
 
+  Object.assign(versions, { "0.3.0": "é".repeat(2000), "0.4.0": "- Fourth" });
+  t.mock.timers.tick(2 * 60 * 1000);
+  assert.deepEqual((await ask()).json.notes.map((note: { version: string }) => note.version), ["0.4.0", "0.3.0", "0.2.0"]);
+  versions["0.2.5"] = "é".repeat(2000);
+  t.mock.timers.tick(2 * 60 * 1000);
+  const long = await ask();
+  assert.deepEqual(long.json.notes.map((note: { version: string }) => note.version), ["0.4.0", "0.3.0"], "the oldest changes don't fit");
+  assert.ok(Buffer.byteLength(long.text) <= 6 * 1024);
+
   releases.setDown(true);
   t.mock.timers.tick(2 * 60 * 1000);
-  assert.equal((await ask()).json.version, "0.2.0", "without GitHub it answers with what it knows");
+  assert.equal((await ask()).json.version, "0.4.0", "without GitHub it answers with what it knows");
 });
 
 test("find new firmware while the dashboard is open", async (t) => {

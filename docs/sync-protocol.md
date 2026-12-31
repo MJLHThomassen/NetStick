@@ -164,7 +164,7 @@ The stick can also ask for new firmware itself. `GET /api/device/firmware` answe
 {"version": "0.8.0", "notes": [{"version": "0.8.0", "text": "- What is new"}]}
 ```
 
-`notes` has the changes since the version of the stick, newest first. The server looks on GitHub first, if it hasn't in the last 2 minutes. After 5 seconds it answers with what it knows.
+`notes` has the changes since the version of the stick, newest first. The answer is at most 6 KB, so the oldest changes can be missing. The server looks on GitHub first, if it hasn't in the last 2 minutes. After 5 seconds it answers with what it knows.
 
 To start the update, send `POST /api/device/firmware` with `{"version": "0.8.0"}`. This does the same as a click on **Update** in the dashboard. The answer is `204`, also if the stick is already updating. A `409` means that this isn't the newest version for this stick. The server may have to download the firmware from GitHub first, so the answer can take up to a minute.
 
