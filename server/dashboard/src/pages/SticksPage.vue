@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { shallowRef } from "vue";
+import { computed, shallowRef } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import EditBox from "../components/EditBox.vue";
 import EmptyBox from "../components/EmptyBox.vue";
 import SolidIcon from "../components/SolidIcon.vue";
 import StickCard from "../components/StickCard.vue";
-import { act, api, pairCodes, sticks } from "../store.ts";
+import { act, api, canUpdateFirmware, pairCodes, startFirmwareUpdate, sticks } from "../store.ts";
 
 const adding = shallowRef(false);
+const updatable = computed(() => sticks.value.filter(canUpdateFirmware));
 
 function add(name: string) {
   return act(async () => {
@@ -23,6 +24,7 @@ function add(name: string) {
     <div class="row">
       <h2 class="page-title">Sticks</h2>
       <span class="spacer"></span>
+      <button v-if="updatable.length > 1" type="button" title="Update the firmware of all sticks" @click="startFirmwareUpdate(updatable)">Update all sticks</button>
       <button type="button" class="primary" @click="adding = true">Add stick</button>
     </div>
     <div v-if="sticks.length || adding" class="sticks">

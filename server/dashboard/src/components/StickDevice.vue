@@ -3,7 +3,7 @@
 import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import { SCREEN_PAGES, SCREEN_TURNS } from "../../../src/screen-settings.ts";
 import type { Stick, StickDevice } from "../../../src/types.ts";
-import { changeDevice } from "../store.ts";
+import { changeDevice, openStick } from "../store.ts";
 import EditableText from "./EditableText.vue";
 import IconButton from "./IconButton.vue";
 import ScreenForm from "./ScreenForm.vue";
@@ -36,8 +36,8 @@ async function stopEditing() {
       autocapitalize="none" spellcheck="false" :save="(hostname) => changeDevice(stick, { hostname }, 'Address changed. The stick restarts now.')"
     >
       <span>
-        <a :href="`http://${device.hostname}.local`" target="_blank" :title="`Open the page of ${stick.name}`">{{ device.hostname }}.local</a><br>
-        <a class="small" :href="`http://${device.ip}`" target="_blank" :title="`Open the page of ${stick.name}`">{{ device.ip }}</a>
+        <a :href="`http://${device.hostname}.local`" target="_blank" :title="`Open the page of ${stick.name}`" @click.exact.prevent="openStick(stick, `${device.hostname}.local`)">{{ device.hostname }}.local</a><br>
+        <a class="small" :href="`http://${device.ip}`" target="_blank" :title="`Open the page of ${stick.name}`" @click.exact.prevent="openStick(stick, device.ip)">{{ device.ip }}</a>
       </span>
     </EditableText>
     <p class="small muted hint">Use letters, numbers and dashes. Leave it empty for the standard name. The stick restarts after this.</p>

@@ -7,6 +7,8 @@ export interface Config {
   trustProxyHops: number;
   /** Time between two syncs of a stick. */
   pollSeconds: number;
+  /** The list of firmware releases on GitHub. Empty to not look for new firmware. */
+  firmwareUrl: string;
 }
 
 function wholeNumber(name: string, fallback: number, min: number, max: number): number {
@@ -27,5 +29,6 @@ export function loadConfig(): Config {
     maxUploadBytes: wholeNumber("NETSTICK_MAX_UPLOAD_MB", 100, 1, 4095) * 1024 * 1024,
     trustProxyHops: wholeNumber("NETSTICK_TRUST_PROXY", 0, 0, 10),
     pollSeconds: wholeNumber("NETSTICK_POLL_SECONDS", 30, 5, 3600),
+    firmwareUrl: process.env.NETSTICK_FIRMWARE_URL ?? "https://api.github.com/repos/MJLHThomassen/NetStick/releases?per_page=100",
   };
 }

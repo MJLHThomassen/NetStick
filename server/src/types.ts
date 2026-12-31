@@ -67,6 +67,31 @@ export interface Stick extends Selection {
   ownFiles: { count: number; at: number } | null;
   /** The settings on the stick itself, or null if its firmware doesn't send them. */
   device: StickDevice | null;
+  /** Newer firmware than the stick has, or null if there is none. */
+  newFirmware: NewFirmware | null;
+  /** The firmware update that is going on or that failed. */
+  firmwareUpdate: FirmwareUpdate | null;
+}
+
+export interface NewFirmware {
+  version: string;
+  /** The changes since the version on the stick, newest first. */
+  notes: { version: string; text: string }[];
+  /** The page of the release on GitHub. */
+  page: string;
+  /** True if the firmware on the stick is too old to update over Wi-Fi. */
+  needsCable: boolean;
+}
+
+export interface FirmwareUpdate {
+  version: string;
+  size: number;
+  bytesDone: number;
+  /** After copying, the stick waits until the machine doesn't use the drive. */
+  state: "copying" | "waiting" | "restarting" | "failed";
+  error: string | null;
+  /** True if the stick should have been back already. */
+  isLate: boolean;
 }
 
 /** The settings of the small screen on a stick. */
@@ -85,6 +110,8 @@ export interface StickDevice {
   ip: string;
   /** Null if the stick has no screen. */
   screen: ScreenSettings | null;
+  /** The type of board, or null if the stick can't update its firmware over Wi-Fi. */
+  updateBoard: string | null;
 }
 
 /** Settings to change on a stick. */

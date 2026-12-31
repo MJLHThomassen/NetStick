@@ -6,7 +6,7 @@ import { stateOf } from "../lib/stick-state.ts";
 import { page, sticks, watchSticks } from "../store.ts";
 
 const failed = computed(() => sticks.value.filter((stick) => stateOf(stick).type === "bad").length);
-const problem = computed(() => `Sync failed on ${count(failed.value, "stick")}`);
+const problem = computed(() => `${count(failed.value, "stick")} with a problem`);
 onBeforeUnmount(watchSticks());
 </script>
 

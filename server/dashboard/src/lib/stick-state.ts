@@ -12,12 +12,14 @@ export interface StickState {
 }
 
 /** Describe how a stick is doing. */
-export function stateOf({ paired, progress, error, upToDate, online, lastSeenAt }: Stick): StickState {
+export function stateOf({ paired, progress, error, upToDate, online, lastSeenAt, firmwareUpdate }: Stick): StickState {
   if (!paired) return { type: "new", icon: "usb", text: "Not paired yet" };
   if (progress) return { type: "warn", icon: "sync", text: "Syncing" };
   if (error) return { type: "bad", icon: "cross", text: "Sync failed", help: error };
+  if (firmwareUpdate?.state === "failed") return { type: "bad", icon: "cross", text: "Firmware update failed" };
+  if (firmwareUpdate) return { type: "warn", icon: "sync", text: "Updating the firmware" };
   if (online) {
-    return upToDate ? { type: "good", icon: "check", text: "Up to date" } : { type: "warn", icon: "hourglass", text: "Waiting to sync" };
+    return upToDate ? { type: "good", icon: "check", text: "Files up to date" } : { type: "warn", icon: "hourglass", text: "Waiting to sync" };
   }
   const text = lastSeenAt ? `Offline, last seen ${ago(lastSeenAt)}` : "Offline";
   if (upToDate) return { type: null, icon: "usb", text };

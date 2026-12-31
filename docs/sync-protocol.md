@@ -82,13 +82,14 @@ The response is `204`. If the list is incomplete or the connection is lost, the 
 People can change these settings on the dashboard too:
 
 ```json
-{"name": "Sewing room", "ip": "192.168.1.23", "hostname": "netstick-1a2b", "screen": {"turn": 90, "seconds": 5, "hidden": ["file"]}}
+{"name": "Sewing room", "ip": "192.168.1.23", "hostname": "netstick-1a2b", "screen": {"turn": 90, "seconds": 5, "hidden": ["file"]}, "firmware": {"board": "t_dongle_s3", "version": "0.8.0"}}
 ```
 
 - Send this after starting, after pairing, after a change, and when the IP address changes.
 - `name` is the name that the stick has now. If the dashboard has another name, the server sends it as a task.
 - `hostname` is without `.local`.
 - `screen` is `null` if the stick has no screen. `turn` is 0, 90, 180 or 270. `seconds` is 3 to 60. The pages for `hidden` are `links`, `wifi`, `server`, `space`, `file`, `open` and `name`.
+- Only send `firmware` if the stick can update itself over Wi-Fi. `board` is the name in the release: `t_dongle_s3`, `s3_zero`, `generic` or `generic_8mb`. After an update, send this only when the new firmware checked itself.
 
 The response is `204`. An older server answers `404`, also to the requests below.
 
@@ -99,12 +100,14 @@ Use this instead of sleeping between two syncs. The server answers right away if
 ```json
 {"tasks": [
   {"id": "5f0c9b1d2a3e4f60", "type": "send-file", "path": "Flowers/old rose.pes"},
-  {"id": "60a1b2c3d4e5f607", "type": "settings", "name": "Attic", "hostname": "attic", "screen": {"turn": 0, "seconds": 5, "hidden": []}}
+  {"id": "60a1b2c3d4e5f607", "type": "settings", "name": "Attic", "hostname": "attic", "screen": {"turn": 0, "seconds": 5, "hidden": []}},
+  {"id": "71b2c3d4e5f60718", "type": "open-page", "code": "0123456789abcdef0123456789abcdef"}
 ]}
 ```
 
 - You get at most 8 tasks. You get a task again until you answer it, so ask again after you did them.
 - `settings` only has the settings that have to change. An empty `hostname` means the standard name.
+- `open-page` comes when somebody opens the page of the stick from the dashboard. Keep the `code` in memory for 60 seconds. The dashboard opens `http://<stick>/#open=<code>`, and the page sends the code to `POST /api/access` on the stick. The right code gives the access key once, without a press on the button. Forget the code after 3 wrong tries.
 - Otherwise you get a `204` after `wait` seconds, with a maximum of 25. You get it earlier if something changed for this stick. The server waits until nothing changed for 3 seconds, because each update disconnects the USB drive. After a `204`, get the file list.
 
 ### Answer a task: `POST /api/device/tasks/<id>`
@@ -113,6 +116,8 @@ Use this instead of sleeping between two syncs. The server answers right away if
 | --- | --- |
 | `send-file` | The file, as `application/octet-stream` with a `Content-Length` |
 | `settings` | `{}`. Send this before you restart |
+| `open-page` | `{}` |
+| `install-firmware` | `{}` when the firmware is ready, see [part 9](#9-update-the-firmware) |
 | It didn't work | `{"error": "Message for the user"}` |
 
 If the file changes while you send it, answer with an error. If you lose the connection, the task stays, so you can try again. Only send files that are in the list of own files. The response is `204`, or `404` if the server doesn't need it anymore.
@@ -132,3 +137,41 @@ If the stick has a folder on the dashboard, like `EMB/Embf`, and the file is not
 | `409` | There is something else with this name. With `"canReplace": true` you can ask the user, and send the file again with `&replace=1` |
 | `413` | The file is too large |
 | `507` | The server is full |
+
+## 9. Update the firmware
+
+The server looks once a day for a new release on GitHub. After a click on **Update**, the stick gets this task:
+
+```json
+{"id": "82c3d4e5f6071829", "type": "install-firmware", "version": "0.8.0", "size": 1390000, "sha256": "...", "signature": "..."}
+```
+
+1. Download the firmware with `GET /api/device/firmware/<sha256>`. This works like a file, also with `Range: bytes=<start>-`. If it breaks off, wait a few seconds before you ask for tasks again, because you get this task again right away.
+2. Check the size, SHA-256 and signature. Refuse a version that is older than the one on the stick.
+3. Answer the task with `{}`. The dashboard shows that the stick waits for the machine. Save the task id, so you can go on after a restart.
+4. Wait until the machine hasn't used the drive for 1 minute. Then send `POST /api/device/tasks/<id>/start`. After a `204`, restart with the new firmware. After a `404`, somebody cancelled the update.
+5. When the new firmware checked itself, send the settings with the new version. Then the update is done.
+
+If something goes wrong, also after the restart, answer the same task with `{"error": "Message for the user"}`. If the settings arrive with the old version after `/start`, the update failed too. After 5 minutes without an answer, the dashboard says that the stick didn't come back. The server never tries a failed update again by itself.
+
+### Releases
+
+A release has the tag `firmware-v0.8.0`. The text of the release is the list of changes. It has these files:
+
+- `netstick-<board>.bin` to install with the cable.
+- `netstick-<board>-update.bin` to update over Wi-Fi. This is only the app.
+- `firmware.json` with the files for updates. A board can be missing.
+
+```json
+{"version": "0.8.0", "boards": {"t_dongle_s3": {"file": "netstick-t_dongle_s3-update.bin", "size": 1390000, "sha256": "...", "signature": "..."}}}
+```
+
+The signature is ECDSA with P-256 and SHA-256, as 64 bytes (r and s) in base64. The signed text has these lines, each with `\n` at the end:
+
+```
+netstick-firmware
+t_dongle_s3
+0.8.0
+1390000
+<sha256 in lowercase hex>
+```
