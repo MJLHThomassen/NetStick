@@ -10,7 +10,6 @@ const MAX_CACHE_SIZE = 40 * 1024 * 1024;
 const MAX_MEDIA_SIZE = 2 ** 31 - 1; // the stick can't jump to a place after this
 const MAX_TEXT_SIZE = 100000;
 const MAX_THUMB_SIZE = 1024 * 1024;
-const STITCHES_PER_MINUTE = 700;
 
 const cache = new Map();
 const boxes = new Map(); // the thumbnail that was drawn last, for every path
@@ -165,7 +164,6 @@ function designFacts(design) {
   const colors = design.blocks.map((block) => block.color);
   return h("dl", { class: "facts" },
     fact("Design size", `${Math.round(width / 10)} × ${Math.round(height / 10)} mm`),
-    fact("Sewing time", `About ${Math.ceil(design.stitches / STITCHES_PER_MINUTE)} min`),
     fact("Thread colours", h("span", { class: "threads" }, colors.slice(0, 6).map((color) => {
       const dot = h("i");
       dot.style.background = color;

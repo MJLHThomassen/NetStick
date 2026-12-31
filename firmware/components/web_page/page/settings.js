@@ -139,7 +139,7 @@ function draw() {
       row("Name", status.name || "None", serverLink),
       row("Address", [status.hostname + ".local", h("br"), status.ip], button("Change", toggle("hostname"))),
       row("Drive", status.storage),
-      row("Machine", values.machine, button("Reconnect the drive", ask(reconnectDrive, "The machine reads the drive again."))),
+      row("USB Host", values.machine, button("Reconnect the drive", ask(reconnectDrive, "The machine reads the drive again."))),
       row("Board", status.board),
       row("Firmware", status.firmware),
       row("On for", values.uptime),

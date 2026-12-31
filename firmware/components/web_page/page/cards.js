@@ -38,11 +38,11 @@ function serverTile(status) {
 }
 
 function machineTile(status) {
-  if (!status.machine) return tile(icon("usb", 40), "", "Machine", "Not connected");
-  if (status.driveAway) return tile(icon("usb", 40), "is-warn", "Machine", "Drive is away", small("It comes back after the update"));
+  if (!status.machine) return tile(icon("usb", 40), "", "USB Host", "Not connected");
+  if (status.driveAway) return tile(icon("usb", 40), "is-warn", "USB Host", "Drive is away", small("It comes back after the update"));
   return status.driveInUse
-    ? tile(icon("usb", 40), "is-warn", "Machine", "Using the drive", small("Changes have to wait"))
-    : tile(icon("usb", 40), "is-good", "Machine", "Connected", small("Not using the drive"));
+    ? tile(icon("usb", 40), "is-warn", "USB Host", "Using the drive", small("Changes have to wait"))
+    : tile(icon("usb", 40), "is-good", "USB Host", "Connected", small("Not using the drive"));
 }
 
 function spaceTile(status) {

@@ -74,6 +74,13 @@ void screen_icon_draw_wifi(int x, int y, int arcs, screen_color_t color, screen_
     draw_arcs(SCREEN_ICON_WIFI_DOT, x, y, arcs, color, off_color);
 }
 
+void screen_icon_draw_small_wifi(
+    int x, int y, int arcs, screen_color_t color, screen_color_t off_color
+)
+{
+    draw_arcs(SCREEN_ICON_SMALL_WIFI_DOT, x, y, arcs, color, off_color);
+}
+
 void screen_icon_draw_large_wifi(
     int x, int y, int arcs, screen_color_t color, screen_color_t off_color
 )
