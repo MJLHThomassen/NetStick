@@ -2,7 +2,7 @@
 
 NetStick is a USB stick that gets its files over Wi-Fi. You plug it into your embroidery machine and leave it there. New designs come from your computer or phone.
 
-You don't need technical knowledge for this guide. You do type a few commands if you want your own server.
+You don't need technical knowledge to use a stick without a server.
 
 1. [What you need](#what-you-need)
 2. [Install the server](#install-the-server) (you can skip this)
@@ -31,37 +31,15 @@ The server is a program on a computer in your home. It keeps all your designs in
 | Good for | One stick | More sticks, or a large collection |
 | Where you add designs | On the web page of the stick | In the dashboard, a web page of the server |
 | When you can add designs | When the stick is on | Always. The stick gets them when it's on |
-| What you install | Nothing on your computer | Docker, and a computer that is on when you want to sync |
+| What you need | Nothing extra | Docker, on a computer that is on when you want to sync |
 
 Not sure? Start without a server. You can connect the stick to one later, and your files stay on it. In that case, go to [Put NetStick on the stick](#put-netstick-on-the-stick).
 
 ## Install the server
 
-You can use a Windows PC, a Mac, a Raspberry Pi or a NAS. The server runs in Docker, a free program (for personal use) that runs other programs in their own box.
+The server runs in Docker. Never used Docker? Then start without a server.
 
-Do you already use Portainer or Docker? Follow the short steps in the [README](../README.md#install) and continue with [Choose your password](#choose-your-password).
-
-### On a Windows PC or a Mac
-
-1. Install [Docker Desktop](https://docs.docker.com/desktop/) and start it. Wait until it says that the engine is running.
-2. In the settings of Docker Desktop, turn on **Start Docker Desktop when you sign in to your computer**. NetStick then starts by itself too.
-3. Download [NetStick as a ZIP file](https://github.com/MJLHThomassen/NetStick/archive/refs/heads/main.zip) and unpack it. Name the folder `netstick` and put it in a place where it can stay, like your Documents.
-4. Open a terminal in the folder that has the file `docker-compose.yml` in it:
-   - Windows 11: right-click an empty spot in the folder and choose **Open in Terminal**.
-   - Mac: open the Terminal app, type `cd` and a space, drag the folder into the window and press Enter.
-5. Type this command and press Enter. The first time takes a few minutes.
-
-   ```sh
-   docker compose up -d --build
-   ```
-
-6. Type this command to see your setup code. It looks like `ABCD-EFGH`.
-
-   ```sh
-   docker compose logs netstick
-   ```
-
-If Windows asks whether Docker may use your network, allow it for private networks. Otherwise the stick can't reach the server.
+Follow [Install the server with Docker Compose](docker.md). At the end you have a setup code. If Windows asks whether Docker may use your network, allow it for private networks. Otherwise the stick can't reach the server.
 
 ### Find the address of the server
 
@@ -167,7 +145,7 @@ Does your machine only read designs from a certain folder? In the dashboard, ope
 
 The dashboard or the page of the stick tells you when there is new firmware. Choose **Update** and leave the stick plugged in. Your files and settings stay on the stick.
 
-To update the server, download the ZIP file again. Replace everything in your `netstick` folder with the new files, and run `docker compose up -d --build` in it again. Keep the name of the folder the same, because Docker uses it to find your designs.
+To update the server, see [Update](docker.md#update).
 
 ## If something doesn't work
 
@@ -182,7 +160,7 @@ To update the server, download the ZIP file again. Replace everything in your `n
 | The address with `.local` doesn't open | Press the button on the stick and scan the QR code on its screen. Your phone has to be on the same Wi-Fi network. |
 | The screen is red and says "FAT32?" | The stick can't read the SD card. Copy your files from the card if you need them, and format the card as FAT32 on a computer. Formatting erases the card. |
 | The machine doesn't see new designs | Close the USB menu and open it again. If that doesn't help, check if the machine can read this type of design. |
-| You forgot the password of the dashboard | See [Reset your password](../README.md#reset-your-password). |
+| You forgot the password of the dashboard | See [Reset your password](docker.md#reset-your-password). |
 | You want to start again | Hold the button for 5 seconds. The stick forgets the Wi-Fi, the server and its name. Your files stay on it. |
 
 You can find all colors of the light and everything the screen shows in the [README of the firmware](../firmware/README.md#screen).

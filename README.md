@@ -13,7 +13,7 @@ New to this? The [guide](docs/guide.md) explains every step, from installing the
 | Server and dashboard | Works |
 | [Stick firmware](firmware/README.md) (ESP32-S3) | Works on the LilyGO T-Dongle-S3, other boards are not tested yet |
 
-See [firmware](firmware/README.md) to put it on a board. You can also try the server with a [simulated stick](#simulated-stick).
+See [firmware](firmware/README.md) to put it on a board. You can also try the server with a [mock stick](#mock-stick).
 
 ## Features
 
@@ -35,47 +35,9 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 
 ## Install
 
-You need Docker with Compose.
+Install the server with [Docker Compose](docs/docker.md). That page also explains updates, settings, backups and how to reset your password.
 
-### With Portainer
-
-1. Choose **Stacks**, then **Add stack**, and name it `netstick`.
-2. Choose **Repository** and enter `https://github.com/MJLHThomassen/NetStick`. Leave the compose path at `docker-compose.yml`. The reference is `refs/heads/main`.
-3. Choose **Deploy the stack**. The first time takes a few minutes to build.
-4. Open `http://<your server>:8080`.
-5. Enter the setup code from the container **Logs** and choose a password.
-
-### With the command line
-
-```sh
-git clone https://github.com/MJLHThomassen/NetStick
-cd NetStick
-docker compose up -d --build
-docker compose logs netstick    # shows the setup code
-```
-
-### Update
-
-In Portainer, open the stack and choose **Pull and redeploy**. On the command line:
-
-```sh
-git pull
-docker compose up -d
-```
-
-This builds the new version. Your files and sticks are kept.
-
-### Settings
-
-Set these as environment variables in Portainer, or in a `.env` file next to `docker-compose.yml`.
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `NETSTICK_PUBLISH` | `8080` | Port on your server |
-| `NETSTICK_PUBLISH_HTTPS` | `8443` | Port for https on your server. Change it if another program uses port 8443 |
-| `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
-| `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
-| `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
+You don't need a server if you have one stick. The stick has its own web page to add files. See [firmware](firmware/README.md).
 
 ### Flash a stick via USB
 
@@ -86,18 +48,6 @@ Browsers only allow USB on a secure page. That's why the server also has an http
 ### Use it over the internet
 
 Don't open port 8080 or 8443 to the internet. Port 8080 is not encrypted, and browsers can't check the certificate of port 8443. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
-
-### Backup
-
-All data is in the `netstick-data` volume. Stop the container before you copy it.
-
-### Reset your password
-
-Run this command and open the dashboard. You can find a new setup code in the logs. Your files and sticks are kept.
-
-```sh
-docker compose exec netstick node src/reset-password.ts
-```
 
 ## File names
 
@@ -144,6 +94,7 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 | `server/tools/mock-stick` | The page and the screen of the mock stick, and the script that makes the download |
 | `firmware` | Stick firmware, see [its README](firmware/README.md) |
 | `docs/guide.md` | Guide for home users |
+| `docs/docker.md` | How to install and update the server with Docker Compose |
 | `docs/sync-protocol.md` | Protocol between the sticks and the server |
 
 ## Licence
