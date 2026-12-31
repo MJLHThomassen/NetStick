@@ -4,6 +4,8 @@ A USB stick over Wi-Fi. Self-hosted server and ESP32-S3 firmware for embroidery 
 
 Upload files to your server and choose which sticks they go to. The sticks download their files over Wi-Fi, and your machine sees a normal USB drive.
 
+New to this? The [guide](docs/guide.md) explains every step, from installing the server to using a stick on your machine.
+
 ## Status
 
 | Part | State |
@@ -141,6 +143,7 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 | `server/tools/sim-stick.ts` | The sync of the mock stick, also used by the tests |
 | `server/tools/mock-stick` | The page and the screen of the mock stick, and the script that makes the download |
 | `firmware` | Stick firmware, see [its README](firmware/README.md) |
+| `docs/guide.md` | Guide for home users |
 | `docs/sync-protocol.md` | Protocol between the sticks and the server |
 
 ## Licence

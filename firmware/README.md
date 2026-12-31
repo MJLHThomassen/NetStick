@@ -2,6 +2,8 @@
 
 Firmware for ESP32-S3 boards. The board looks like a normal USB drive to your machine. It gets its files over Wi-Fi, from your NetStick server or from its own web page.
 
+Is this your first stick? Follow the [guide](../docs/guide.md).
+
 ## Boards
 
 | Board | Build | Drive | State |
