@@ -2,7 +2,7 @@
 import { askAccess, getStatus } from "./api.js";
 import { updateChangelog } from "./changelog.js";
 import { h, toast } from "./dom.js";
-import { loadFirmware } from "./firmware.js";
+import { getUpdateText, loadFirmware } from "./firmware.js";
 import { clearFiles, updateFiles } from "./files.js";
 import { isRestarting } from "./restart.js";
 import { updateSends } from "./sends.js";
@@ -33,7 +33,7 @@ function chooseScreen(status) {
 /** Show the version in the top bar. It is purple if there is new firmware. */
 function showVersion(status, name) {
   const link = document.getElementById("version");
-  const isNew = status.update.state !== "none";
+  const isNew = getUpdateText(status) !== ""; // without access, the stick doesn't tell this
   link.hidden = tabs.hidden;
   link.textContent = status.firmware;
   link.title = `Version ${status.firmware}, ` + (isNew ? "there is a newer version" : "see what's new");
