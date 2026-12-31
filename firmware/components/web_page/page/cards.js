@@ -1,17 +1,18 @@
 // The tiles and messages above the files.
 import { syncNow } from "./api.js";
 import { progress } from "./changes.js";
-import { bar, formatSize, formatTime, h, toast } from "./dom.js";
-import { icon } from "./icons.js";
+import { bar, formatSignal, formatSize, formatTime, getSignalArcs, h, toast } from "./dom.js";
+import { icon, wifiIcon } from "./icons.js";
 
 const ALMOST_FULL = 0.9;
 const MAX_PIECES = 20;
 
 /**
  * Make a tile.
+ * @param image The icon
  * @param look "is-good", "is-warn", "is-bad" or "is-new", or "" for a tile without a color
  */
-const tile = (name, look, title, ...content) => h("section", { class: "tile " + look }, icon(name, 40), h("h2", {}, title), h("div", {}, content));
+const tile = (image, look, title, ...content) => h("section", { class: "tile " + look }, image, h("h2", {}, title), h("div", {}, content));
 const small = (text) => h("span", { class: "small" }, text);
 
 const SERVER = {
@@ -32,28 +33,31 @@ function serverTile(status) {
   const { done, total } = status.progress;
   const line = status.state === "updating" && total ? `File ${done} of ${total}`
     : status.synced >= 0 ? `Synced ${status.synced < 60 ? "just now" : formatTime(status.synced) + " ago"}` : "Not synced since the stick started";
-  return tile("server", look, "Server", text, small(line));
+  const address = status.server && h("a", { class: "small", href: status.server, target: "_blank", rel: "noopener", title: "Open the server" }, status.server.replace(/^https?:\/\//, ""));
+  return tile(icon("server", 40), look, "Server", text, small(line), address);
 }
 
 function machineTile(status) {
-  if (!status.machine) return tile("usb", "", "Machine", "Not connected");
-  if (status.driveAway) return tile("usb", "is-warn", "Machine", "Drive is away", small("It comes back after the update"));
+  if (!status.machine) return tile(icon("usb", 40), "", "Machine", "Not connected");
+  if (status.driveAway) return tile(icon("usb", 40), "is-warn", "Machine", "Drive is away", small("It comes back after the update"));
   return status.driveInUse
-    ? tile("usb", "is-warn", "Machine", "Using the drive", small("Changes have to wait"))
-    : tile("usb", "is-good", "Machine", "Connected", small("Not using the drive"));
+    ? tile(icon("usb", 40), "is-warn", "Machine", "Using the drive", small("Changes have to wait"))
+    : tile(icon("usb", 40), "is-good", "Machine", "Connected", small("Not using the drive"));
 }
 
 function spaceTile(status) {
   const { total, free } = status.space;
-  if (!total) return tile("sd-card", "", "Space", "Unknown", small(status.storage));
+  if (!total) return tile(icon("sd-card", 40), "", "Space", "Unknown", small(status.storage));
   const used = 1 - free / total;
-  return tile("sd-card", used > ALMOST_FULL ? "is-warn" : "", "Space", formatSize(free) + " free", bar(used), small(`of ${formatSize(total)}, ${status.storage}`));
+  return tile(icon("sd-card", 40), used > ALMOST_FULL ? "is-warn" : "", "Space", formatSize(free) + " free", bar(used), small(`of ${formatSize(total)}, ${status.storage}`));
 }
 
-/** @returns The four tiles at the top */
-export const makeCards = (status) => h("div", { class: "tiles" },
-  spaceTile(status), serverTile(status), machineTile(status),
-  tile("wifi", "", "Address", status.hostname + ".local", small(status.ip)));
+function wifiTile(status) {
+  return tile(wifiIcon(getSignalArcs(status.rssi), 40), "is-good", "Wi-Fi", formatSignal(status.rssi), small(status.hostname + ".local"), small(status.ip));
+}
+
+/** @returns The four tiles at the top, in the same order as on the screen of the stick */
+export const makeTiles = (status) => [machineTile(status), wifiTile(status), serverTile(status), spaceTile(status)];
 
 const STATE_ICONS = { "is-good": "check", "is-warn": "warning", "is-bad": "cross", "is-new": "usb" };
 

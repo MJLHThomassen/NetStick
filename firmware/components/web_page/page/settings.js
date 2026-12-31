@@ -1,7 +1,7 @@
 // The page with the settings of the stick.
 import { getKeyLink, getNetworks, reconnectDrive, saveHostname, savePairing, saveSetup, syncNow } from "./api.js";
 import { makeServerState } from "./cards.js";
-import { field, formatTime, h, toast } from "./dom.js";
+import { field, formatSignal, formatTime, h, toast } from "./dom.js";
 import { icon } from "./icons.js";
 import { showRestart } from "./restart.js";
 import { makeScreenFields } from "./screen.js";
@@ -13,8 +13,6 @@ let open = ""; // the form that is open: "wifi", "server" or "hostname"
 const row = (name, value, ...more) => h("div", {}, h("dt", {}, name), h("dd", {}, value), more);
 const button = (text, onclick) => h("button", { type: "button", onclick }, text);
 const panel = (name, title, rows, form) => h("section", { class: "card panel stack" }, h("h2", {}, icon(name, 24), title), h("dl", {}, rows), form);
-
-const signal = (rssi) => (rssi >= -60 ? "Good" : rssi >= -72 ? "Fair" : "Weak");
 
 /**
  * Make a list with the Wi-Fi networks that the stick can see.
@@ -154,7 +152,7 @@ function fillValues() {
   values.synced.textContent = status.synced < 0 ? "Not since the stick started" : status.synced < 60 ? "Just now" : formatTime(status.synced) + " ago";
   values.machine.textContent = !status.machine ? "Not connected" : status.driveInUse ? "Using the drive" : "Connected";
   values.uptime.textContent = formatTime(status.uptime);
-  values.signal.textContent = signal(status.rssi);
+  values.signal.textContent = formatSignal(status.rssi);
 }
 
 /** Show the settings. An open form is kept. */

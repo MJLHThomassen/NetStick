@@ -1,7 +1,7 @@
 // The page with all files on the stick.
 import { deletePath, getFiles, makeFolder, movePath, uploadFile } from "./api.js";
 import { change, changeNow, isPending, listen, sendHeld } from "./changes.js";
-import { makeBanner, makeCards } from "./cards.js";
+import { makeBanner, makeTiles } from "./cards.js";
 import { formatSize, h, iconButton, toast } from "./dom.js";
 import { icon } from "./icons.js";
 import { showDetails, thumbnail } from "./preview.js";
@@ -23,13 +23,14 @@ const openFolders = new Set();
 const waiting = new Set(); // paths that the stick doesn't have yet
 
 // Parts of the page that change on their own.
-const top = h("div", { class: "stack" });
+const tiles = h("div", { class: "tiles" });
+const top = h("div", { class: "stack" }, tiles);
 const list = h("div", { class: "card list" });
 const aside = h("aside", { class: "card", "aria-label": "Preview" });
 const tools = h("div", { class: "row tools" });
 const filters = h("div", { class: "row", role: "group", "aria-label": "Show" });
 const hint = h("p", { class: "small" }, "Drag files from your computer onto a folder to put them on the stick. Drag a file in the list to move it.");
-const page = [top, h("div", { class: "columns" }, h("section", { class: "stack", "aria-label": "Files" }, tools, filters, list, hint), aside)];
+const page = [top, h("div", { class: "columns" }, h("section", { class: "stack files", "aria-label": "Files" }, tools, filters, list, hint), aside)];
 
 const canChange = () => status.storageOk && status.state !== "updating";
 
@@ -200,7 +201,7 @@ function moveMenu(path) {
 function makeButtons({ path, name }, isFile) {
   return h("span", { class: "buttons" },
     iconButton("rename", "Rename " + name, () => { sendHeld(); [editing, menu] = [path, ""]; drawFiles(); }),
-    isFile && iconButton("move", "Move " + name, () => { menu = menu === path ? "" : path; drawFiles(); }),
+    isFile && iconButton("move", "Move " + name, () => { menu = menu === path ? "" : path; drawFiles(); document.querySelector(".menu")?.scrollIntoView({ block: "nearest" }); }),
     iconButton("delete", "Delete " + name, () => { menu = ""; remove(path); }, "bad"),
     menu === path && moveMenu(path));
 }
@@ -305,8 +306,21 @@ function drawTools() {
   hint.hidden = !canChange() || matchMedia("(pointer: coarse)").matches;
 }
 
+/** Draw the tiles that changed. The others stay, so a link in them keeps the focus. */
+function drawTiles() {
+  const isSame = (a, b) => a.className === b.className && a.textContent === b.textContent;
+  makeTiles(status).forEach((tile, i) => {
+    const old = tiles.children[i];
+    if (!old) tiles.append(tile);
+    else if (!isSame(old, tile)) old.replaceWith(tile);
+  });
+}
+
 function drawTop() {
-  top.replaceChildren(makeCards(status), ...[makeBanner(status, findConflict())].filter(Boolean));
+  drawTiles();
+  while (tiles.nextSibling) tiles.nextSibling.remove();
+  const message = makeBanner(status, findConflict());
+  if (message) top.append(message);
 }
 
 function drawAll() {
