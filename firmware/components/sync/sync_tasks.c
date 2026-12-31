@@ -11,8 +11,9 @@
 #include "storage.h"
 #include "sync.h"
 #include "sync_change_settings.h"
-#include "sync_firmware.h"
+#include "sync_firmware_download.h"
 #include "sync_new_firmware_task.h"
+#include "sync_release.h"
 #include "sync_task_answer.h"
 #include "sync_upload.h"
 #include "web_page.h"
@@ -106,22 +107,17 @@ static void do_settings(const char* id, const cJSON* task)
 
 static void do_install_firmware(const char* id, const cJSON* task)
 {
-    const char* message = NULL;
+    const char* version = cJSON_GetStringValue(cJSON_GetObjectItem(task, "version"));
 
-    switch (sync_firmware_download(task, &message))
+    firmware_update_image_t image;
+    const char* problem = sync_release_parse_image(task, version, &image)
+                              ? sync_firmware_download(&image, id)
+                              : DONT_UNDERSTAND;
+    if (problem != NULL)
     {
-        case SYNC_FIRMWARE_READY:
-            sync_task_answer_send(id, NULL);
-            break;
-
-        case SYNC_FIRMWARE_FAILED:
-            sync_new_firmware_set_error(message);
-            sync_task_answer_send(id, message);
-            break;
-
-        case SYNC_FIRMWARE_LOST:
-            break; // the server sends the task again
+        sync_new_firmware_set_error(problem);
     }
+    sync_task_answer_send(id, problem);
 }
 
 // ---- Open the web page of the stick

@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.11.0
+
+- The stick gets new firmware from GitHub, so it also updates without a server
+
 ## 0.10.1
 
 - Fix: a browser without access could not open the page of the stick, also not for the first setup

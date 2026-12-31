@@ -7,8 +7,8 @@
 #include "settings.h"
 #include "sync.h"
 
-// Asks the server if there is new firmware, and starts the update if the user wants it. The sync
-// task sends the requests, so that the web page doesn't have to wait.
+// Looks for new firmware on GitHub, and downloads it if the user wants it. The sync task does this,
+// so that the web page doesn't have to wait.
 
 /**
  * @brief What the stick knows about new firmware.
@@ -28,14 +28,14 @@ typedef struct sync_new_firmware_s
 void sync_new_firmware_get(sync_new_firmware_t* firmware);
 
 /**
- * @brief Get the answer of the server, with the version and what is new.
+ * @brief Get the version and what is new, for the web page.
  *
  * @return JSON, or NULL if there is no new firmware. Free it with free().
  */
-char* sync_new_firmware_copy_answer(void);
+char* sync_new_firmware_copy_news(void);
 
 /**
- * @brief Ask the server for new firmware soon. Does nothing if that was just done.
+ * @brief Look for new firmware soon. Does nothing if that was just done.
  */
 void sync_new_firmware_check(void);
 

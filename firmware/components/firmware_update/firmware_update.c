@@ -55,7 +55,7 @@ static const char* find_problem(void)
         return "The new firmware can't connect to the Wi-Fi.";
     }
 
-    return "The new firmware can't reach the server.";
+    return "The new firmware can't reach the server or GitHub.";
 }
 
 static void go_back(void)

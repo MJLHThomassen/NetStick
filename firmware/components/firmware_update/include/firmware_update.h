@@ -56,7 +56,7 @@ void firmware_update_get_version(char* version);
 /**
  * @brief Get the id of the task from the server that started this update.
  *
- * @param[out] id Gets the id. Has room for SETTINGS_FIRMWARE_TASK_SIZE bytes.
+ * @param[out] id Gets the id, or "" if the user started it on the stick. Has room for SETTINGS_FIRMWARE_TASK_SIZE bytes.
  */
 void firmware_update_get_task(char* id);
 
@@ -78,7 +78,7 @@ void firmware_update_set_loading(const char* version);
 /**
  * @brief Remember that the new firmware is in the other slot.
  *
- * @param[in] id The id of the task from the server
+ * @param[in] id The id of the task from the server, or "" if the user started it on the stick
  * @param[in] version The new version
  *
  * @return false if this can't be saved
@@ -93,7 +93,9 @@ bool firmware_update_set_ready(const char* id, const char* version);
 const char* firmware_update_install(void);
 
 /**
- * @brief Keep this firmware, because it reached the server. Does nothing if it isn't new.
+ * @brief Keep this firmware, because it works. Does nothing if it isn't new.
+ *
+ * Call this when the stick can still get other firmware over Wi-Fi.
  */
 void firmware_update_confirm(void);
 

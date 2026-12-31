@@ -1,45 +1,35 @@
 #include "sync_new_firmware.h"
 
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include <cJSON.h>
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
+#include "firmware_update.h"
 #include "server_client.h"
+#include "sync_firmware_download.h"
 #include "sync_new_firmware_task.h"
+#include "sync_release.h"
 
-#define PATH           "/api/device/firmware"
-#define US_PER_SECOND  1000000LL
-#define CHECK_EVERY_S  (24 * 60 * 60)
-#define MIN_PAUSE_S    120 // the server doesn't look on GitHub more often
-#define CHECK_WAIT_S   10  // the server asks GitHub first
-#define INSTALL_WAIT_S 60  // the server gets the firmware from GitHub first
-#define START_WAIT_S   60  // the server sends the task right after it has the firmware
-#define ANSWER_SIZE    8192
-#define JSON_SIZE      64
+#define US_PER_SECOND 1000000LL
+#define CHECK_EVERY_S (24 * 60 * 60)
+#define TRY_AGAIN_S   (10 * 60) // if GitHub didn't answer
+#define MIN_PAUSE_S   120       // if the user opens the web page many times
 
 static const char* TAG = "sync_new_firmware";
-
-typedef struct answer_s
-{
-    size_t length;
-    char text[ANSWER_SIZE];
-} answer_t;
 
 // The web page, the screen and the sync task use these. Only use them between lock() and unlock().
 static SemaphoreHandle_t s_lock;
 static sync_new_firmware_t s_firmware;
-static char* s_answer; // the JSON from the server, or NULL
+static sync_release_t s_release;
 static bool s_is_check_needed = true;
 static bool s_is_install_needed;
 static int64_t s_checked_at_us;
-static int64_t s_installed_at_us; // when the server was asked to install
+static int s_next_check_s;
 
 static void lock(void)
 {
@@ -56,108 +46,56 @@ static bool was_checked_in_last(int seconds)
     return s_checked_at_us > 0 && esp_timer_get_time() - s_checked_at_us < seconds * US_PER_SECOND;
 }
 
-// ---- Ask the server
+// ---- Functions for the sync task
 
 /**
- * @brief Keep the answer. Stops if it is too long.
+ * @brief Remember the newest release.
  */
-static bool receive_answer(void* argument, const char* data, size_t size)
+static void save_release(const sync_release_t* release)
 {
-    answer_t* answer = argument;
-    if (size >= sizeof(answer->text) - answer->length)
-    {
-        return false;
-    }
-
-    memcpy(&answer->text[answer->length], data, size);
-    answer->length += size;
-    answer->text[answer->length] = '\0';
-    return true;
-}
-
-/**
- * @brief Remember the answer of the server.
- *
- * @param[in] text The JSON, or "" if there is no new firmware
- */
-static void save_answer(const char* text)
-{
-    cJSON* json = cJSON_Parse(text);
-    const char* version = cJSON_GetStringValue(cJSON_GetObjectItem(json, "version"));
-    bool is_new = version != NULL && strlen(version) < sizeof(s_firmware.version);
+    const char* version = release->image.version;
 
     lock();
-    if (!is_new || strcmp(version, s_firmware.version) != 0)
+    if (strcmp(version, s_firmware.version) != 0)
     {
         s_firmware.error[0] = '\0'; // it was about another version
     }
-    strlcpy(s_firmware.version, is_new ? version : "", sizeof(s_firmware.version));
-    free(s_answer);
-    s_answer = is_new ? strdup(text) : NULL;
+    strlcpy(s_firmware.version, version, sizeof(s_firmware.version));
+    free(s_release.news);
+    s_release = *release;
     unlock();
 
-    ESP_LOGI(TAG, "new firmware: %s", is_new ? version : "none");
-    cJSON_Delete(json);
+    ESP_LOGI(TAG, "new firmware: %s", version[0] != '\0' ? version : "none");
 }
 
 static void check(void)
 {
-    answer_t* answer = calloc(1, sizeof(*answer));
-    if (answer == NULL)
+    server_client_close(); // the secure connection to GitHub needs a lot of memory
+
+    sync_release_t release;
+    bool ok = sync_release_get(&release);
+    if (ok)
     {
-        return;
+        save_release(&release);
+        firmware_update_confirm(); // this firmware can get other firmware, so it can be fixed
     }
 
-    const server_client_request_t request = {
-        .path = PATH,
-        .expected_status = SERVER_CLIENT_OK,
-        .receive = receive_answer,
-        .argument = answer,
-        .wait_seconds = CHECK_WAIT_S,
-    };
-    int status = server_client_send(&request);
-
-    if (status == SERVER_CLIENT_OK || status == SERVER_CLIENT_NO_CONTENT)
-    {
-        save_answer(answer->text);
-    }
-    free(answer);
-
-    // Without an answer, try again after the next sync.
-    if (status != SERVER_CLIENT_NO_ANSWER)
-    {
-        lock();
-        s_is_check_needed = false;
-        s_checked_at_us = esp_timer_get_time();
-        unlock();
-    }
+    lock();
+    s_is_check_needed = false;
+    s_checked_at_us = esp_timer_get_time();
+    s_next_check_s = ok ? CHECK_EVERY_S : TRY_AGAIN_S;
+    unlock();
 }
 
-static void install(const char* version)
+static void install(const firmware_update_image_t* image)
 {
-    char json[JSON_SIZE];
-    snprintf(json, sizeof(json), "{\"version\":\"%s\"}", version);
+    const char* problem = sync_firmware_download(image, "");
 
-    const server_client_request_t request = {
-        .path = PATH,
-        .json = json,
-        .expected_status = SERVER_CLIENT_NO_CONTENT,
-        .wait_seconds = INSTALL_WAIT_S,
-    };
-
-    int status = server_client_send(&request);
-    s_installed_at_us = esp_timer_get_time();
-
-    if (status != SERVER_CLIENT_NO_CONTENT)
-    {
-        sync_new_firmware_set_error(server_client_get_error());
-        lock();
-        s_is_check_needed = true; // maybe there is a newer version now
-        unlock();
-    }
+    lock();
+    s_firmware.is_starting = false;
+    strlcpy(s_firmware.error, problem != NULL ? problem : "", sizeof(s_firmware.error));
+    unlock();
 }
-
-// ---- Functions for the sync task
 
 void sync_new_firmware_prepare(void)
 {
@@ -167,23 +105,16 @@ void sync_new_firmware_prepare(void)
 
 void sync_new_firmware_run(void)
 {
-    char version[SETTINGS_FIRMWARE_VERSION_SIZE];
-
     lock();
     bool is_install_needed = s_is_install_needed;
-    bool is_check_needed = s_is_check_needed || !was_checked_in_last(CHECK_EVERY_S);
+    bool is_check_needed = s_is_check_needed || !was_checked_in_last(s_next_check_s);
+    firmware_update_image_t image = s_release.image;
     s_is_install_needed = false;
-    if (!is_install_needed &&
-        esp_timer_get_time() - s_installed_at_us > START_WAIT_S * US_PER_SECOND)
-    {
-        s_firmware.is_starting = false; // the server didn't send the task
-    }
-    strlcpy(version, s_firmware.version, sizeof(version));
     unlock();
 
     if (is_install_needed)
     {
-        install(version);
+        install(&image);
     }
     else if (is_check_needed)
     {
@@ -194,19 +125,7 @@ void sync_new_firmware_run(void)
 void sync_new_firmware_set_error(const char* message)
 {
     lock();
-    s_firmware.is_starting = false;
     strlcpy(s_firmware.error, message, sizeof(s_firmware.error));
-    unlock();
-}
-
-void sync_new_firmware_reset(void)
-{
-    lock();
-    s_firmware = (sync_new_firmware_t){0};
-    free(s_answer);
-    s_answer = NULL;
-    s_is_check_needed = true;
-    s_is_install_needed = false;
     unlock();
 }
 
@@ -219,10 +138,10 @@ void sync_new_firmware_get(sync_new_firmware_t* firmware)
     unlock();
 }
 
-char* sync_new_firmware_copy_answer(void)
+char* sync_new_firmware_copy_news(void)
 {
     lock();
-    char* copy = s_answer != NULL ? strdup(s_answer) : NULL;
+    char* copy = s_release.news != NULL ? strdup(s_release.news) : NULL;
     unlock();
     return copy;
 }

@@ -74,7 +74,7 @@ export function makeFirmwareBanner(status, onchange) {
   if (state === "copying") return banner("is-warn", `Copying firmware ${version}, ${Math.floor(part * 100)}%`, "Your machine can keep using the drive.", bar(part));
   if (state === "waiting") return banner("is-warn", `Firmware ${version} is ready`, "The stick restarts when the machine hasn't used the drive for 1 minute.");
   if (state === "installing") return banner("is-warn", `Installing firmware ${version}`, "Don't unplug the stick. This takes a few minutes.");
-  if (!canUpdate(status)) return banner("is-warn", `Getting firmware ${version}`, "The server gets it first. This can take a minute.");
+  if (!canUpdate(status)) return banner("is-warn", `Getting firmware ${version}`, "The stick gets it from GitHub.");
   if (skipped === version) return null;
   const update = h("button", { type: "button", class: "main", onclick: () => startUpdate(status, onchange) }, message ? "Try again" : "Update");
   const later = h("button", { type: "button", onclick: () => skip(version, onchange) }, "Not now");

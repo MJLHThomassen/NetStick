@@ -13,7 +13,6 @@
 #include "sync_about.h"
 #include "sync_conflicts.h"
 #include "sync_list.h"
-#include "sync_new_firmware_task.h"
 #include "sync_own_files.h"
 #include "sync_pairing.h"
 #include "sync_path.h"
@@ -70,8 +69,10 @@ static void forget_everything(void)
     sync_forget_server();
     sync_pairing_use_saved_server();
 
-    // The server started this update. Firmware that is new and not checked yet still needs its check.
-    if (firmware_update_get_state() != FIRMWARE_UPDATE_CHECKING)
+    // Forget an update that the server started. If it already runs, it still needs its check.
+    char id[SETTINGS_FIRMWARE_TASK_SIZE];
+    firmware_update_get_task(id);
+    if (id[0] != '\0' && firmware_update_get_state() != FIRMWARE_UPDATE_CHECKING)
     {
         firmware_update_clear();
     }
@@ -79,7 +80,6 @@ static void forget_everything(void)
     sync_report_request();
     sync_own_files_reset();
     sync_about_reset();
-    sync_new_firmware_reset();
     sync_retry_clear();
     sync_conflicts_clear();
     sync_state_set_drive_full(false);

@@ -42,6 +42,11 @@ static int64_t parse_version(const char* text)
     return (int64_t)major << 32 | minor << 16 | patch;
 }
 
+bool firmware_update_image_is_new(const char* version)
+{
+    return parse_version(version) > parse_version(esp_app_get_description()->version);
+}
+
 const char* firmware_update_image_check(const firmware_update_image_t* image)
 {
     if (!firmware_update_signature_is_right(image))
@@ -49,7 +54,7 @@ const char* firmware_update_image_check(const firmware_update_image_t* image)
         return "This firmware is not from NetStick, or it is for another board.";
     }
 
-    if (parse_version(image->version) <= parse_version(esp_app_get_description()->version))
+    if (!firmware_update_image_is_new(image->version))
     {
         return "This firmware is not newer than the one on the stick.";
     }
@@ -179,6 +184,11 @@ int firmware_update_image_get_percent(void)
 {
     uint32_t size = s_image.size;
     return size > 0 ? (int)((uint64_t)s_written * 100 / size) : 0;
+}
+
+uint32_t firmware_update_image_get_written(void)
+{
+    return s_written;
 }
 
 bool firmware_update_image_finish(void)

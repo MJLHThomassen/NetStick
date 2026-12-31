@@ -61,6 +61,15 @@ static bool should_stop_waiting(void)
 }
 
 /**
+ * @brief Do the next step of an update, and look for new firmware on GitHub.
+ */
+static void update_firmware(bool has_server)
+{
+    sync_firmware_run(has_server);
+    sync_new_firmware_run();
+}
+
+/**
  * @brief Do everything with the server once, and wait there for something new.
  *
  * @return Seconds until the next step
@@ -70,13 +79,14 @@ static int sync_with_server(void)
     if (!sync_poll_run())
     {
         sync_send_give_up("The stick can't reach the server.");
+        update_firmware(false);
         return sync_poll_get_interval_s();
     }
 
-    sync_firmware_run();
     sync_own_files_send();
     sync_about_send();
-    sync_new_firmware_run();
+    firmware_update_confirm(); // the server answered, so the new firmware works
+    update_firmware(true);
 
     if (sync_send_run())
     {
@@ -126,7 +136,11 @@ static int run_alone(void)
     sync_clock_start();
     sync_send_give_up("Connect the stick to a server first.");
     firmware_update_confirm(); // the drive and the Wi-Fi work, so the new firmware is fine
-    return WAIT_NOT_PAIRED_S;
+    update_firmware(false);
+
+    // New firmware starts when the machine is quiet, so look at that more often.
+    bool is_ready = firmware_update_get_state() == FIRMWARE_UPDATE_READY;
+    return is_ready ? WAIT_SHORT_S : WAIT_NOT_PAIRED_S;
 }
 
 /**
