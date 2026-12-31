@@ -49,11 +49,12 @@ You can update a stick in the dashboard.
 Open `http://netstick-xxxx.local` on a phone or computer in the same network. The first time, press the button on the stick within a minute. You only do this once on each phone or computer. Without it, everyone on your network could change the files. If you open the page from the dashboard, you don't have to press the button.
 
 - You see all files on the stick, with a preview. For embroidery designs you can play the sewing. Pictures, sound, video, PDF files, web pages and text files have previews too, if your browser can show them.
-- You can upload, rename, move and delete your own files. Files from the server can only be changed in the dashboard.
-- You can put your own files on the server, one file or a whole folder at a time. Keep the page open if you send more than one file. After that they are files from the server.
+- You can upload, rename, move and delete your own files. Files that are synced with the server can only be changed in the dashboard. **Open on Server** in the preview opens the file there.
+- You can put your own files on the server, one file or a whole folder at a time. Keep the page open if you send more than one file. After that they are synced with the server.
 - A change waits 6 seconds, so you can undo it. If the machine is using the drive, it waits until the machine is done. Keep the page open until then.
 - After a change, the drive disconnects from the machine and connects again.
 - On a stick with a screen, you choose the direction of the screen, the pages and their time under **Settings**. A preview next to it shows how the screen looks.
+- The button at the top right switches between light and dark mode. The browser remembers your choice.
 - You can change the Wi-Fi network and the server under **Settings**. You can also give the stick another name for its address there, like `http://sewing-room.local`.
 
 ## How it works
@@ -131,7 +132,7 @@ The first build downloads [esbuild](https://esbuild.github.io). It puts the scri
 ## Release
 
 1. Raise `PROJECT_VER` in `CMakeLists.txt`, and write what is new in `CHANGELOG.md`.
-2. Merge this to `main`. GitHub then makes the release by itself, in about 5 minutes. You can follow it under [Release firmware](https://github.com/MJLHThomassen/NetStick/actions/workflows/release-firmware.yml).
+2. Merge this to `main`. GitHub then makes the release by itself, in about 5 minutes. You can follow it under [Firmware](https://github.com/MJLHThomassen/NetStick/actions/workflows/firmware.yml). It uses the files that this workflow just built.
 
 A merge that doesn't raise the version doesn't make a release. If a release failed, open the same page and choose **Run workflow**.
 

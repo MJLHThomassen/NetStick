@@ -4,6 +4,10 @@ The dashboard shows these lines when a new version is ready. Write them for peop
 
 ## 0.9.5
 
+- The page of the stick has a button for light and dark mode
+- The preview of a file always uses the full height, and has buttons to rename, move and delete the file
+- "Open on Server" opens the file in the dashboard
+- Every file in the list has a download button
 - The screen shows the download of new firmware, and when it waits until the drive is not used
 
 ## 0.9.4
