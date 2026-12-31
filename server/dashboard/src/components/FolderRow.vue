@@ -4,7 +4,9 @@ import type { Folder } from "../../../src/types.ts";
 import { useDraggable, useDropTarget } from "../lib/dragging.ts";
 import { count } from "../lib/format.ts";
 import { pageOf, tree } from "../store.ts";
+import { usesStickMenu } from "../lib/stick-menu.ts";
 import ItemIcon from "./ItemIcon.vue";
+import StickNames from "./StickNames.vue";
 import StickToggles from "./StickToggles.vue";
 
 const props = defineProps<{ folder: Folder }>();
@@ -21,7 +23,7 @@ const { isTarget } = drop;
       <ItemIcon />
       <span class="label">
         <span class="name strong" :title="folder.name">{{ folder.name }}</span>
-        <span class="small muted">{{ count(inside, "item") }}</span>
+        <span class="name small muted">{{ count(inside, "item") }}<template v-if="usesStickMenu"> · <StickNames :place="{ kind: 'folder', id: folder.id }" /></template></span>
       </span>
     </a>
     <StickToggles :place="{ kind: 'folder', id: folder.id }" :name="folder.name" />
@@ -37,7 +39,6 @@ const { isTarget } = drop;
 .folder .toggles { justify-content: flex-end; max-width: 65%; }
 
 @media (max-width: 560px) {
-  .folder { flex-direction: column; align-items: stretch; }
-  .folder .toggles { justify-content: flex-start; max-width: none; }
+  .folder { padding-right: 4px; }
 }
 </style>

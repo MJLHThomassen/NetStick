@@ -18,4 +18,10 @@ const used = computed(() => 1 - props.storage.freeBytes / props.storage.totalByt
 
 <style>
 .server-space { display: grid; gap: var(--space-1); flex: 1 1 260px; max-width: 420px; }
+
+@media (max-width: 560px) {
+  .server-space { max-width: none; }
+  .server-space .bar { height: 6px; }
+  .server-space .muted { display: none; }
+}
 </style>

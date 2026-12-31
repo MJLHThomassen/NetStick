@@ -3,6 +3,7 @@
 import { onMounted, shallowRef, useTemplateRef, watch } from "vue";
 import { mediaOf } from "../../../src/media-types.ts";
 import { canDraw, openPreview, openText, type Preview, type Source, viewUrl } from "../lib/previews.ts";
+import StitchCanvas from "./StitchCanvas.vue";
 import StitchPlayer from "./StitchPlayer.vue";
 
 const props = defineProps<{ source: Source }>();
@@ -38,8 +39,7 @@ onMounted(async () => {
 });
 /** Number of stitches to show. */
 const sewn = shallowRef(0);
-const draw = () => drawing.value?.draw(canvas.value!, drawing.value.stitches && sewn.value);
-watch([canvas, sewn], () => canvas.value && draw(), { flush: "post" });
+watch(canvas, () => canvas.value && drawing.value!.draw(canvas.value), { flush: "post" });
 
 function showSize(event: Event) {
   const { naturalWidth, naturalHeight } = event.target as HTMLImageElement;
@@ -57,6 +57,7 @@ function showSize(event: Event) {
     <div><a class="button" :href="url" target="_blank">Open in a new tab</a></div>
   </template>
   <iframe v-else-if="kind === 'page'" class="preview light" sandbox="" :src="url" :title="`Preview of ${source.name}`"></iframe>
+  <StitchCanvas v-else-if="drawing?.stitches" :drawing="drawing" :sewn="sewn" :label="`Preview of ${source.name}`" />
   <div v-else-if="drawing" class="preview light">
     <canvas ref="canvas" width="1000" height="750" role="img" :aria-label="`Preview of ${source.name}`"></canvas>
   </div>
@@ -72,7 +73,7 @@ function showSize(event: Event) {
 </template>
 
 <style>
-.preview { width: 100%; background: var(--soft); }
+.preview { position: relative; width: 100%; background: var(--soft); }
 .preview.light { border: 1px solid var(--border); background: #fff; } /* previews need a light background */
 .preview.none { padding: var(--space-5) var(--space-4); text-align: center; }
 .preview img, .preview canvas { display: block; max-width: 100%; margin: 0 auto; object-fit: contain; }

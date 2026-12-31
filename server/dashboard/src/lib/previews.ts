@@ -14,9 +14,20 @@ export interface Source {
   url: string;
 }
 
+/** How to draw an embroidery design. Pictures ignore this. */
+export interface DrawOptions {
+  /** Number of stitches to draw, in the order the machine sews them. */
+  stitches?: number;
+  /** Draw a + at the last stitch, if the design is not finished. */
+  showNeedle?: boolean;
+  zoom?: number;
+  /** How far the design is moved, in pixels of the canvas. */
+  x?: number;
+  y?: number;
+}
+
 export interface Preview {
-  /** Draw the preview. A design can stop after a number of stitches. */
-  draw: (canvas: HTMLCanvasElement, stitches?: number) => void;
+  draw: (canvas: HTMLCanvasElement, options?: DrawOptions) => void;
   /** Number of stitches, for a design that can be played. */
   stitches?: number;
   facts?: [label: string, value: string][];

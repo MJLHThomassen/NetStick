@@ -48,9 +48,7 @@ async function savePassword() {
 .account { padding: 6px 10px; }
 .account[aria-expanded=true] { background: var(--soft); }
 @media (max-width: 560px) {
-  .account { padding: 6px; gap: 4px; }
-}
-@media (max-width: 360px) {
-  .account span { display: none; }
+  .account { width: var(--control-size); padding: 6px; }
+  .account span, .account svg:last-child { display: none; }
 }
 </style>

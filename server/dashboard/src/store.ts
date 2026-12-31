@@ -41,7 +41,7 @@ export const page = computed(() => {
   const [name, text] = state.hash.slice(1).split("/");
   const id = Number(text);
   if (name === "sticks") return { name, stick: sticks.value.find((stick) => stick.id === id), folder: undefined } as const;
-  if (name === "deleted") return { name, stick: undefined, folder: undefined } as const;
+  if (name === "deleted" || name === "changelog") return { name, stick: undefined, folder: undefined } as const;
   return { name: "library", stick: undefined, folder: tree.value.folder(id) } as const;
 });
 

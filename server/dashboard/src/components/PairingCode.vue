@@ -25,8 +25,9 @@ const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
     </div>
     <MockStick v-if="!stick.board || isMock(stick)" :stick="stick" :code="code" />
   </div>
-  <div v-else-if="!stick.paired">
-    <button type="button" :aria-label="`Get pairing code for ${stick.name}`" @click="act(() => newPairCode(stick))">Get pairing code</button>
+  <div v-else-if="!stick.paired" class="stack">
+    <p v-if="stick.lastSeenAt">This stick was disconnected on its own page. Its files are still on it. Pair it again to sync them.</p>
+    <button type="button" :aria-label="`Get pairing code for ${stick.name}`" @click="act(() => newPairCode(stick))">{{ stick.lastSeenAt ? "Pair again" : "Get pairing code" }}</button>
   </div>
 </template>
 
