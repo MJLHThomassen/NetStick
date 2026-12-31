@@ -16,7 +16,20 @@ interface State {
   etag: string | null;
   /** SHA-256 per path of the files from the server. Other files on the drive belong to the user. */
   files: Record<string, string>;
+  settings: Settings;
 }
+
+/** What the user can change on the stick. */
+interface Settings {
+  name: string;
+  hostname: string;
+  screen: { turn: number; seconds: number; hidden: string[] };
+}
+
+type Task = { id: string } & ({ type: "send-file"; path: string } | ({ type: "settings" } & Partial<Settings>));
+
+const HOSTNAME = "netstick-sim";
+const newSettings = (): Settings => ({ name: "", hostname: HOSTNAME, screen: { turn: 0, seconds: 5, hidden: [] } });
 
 const FIRMWARE = "simulator";
 const digest = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
@@ -39,7 +52,12 @@ export class SimStick {
     mkdirSync(this.drive, { recursive: true });
     this.#state = existsSync(this.#statePath)
       ? (JSON.parse(readFileSync(this.#statePath, "utf8")) as State)
-      : { token: "", etag: null, files: {} };
+      : { token: "", etag: null, files: {}, settings: newSettings() };
+    this.#state.settings ??= newSettings();
+  }
+
+  get settings(): Settings {
+    return this.#state.settings;
   }
 
   get paired(): boolean {
@@ -67,7 +85,7 @@ export class SimStick {
     });
     const answer = (await response.json()) as { token: string; name: string; error?: string };
     if (!response.ok) throw new Error(answer.error);
-    this.#state = { ...this.#state, token: answer.token, etag: null };
+    this.#state = { ...this.#state, token: answer.token, etag: null, settings: { ...this.#state.settings, name: answer.name } };
     this.#save();
     this.#sentOwnFiles = "";
     return answer.name;
@@ -196,6 +214,57 @@ export class SimStick {
     if (response.ok) this.#sentOwnFiles = text;
   }
 
+  /** Tell the server which settings the stick has. */
+  async sendSettings(): Promise<void> {
+    await this.#fetch("/api/device/settings", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...this.#state.settings, ip: "127.0.0.1" }),
+    });
+  }
+
+  /**
+   * Ask the server what to do, and do it.
+   * @returns The number of tasks. With 0, it is time to sync.
+   */
+  async doTasks(waitSeconds: number): Promise<number> {
+    const response = await this.#fetch(`/api/device/tasks?wait=${waitSeconds}`);
+    if (response.status === 204) return 0;
+    if (!response.ok) throw new Error(`The server answered ${response.status}`);
+    const { tasks } = (await response.json()) as { tasks: Task[] };
+    for (const task of tasks) await this.#do(task);
+    return tasks.length;
+  }
+
+  async #do(task: Task): Promise<void> {
+    if (task.type === "send-file") {
+      const full = join(this.drive, task.path);
+      if (existsSync(full)) return this.#answer(task, "application/octet-stream", new Uint8Array(readFileSync(full)));
+      return this.#answer(task, "application/json", JSON.stringify({ error: "This file isn't on the stick anymore." }));
+    }
+    const { name, hostname, screen } = task;
+    const { settings } = this.#state;
+    if (name !== undefined) settings.name = name;
+    if (hostname !== undefined) settings.hostname = hostname || HOSTNAME;
+    if (screen !== undefined) settings.screen = screen;
+    this.#save();
+    await this.#answer(task, "application/json", "{}");
+    await this.sendSettings();
+  }
+
+  async #answer(task: Task, type: string, body: string | Uint8Array<ArrayBuffer>): Promise<void> {
+    await this.#fetch(`/api/device/tasks/${task.id}`, { method: "POST", headers: { "content-type": type }, body });
+  }
+
+  /** Put a file that is only on the stick on the server. */
+  putOnServer(path: string, replace = false): Promise<Response> {
+    return this.#fetch(`/api/device/files?path=${encodeURIComponent(path)}${replace ? "&replace=1" : ""}`, {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream" },
+      body: new Uint8Array(readFileSync(join(this.drive, path))),
+    });
+  }
+
   async #report(revision: string | null, error: string | null): Promise<void> {
     const response = await this.#fetch("/api/device/status", {
       method: "POST",
@@ -225,15 +294,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(2);
   }
   console.log(`Files go to ${stick.drive}`);
+  await stick.sendSettings();
   for (;;) {
+    let failed = false;
     try {
       const result = await stick.sync();
       if (result) console.log(`Synced: ${result.added.length} added, ${result.removed.length} removed`);
     } catch (error) {
       console.error(`Sync failed: ${error instanceof Error ? error.message : error}`);
       if (once) process.exit(1);
+      failed = true;
     }
     if (once) break;
-    await new Promise((resolve) => setTimeout(resolve, stick.pollSeconds * 1000));
+    try {
+      while (await stick.doTasks(25));
+    } catch {
+      failed = true;
+    }
+    if (failed) await new Promise((resolve) => setTimeout(resolve, 5000));
   }
 }

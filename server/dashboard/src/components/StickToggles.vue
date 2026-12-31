@@ -2,8 +2,8 @@
 // A button for each stick, to put a file, a folder or the root on that stick.
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
-import { placeOnStick } from "../lib/selection.ts";
-import type { Place } from "../lib/tree.ts";
+import { placeOnStick } from "../../../src/selection.ts";
+import type { Place } from "../../../src/tree.ts";
 import { assign, sticks, tree } from "../store.ts";
 
 const props = defineProps<{ place: Place; name: string }>();

@@ -1,9 +1,9 @@
 // The state of the dashboard, and the functions that change it.
 import { computed, reactive, readonly, shallowRef } from "vue";
-import type { Folder, LibraryFile, Selection, ServerStorage, Stick } from "../../src/types.ts";
+import type { Folder, LibraryFile, Selection, ServerStorage, Stick, StickSettings } from "../../src/types.ts";
 import { messageOf } from "./lib/format.ts";
-import { toggle } from "./lib/selection.ts";
-import { type Item, type Kind, type Place, Tree } from "./lib/tree.ts";
+import { toggle } from "../../src/selection.ts";
+import { type Item, type Kind, type Place, Tree } from "../../src/tree.ts";
 
 const state = reactive({
   /** Null until we know it. */
@@ -75,6 +75,16 @@ export function hideToast(): void {
 
 // Server
 
+/** An error from the server, with a message for the user. */
+export class ApiError extends Error {
+  /** True if there is another file with this name, and you can replace it. */
+  readonly canReplace: boolean;
+  constructor(message: string, canReplace: boolean) {
+    super(message);
+    this.canReplace = canReplace;
+  }
+}
+
 /** Send a request to the server. Throws an error with a message for the user if it fails. */
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -89,7 +99,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   }
   const answer = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.status === 401 && path !== "/api/login") state.signedIn = false;
-  if (!response.ok) throw new Error(answer?.error ?? `The server answered ${response.status}.`);
+  if (!response.ok) throw new ApiError(answer?.error ?? `The server answered ${response.status}.`, answer?.canReplace === true);
   return answer as T;
 }
 
@@ -200,6 +210,12 @@ export function updateStick(stick: Stick, change: Partial<Pick<Stick, "name" | "
   const patch = (values: object) => api("PATCH", `/api/sticks/${stick.id}`, values);
   const old = Object.fromEntries(Object.keys(change).map((key) => [key, stick[key as keyof typeof change]]));
   return act(() => patch(change), done, done ? () => patch(old) : undefined);
+}
+
+/** Change a setting on the stick itself. This waits until the stick has it. */
+export function changeDevice(stick: Stick, change: Omit<StickSettings, "name">, done: string): Promise<boolean> {
+  showToast("Sending this to the stick…");
+  return act(() => api("PATCH", `/api/sticks/${stick.id}/device`, change), done);
 }
 
 /** Put one item on a stick, or take it off. */

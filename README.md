@@ -24,7 +24,8 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 - Drag files and folders to move them.
 - Undo a delete. Deleted files are kept for 30 days in "Recently deleted".
 - Changes to your files are synced to the sticks automatically.
-- See which other files are on a stick, that NetStick didn't put there.
+- See which other files are on a stick, open them, and put them on the server with one click.
+- Change the name, address and screen of a stick from the dashboard.
 - Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
 
 ## Install

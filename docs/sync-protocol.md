@@ -76,3 +76,59 @@ The dashboard also shows the files on the stick that NetStick didn't put there. 
 - Send the list after starting, after pairing, and after each sync if it changed. Also send it if the sync failed.
 
 The response is `204`. If the list is incomplete or the connection is lost, the server keeps the old list. You get a `400` for an incomplete list. An older server answers `404`, which you can ignore.
+
+## 6. Send the settings of the stick: `POST /api/device/settings`
+
+People can change these settings on the dashboard too:
+
+```json
+{"name": "Sewing room", "ip": "192.168.1.23", "hostname": "netstick-1a2b", "screen": {"turn": 90, "seconds": 5, "hidden": ["file"]}}
+```
+
+- Send this after starting, after pairing, after a change, and when the IP address changes.
+- `name` is the name that the stick has now. If the dashboard has another name, the server sends it as a task.
+- `hostname` is without `.local`.
+- `screen` is `null` if the stick has no screen. `turn` is 0, 90, 180 or 270. `seconds` is 3 to 60. The pages for `hidden` are `links`, `wifi`, `server`, `space`, `file`, `open` and `name`.
+
+The response is `204`. An older server answers `404`, also to the requests below.
+
+## 7. Wait for tasks: `GET /api/device/tasks?wait=25`
+
+Use this instead of sleeping between two syncs. The server answers right away if there is something to do:
+
+```json
+{"tasks": [
+  {"id": "5f0c9b1d2a3e4f60", "type": "send-file", "path": "Flowers/old rose.pes"},
+  {"id": "60a1b2c3d4e5f607", "type": "settings", "name": "Attic", "hostname": "attic", "screen": {"turn": 0, "seconds": 5, "hidden": []}}
+]}
+```
+
+- You get at most 8 tasks. You get a task again until you answer it, so ask again after you did them.
+- `settings` only has the settings that have to change. An empty `hostname` means the standard name.
+- Otherwise you get a `204` after `wait` seconds, with a maximum of 25. You get it earlier if something changed for this stick. The server waits until nothing changed for 3 seconds, because each update disconnects the USB drive. After a `204`, get the file list.
+
+### Answer a task: `POST /api/device/tasks/<id>`
+
+| Task | Body |
+| --- | --- |
+| `send-file` | The file, as `application/octet-stream` with a `Content-Length` |
+| `settings` | `{}`. Send this before you restart |
+| It didn't work | `{"error": "Message for the user"}` |
+
+If the file changes while you send it, answer with an error. If you lose the connection, the task stays, so you can try again. Only send files that are in the list of own files. The response is `204`, or `404` if the server doesn't need it anymore.
+
+The server gives up if it hears nothing from the stick for 45 seconds.
+
+## 8. Put an own file on the server: `POST /api/device/files?path=<path>`
+
+Send the file as `application/octet-stream` with a `Content-Length`. The server puts it in the library, makes the folders, and chooses the file for this stick. At the next sync it is in the file list, with the SHA-256 of the file that you already have. Then it is a synced file.
+
+If the stick has a folder on the dashboard, like `EMB/Embf`, and the file is not in it, the file is only added to the library.
+
+| Status | Meaning |
+| --- | --- |
+| `204` | It worked. Also if the same file was already there |
+| `400` | This path can't be synced |
+| `409` | There is something else with this name. With `"canReplace": true` you can ask the user, and send the file again with `&replace=1` |
+| `413` | The file is too large |
+| `507` | The server is full |
