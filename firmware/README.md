@@ -110,6 +110,8 @@ docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.
 
 The result is `build-t_dongle_s3/netstick-t_dongle_s3.bin`.
 
+The first build downloads [esbuild](https://esbuild.github.io). It puts the scripts of the web page in one small file. The files in `components/web_page/page/` stay readable.
+
 ## Files
 
 Every part of the stick is a folder in `components/`. The files in its `include/` folder show what the part can do, so start reading there. `main/main.c` starts all parts.

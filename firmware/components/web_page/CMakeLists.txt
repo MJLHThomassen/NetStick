@@ -35,24 +35,31 @@ idf_component_register(
         usb_drive
 
     EMBED_FILES
-        "page/index.html"
-        "page/style.css"
-        "page/api.js"
-        "page/app.js"
-        "page/cards.js"
-        "page/changes.js"
-        "page/designs.js"
-        "page/dom.js"
-        "page/files.js"
-        "page/icons.js"
-        "page/preview.js"
-        "page/restart.js"
-        "page/screen.js"
-        "page/screen-preview.js"
-        "page/settings.js"
-        "page/setup.js"
-        "page/tree.js"
         "page/fonts/barlow-condensed-bold.woff2"
         "page/fonts/barlow-regular.woff2"
         "page/fonts/barlow-semibold.woff2"
 )
+
+# ---- Make the page smaller, and put it in the firmware
+
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    include(esbuild.cmake)
+
+    file(GLOB PAGE_FILES CONFIGURE_DEPENDS page/*.html page/*.css page/*.js)
+    set(PAGE_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/page)
+    set(SMALL_FILES ${PAGE_FOLDER}/index.html.gz ${PAGE_FOLDER}/style.css.gz ${PAGE_FOLDER}/app.js.gz)
+    idf_build_get_property(python PYTHON)
+
+    add_custom_command(
+        OUTPUT ${SMALL_FILES}
+        COMMAND
+            ${python} ${COMPONENT_DIR}/make_page.py ${ESBUILD} ${COMPONENT_DIR}/page ${PAGE_FOLDER}
+        DEPENDS make_page.py ${PAGE_FILES}
+        VERBATIM
+    )
+    add_custom_target(web_page_files DEPENDS ${SMALL_FILES})
+
+    foreach(SMALL_FILE ${SMALL_FILES})
+        target_add_binary_data(${COMPONENT_LIB} ${SMALL_FILE} BINARY DEPENDS web_page_files)
+    endforeach()
+endif()
