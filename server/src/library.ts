@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createWriteStream, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { createWriteStream, mkdirSync, readdirSync, renameSync, rmSync, statfsSync } from "node:fs";
 import { open, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -8,7 +8,7 @@ import { pipeline } from "node:stream/promises";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { cleanName, nameKey, numberedName } from "./names.ts";
-import type { Folder, LibraryFile, TrashItem } from "./types.ts";
+import type { Folder, LibraryFile, ServerStorage, TrashItem } from "./types.ts";
 
 const FILE_COLUMNS = 'id, folder_id AS "folderId", name, size, sha256, updated_at AS "updatedAt"';
 const FOLDER_COLUMNS = 'id, parent_id AS "parentId", name';
@@ -50,6 +50,18 @@ export class Library {
     const row = this.#db.prepare(`SELECT ${FILE_COLUMNS} FROM files WHERE id = ? AND trash_id IS NULL`).get(id);
     if (!row) throw new HttpError(404, "This file doesn't exist anymore.");
     return row as unknown as LibraryFile;
+  }
+
+  /** Get the storage space of the server. */
+  storage(): ServerStorage {
+    const disk = statfsSync(this.#blobDir);
+    // Files with the same contents are stored once. Deleted files count until they are deleted for good.
+    const row = this.#db.prepare("SELECT ifnull(sum(size), 0) AS bytes FROM (SELECT DISTINCT sha256, size FROM files)").get()!;
+    return { totalBytes: disk.blocks * disk.bsize, freeBytes: disk.bavail * disk.bsize, fileBytes: Number(row.bytes) };
+  }
+
+  trashCount(): number {
+    return Number(this.#db.prepare("SELECT count(*) AS count FROM trash").get()!.count);
   }
 
   blobPath(sha256: string): string {
@@ -226,6 +238,9 @@ export class Library {
       });
       if (old) this.#dropBlobIfUnused(old.sha256);
       return this.file(id);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOSPC") throw new HttpError(507, "The server is full.");
+      throw error;
     } finally {
       await rm(temp, { force: true });
     }

@@ -570,6 +570,49 @@ test("leave files and folders out of the mirror", async () => {
   assert.equal((await s.call("PATCH", `/api/sticks/${id}`, { mirror: false })).json.fileCount, 0);
 });
 
+test("send a part of a file, and only let the browser open safe types", async () => {
+  const s = await startServer();
+  const ids: Record<string, number> = {};
+  for (const name of ["song.mp3", "page.html", "drawing.svg", "guide.pdf", "empty.txt"]) {
+    ids[name] = (await s.upload(name, name === "empty.txt" ? "" : "0123456789")).json.id;
+  }
+  const get = (name: string, range?: string, view = "?view") =>
+    s.call("GET", `/api/files/${ids[name]}/content${view}`, undefined, range ? { range } : {});
+  const part = async (range: string) => {
+    const { status, text, headers } = await get("song.mp3", range);
+    return [status, text, headers.get("content-range")];
+  };
+  assert.deepEqual(await part("bytes=2-4"), [206, "234", "bytes 2-4/10"]);
+  assert.deepEqual(await part("bytes=7-"), [206, "789", "bytes 7-9/10"]);
+  assert.deepEqual(await part("bytes=-2"), [206, "89", "bytes 8-9/10"]);
+  assert.deepEqual(await part("bytes=5-99"), [206, "56789", "bytes 5-9/10"]);
+  assert.equal((await part("bytes=10-"))[0], 416);
+  assert.equal((await get("empty.txt")).status, 200);
+
+  const song = (await get("song.mp3")).headers;
+  assert.equal(song.get("content-type"), "audio/mpeg");
+  assert.match(song.get("content-disposition")!, /^inline/);
+  assert.match((await get("guide.pdf")).headers.get("content-security-policy")!, /default-src 'none'.*frame-ancestors 'self'/);
+  assert.match((await get("drawing.svg")).headers.get("content-security-policy")!, /default-src 'none'/, "no scripts");
+  for (const headers of [(await get("page.html")).headers, (await get("song.mp3", undefined, "")).headers]) {
+    assert.equal(headers.get("content-type"), "application/octet-stream");
+    assert.match(headers.get("content-disposition")!, /^attachment/);
+    assert.match(headers.get("content-security-policy")!, /frame-ancestors 'none'/);
+  }
+});
+
+test("show the storage space of the server", async () => {
+  const s = await startServer();
+  await s.upload("a.txt", "12345");
+  const copy = (await s.upload("b.txt", "12345")).json.id;
+  await s.upload("c.txt", "123");
+  await s.call("DELETE", `/api/files/${copy}`);
+  const { storage, trashCount } = (await s.call("GET", "/api/library")).json;
+  assert.equal(storage.fileBytes, 8, "the same contents count once");
+  assert.ok(storage.totalBytes > storage.freeBytes && storage.freeBytes > 0);
+  assert.equal(trashCount, 1);
+});
+
 test("show the progress of a sync", async () => {
   const s = await startServer();
   await s.upload("a.pes", "a".repeat(1000));
@@ -584,15 +627,20 @@ test("show the progress of a sync", async () => {
       body: body ? JSON.stringify(body) : undefined,
     });
   const progress = async () => (await s.call("GET", "/api/sticks")).json[0].progress;
+  // The server counts a file as done just after the last byte is sent, so wait for it.
+  const progressAfter = async (filesDone: number) => {
+    for (let i = 0; i < 100 && (await progress())?.filesDone !== filesDone; i++) await new Promise((done) => setTimeout(done, 10));
+    return progress();
+  };
   assert.equal(await progress(), null);
   const [, a, b] = (await (await device("manifest")).text()).trim().split("\n").map((line) => JSON.parse(line));
 
   assert.equal((await device("progress", { files: 2, bytes: 1500 })).status, 204);
   assert.deepEqual(await progress(), { files: 2, bytes: 1500, filesDone: 0, bytesDone: 0, path: null });
   await (await device(`files/${a.sha256}`)).text();
-  assert.deepEqual(await progress(), { files: 2, bytes: 1500, filesDone: 1, bytesDone: 1000, path: "a.pes" });
+  assert.deepEqual(await progressAfter(1), { files: 2, bytes: 1500, filesDone: 1, bytesDone: 1000, path: "a.pes" });
   await (await device(`files/${b.sha256}`, undefined, { range: "bytes=100-" })).text();
-  assert.deepEqual(await progress(), { files: 2, bytes: 1500, filesDone: 2, bytesDone: 1500, path: "b.pes" });
+  assert.deepEqual(await progressAfter(2), { files: 2, bytes: 1500, filesDone: 2, bytesDone: 1500, path: "b.pes" });
   await (await device(`files/${a.sha256}`)).text();
   assert.equal((await progress()).bytesDone, 1500, "a second download of the same file isn't counted twice");
   await device("status", { revision: null, error: "Full" });
@@ -608,5 +656,5 @@ test("show the progress of a sync", async () => {
 
   // Sticks with older firmware don't send the totals.
   await (await device(`files/${a.sha256}`)).text();
-  assert.deepEqual(await progress(), { files: null, bytes: null, filesDone: 1, bytesDone: 1000, path: "a.pes" });
+  assert.deepEqual(await progressAfter(1), { files: null, bytes: null, filesDone: 1, bytesDone: 1000, path: "a.pes" });
 });

@@ -16,11 +16,13 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 ## Features
 
 - Upload any type of file and organise them in folders.
-- See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. Images and text files have previews too.
+- See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. You can also open pictures, text, audio, video and PDF files.
+- Show your files as a list, icons or large pictures.
+- See how much storage space the server has left.
 - Use several sticks. Choose the files and folders for each stick, or mirror the whole server to it and leave out what you don't need.
 - See how far a stick is with syncing.
 - Drag files and folders to move them.
-- Undo a delete. Deleted files are kept for 30 days.
+- Undo a delete. Deleted files are kept for 30 days in "Recently deleted".
 - Changes to your files are synced to the sticks automatically.
 - See which other files are on a stick, that NetStick didn't put there.
 - Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.

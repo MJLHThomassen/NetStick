@@ -9,6 +9,7 @@ import type { Config } from "./config.ts";
 import { openDatabase } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { Library } from "./library.ts";
+import { sendFile } from "./send-file.ts";
 import { Sticks } from "./sticks.ts";
 import type { OwnFile, Selection } from "./types.ts";
 
@@ -114,6 +115,7 @@ export async function buildApp(
   app.addHook("onSend", async (_request, reply) => {
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
+    if (reply.hasHeader("Content-Security-Policy")) return;
     reply.header(
       "Content-Security-Policy",
       "default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
@@ -143,12 +145,6 @@ export async function buildApp(
   app.get("/api/health", async () => ({ ok: true }));
 
   // Dashboard
-
-  const sendFile = (reply: FastifyReply, sha256: string, size: number) =>
-    reply
-      .header("Content-Length", size)
-      .type("application/octet-stream")
-      .send(createReadStream(library.blobPath(sha256)));
 
   await app.register(async (web) => {
     // Other websites can't send this header, so this prevents cross-site requests (CSRF).
@@ -221,6 +217,8 @@ export async function buildApp(
         folders: library.folders(),
         files: library.files(),
         maxUploadBytes: config.maxUploadBytes,
+        storage: library.storage(),
+        trashCount: library.trashCount(),
       }));
 
       signedIn.post("/api/folders", async (request, reply) => {
@@ -259,9 +257,7 @@ export async function buildApp(
       );
       signedIn.get<{ Params: { id: string } }>("/api/files/:id/content", async (request, reply) => {
         const file = library.file(idFrom(request.params.id));
-        reply.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
-        reply.header("Cache-Control", "private, no-cache");
-        return sendFile(reply, file.sha256, file.size);
+        return sendFile(request, reply, { name: file.name, size: file.size, path: library.blobPath(file.sha256) });
       });
       signedIn.patch<{ Params: { id: string } }>("/api/files/:id", async (request) => {
         const { name, folderId } = body(request);

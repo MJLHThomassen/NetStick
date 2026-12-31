@@ -24,7 +24,7 @@ const { isTarget } = drop;
         <span class="small muted">{{ count(inside, "item") }}</span>
       </span>
     </a>
-    <StickToggles :folder="folder" />
+    <StickToggles :place="{ kind: 'folder', id: folder.id }" :name="folder.name" />
   </div>
 </template>
 
