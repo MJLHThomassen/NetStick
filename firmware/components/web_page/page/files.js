@@ -1,7 +1,7 @@
 // The page with all files on the stick.
 import { deletePath, getFiles, makeFolder, movePath, uploadFile } from "./api.js";
 import { change, changeNow, isPending, listen, sendHeld } from "./changes.js";
-import { makeBanner, makeTiles } from "./cards.js";
+import { makeBanner, makeTiles, isAlone } from "./cards.js";
 import { formatSize, h, iconButton, toast } from "./dom.js";
 import { makeFirmwareBanner } from "./firmware.js";
 import { icon } from "./icons.js";
@@ -37,7 +37,7 @@ const filters = h("div", { class: "row", role: "group", "aria-label": "Show" });
 const page = [top, h("div", { class: "columns" }, h("section", { class: "stack files", "aria-label": "Files" }, tools, filters, list), aside)];
 
 /** @returns true if the stick is paired, so its files can go to the server */
-const hasServer = () => !["not_paired", "pairing", "removed"].includes(status.state);
+const hasServer = () => !["alone", "not_paired", "pairing", "removed"].includes(status.state);
 const canChange = () => status.storageOk && status.state !== "updating";
 
 // ---- Changes
@@ -281,7 +281,7 @@ function fileRow(file, depth) {
   const changeable = canChangeFile(file);
   const isRenaming = editing === file.path && place === "list";
   const note = isWaiting || sendText ? h("span", { class: "small waiting" }, `${formatSize(file.size)} · ${sendText || "Not saved yet"}`)
-    : h("span", { class: file.own ? "small mine" : "small" }, `${formatSize(file.size)} · ${file.own ? "Only on this stick" : "Synced with server"}`);
+    : h("span", { class: file.own ? "small mine" : "small" }, isAlone(status) ? formatSize(file.size) : `${formatSize(file.size)} · ${file.own ? "Only on this stick" : "Synced with server"}`);
   const row = h("div", { class: isOpen ? "selected" : "" }, h("div", { class: "item" }, isRenaming ? renameForm(file.path) : [
     h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, isWaiting ? h("span", { class: "thumb" }, icon("upload")) : thumbnail(file), h("span", {}, h("span", { title: file.name }, file.name), note)),
     !isWaiting && makeFileButtons(file, changeable && !phone.matches, "list"),
@@ -369,13 +369,16 @@ function drawFiles() {
 function drawTools() {
   const input = h("input", { type: "search", "aria-label": "Search files", placeholder: "Search files", value: search, oninput: () => { search = input.value; closedFolders.clear(); drawFiles(); } });
   tools.replaceChildren(input, ...(entries && canChange() ? [h("button", { type: "button", onclick: addFolder }, "New folder"), uploadButton("Upload files", "", "main")] : []));
+  filters.hidden = isAlone(status);
   filters.replaceChildren(...FILTERS.map((name) => h("button", { type: "button", class: "filter", "aria-pressed": String(filter === name), onclick: () => { filter = name; drawAll(); } }, name)));
 }
 
 /** Draw the tiles that changed. The others stay, so a link in them keeps the focus. */
 function drawTiles() {
   const isSame = (a, b) => a.className === b.className && a.textContent === b.textContent;
-  makeTiles(status).forEach((tile, i) => {
+  const next = makeTiles(status);
+  while (tiles.children.length > next.length) tiles.lastChild.remove();
+  next.forEach((tile, i) => {
     const old = tiles.children[i];
     if (!old) tiles.append(tile);
     else if (!isSame(old, tile)) old.replaceWith(tile);
@@ -430,13 +433,15 @@ let loading = false;
 /** Show the files, and get them again if something on the drive changed. */
 export async function updateFiles(view, newStatus) {
   const couldChange = status && canChange();
+  const wasAlone = status && isAlone(status);
   status = newStatus;
+  if (wasAlone !== isAlone(status)) [version, filter] = [null, FILTERS[0]]; // other files can be changed now
   if (view.firstChild !== page[0]) {
     view.replaceChildren(...page);
     drawAll();
   }
   drawTop();
-  if (couldChange !== canChange() && !editing) drawAll();
+  if ((couldChange !== canChange() || wasAlone !== isAlone(status)) && !editing) drawAll();
   if (status.filesVersion === version || loading || isPending() || !status.storageOk) return;
   loading = true;
   try {

@@ -1,6 +1,6 @@
 // Asks the user to install new firmware, and shows how far the update is.
 import { checkFirmware, getFirmware, updateFirmware } from "./api.js";
-import { banner } from "./cards.js";
+import { banner, makeVersionCard } from "./cards.js";
 import { bar, h, toast } from "./dom.js";
 import { icon } from "./icons.js";
 
@@ -82,4 +82,14 @@ export function makeFirmwareBanner(status, onchange) {
   const box = banner("is-new", `Firmware ${version} is available`, makeNotes(version), update, later);
   box.querySelector("svg").replaceWith(icon("download", 24));
   return box;
+}
+
+/** @returns A box with the new firmware and a button to install it, or null if there is none */
+export function makeUpdateCard(status, onchange) {
+  if (!getUpdateText(status)) return null;
+  const changes = notes.flatMap((note) => note.text.split("\n").map((line) => line.replace(/^- /, "")));
+  const card = makeVersionCard(status.update.version, canUpdate(status) ? "Not on your stick yet" : getUpdateText(status), changes,
+    canUpdate(status) && h("button", { type: "button", class: "main", onclick: () => startUpdate(status, onchange) }, "Update"));
+  card.classList.add("is-new");
+  return card;
 }

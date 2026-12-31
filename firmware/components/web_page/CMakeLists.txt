@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "web_page.c"
         "web_page_access.c"
+        "web_page_alone.c"
         "web_page_assets.c"
         "web_page_change.c"
         "web_page_code.c"
@@ -53,14 +54,21 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
 
     file(GLOB PAGE_FILES CONFIGURE_DEPENDS page/*.html page/*.css page/*.js)
     set(PAGE_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/page)
-    set(SMALL_FILES ${PAGE_FOLDER}/index.html.gz ${PAGE_FOLDER}/style.css.gz ${PAGE_FOLDER}/app.js.gz)
+    set(CHANGELOG ${COMPONENT_DIR}/../../CHANGELOG.md)
+    set(SMALL_FILES
+        ${PAGE_FOLDER}/index.html.gz
+        ${PAGE_FOLDER}/style.css.gz
+        ${PAGE_FOLDER}/app.js.gz
+        ${PAGE_FOLDER}/changelog.md.gz
+    )
     idf_build_get_property(python PYTHON)
 
     add_custom_command(
         OUTPUT ${SMALL_FILES}
         COMMAND
-            ${python} ${COMPONENT_DIR}/make_page.py ${ESBUILD} ${COMPONENT_DIR}/page ${PAGE_FOLDER}
-        DEPENDS make_page.py ${PAGE_FILES}
+            ${python} ${COMPONENT_DIR}/make_page.py
+            ${ESBUILD} ${COMPONENT_DIR}/page ${CHANGELOG} ${PAGE_FOLDER}
+        DEPENDS make_page.py ${PAGE_FILES} ${CHANGELOG}
         VERBATIM
     )
     add_custom_target(web_page_files DEPENDS ${SMALL_FILES})

@@ -1,15 +1,14 @@
 // The page with the settings of the stick.
-import { getKeyLink, getNetworks, reconnectDrive, saveHostname, savePairing, saveSetup, syncNow } from "./api.js";
-import { makeServerState } from "./cards.js";
+import { getKeyLink, getNetworks, reconnectDrive, saveHostname, saveName, savePairing, saveSetup, syncNow } from "./api.js";
+import { disconnect, isAlone, makeServerState } from "./cards.js";
 import { field, formatSignal, formatTime, h, toast } from "./dom.js";
-import { canUpdate, getUpdateText, startUpdate } from "./firmware.js";
 import { icon } from "./icons.js";
 import { showRestart } from "./restart.js";
 import { makeScreenPanel } from "./screen.js";
 
 const OTHER = "\n";
 let status;
-let open = ""; // the form that is open: "wifi", "server" or "hostname"
+let open = ""; // the form that is open: "wifi", "server", "disconnect", "name" or "hostname"
 
 const row = (name, value, ...more) => h("div", {}, h("dt", {}, name), h("dd", {}, value), more);
 const button = (text, onclick) => h("button", { type: "button", onclick }, text);
@@ -81,7 +80,7 @@ function wifiForm() {
   const network = networkFields();
   const password = passwordField();
   return makeForm([network.fields, password.element, h("p", { class: "small" }, `If this doesn't work, the stick opens its own network, ${status.setupName}, so you can try again.`)], async () => {
-    await saveSetup({ ssid: network.getNetwork(), pass: password.input.value, keepPairing: true });
+    await saveSetup({ ssid: network.getNetwork(), pass: password.input.value });
     open = "";
     draw();
     toast("Saved. The stick restarts and connects to the new network.");
@@ -109,6 +108,24 @@ function hostnameForm() {
   }, cancel());
 }
 
+function nameForm() {
+  const input = h("input", { maxlength: 32, value: status.name, placeholder: "For example Sewing room", autocomplete: "off" });
+  return makeForm(field("Name of the stick", input), async () => {
+    await saveName(input.value.trim());
+    open = "";
+    toast("Saved.");
+  }, cancel());
+}
+
+function disconnectForm() {
+  const done = () => { open = ""; draw(); return disconnect(); };
+  return h("div", { class: "stack" }, h("strong", {}, "Disconnect from this server?"),
+    h("ul", {}, h("li", {}, "All files stay on the stick. You can change them on this page."),
+      h("li", {}, 'The dashboard keeps this stick as "Disconnected", with its choice of files.'),
+      h("li", {}, "If you pair it again there, files that are still the same are synced again.")),
+    h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: done }, "Disconnect"), cancel()));
+}
+
 const toggle = (name) => () => { open = open === name ? "" : name; draw(); };
 
 /** Ask the stick to do something, and show a message about it. */
@@ -125,27 +142,31 @@ const page = h("div", { class: "settings" });
 let screenPanel; // made once, so a change in another form doesn't restart the preview
 const values = {}; // texts that change while the page is open
 
+function serverPanel() {
+  const form = open === "server" ? serverForm() : open === "disconnect" && disconnectForm();
+  if (isAlone(status)) return panel("server", "Server", row("State", "No Server Connected", button("Connect", toggle("server"))), form);
+  const link = h("a", { href: status.server, target: "_blank", rel: "noopener", title: "Open the server" }, status.server.replace(/^http:\/\//, ""));
+  return panel("server", "Server", [
+    row("Address", status.server ? link : "None", button("Change", toggle("server"))),
+    row("State", values.state, button("Disconnect", toggle("disconnect"))),
+    row("Last synced", values.synced, button("Sync now", ask(syncNow, "The stick asks the server for changes."))),
+  ], form);
+}
+
 function draw() {
-  const serverLink = status.server && h("a", { class: "button", href: status.server, target: "_blank", rel: "noopener" }, "Open the server");
   for (const name of ["state", "synced", "machine", "uptime", "signal"]) values[name] = h("span");
-  values.update = h("div", { class: "small" });
   page.replaceChildren(
     h("div", { class: "stack" },
       panel("wifi", "Wi-Fi", [row("Network", status.ssid, button("Change", toggle("wifi"))), row("Signal", values.signal)], open === "wifi" && wifiForm()),
-      panel("server", "Server", [
-        row("Address", status.server || "None", button("Change", toggle("server"))),
-        row("State", values.state),
-        row("Last synced", values.synced, button("Sync now", ask(syncNow, "The stick asks the server for changes."))),
-      ], open === "server" && serverForm())),
+      serverPanel()),
     panel("usb", "This stick", [
-      row("Name", status.name || "None", serverLink),
+      row("Name", status.name || "None", isAlone(status) && button("Change", toggle("name"))),
       row("Address", [status.hostname + ".local", h("br"), status.ip], button("Change", toggle("hostname"))),
       row("Drive", status.storage),
-      row("USB Host", values.machine, button("Reconnect the drive", ask(reconnectDrive, "The machine reads the drive again."))),
+      row("USB Host", values.machine, button("Reconnect", ask(reconnectDrive, "The machine reads the drive again."))),
       row("Board", status.board),
-      row("Firmware", [status.firmware, values.update], canUpdate(status) && h("button", { type: "button", class: "main", onclick: () => startUpdate(status, draw) }, "Update")),
       row("On for", values.uptime),
-    ], open === "hostname" && hostnameForm()),
+    ], open === "name" ? nameForm() : open === "hostname" && hostnameForm()),
     status.screen && (screenPanel ||= makeScreenPanel(status.screen)));
   fillValues();
 }
@@ -156,14 +177,13 @@ function fillValues() {
   values.machine.textContent = !status.machine ? "Not connected" : status.driveInUse ? "Using the drive" : "Connected";
   values.uptime.textContent = formatTime(status.uptime);
   values.signal.textContent = formatSignal(status.rssi);
-  values.update.textContent = getUpdateText(status);
 }
 
 /** Show the settings. An open form is kept. */
 export function updateSettings(view, newStatus) {
   const before = status;
   status = newStatus;
-  const changed = !before || ["server", "ssid", "name", "ip", "hostname"].some((key) => before[key] !== status[key]) || canUpdate(before) !== canUpdate(status);
+  const changed = !before || ["server", "ssid", "name", "ip", "hostname"].some((key) => before[key] !== status[key]) || isAlone(before) !== isAlone(status);
   if (view.firstChild !== page) screenPanel = null;
   if (view.firstChild !== page || (changed && !open)) draw();
   else fillValues();

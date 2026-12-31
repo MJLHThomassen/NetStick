@@ -7,7 +7,9 @@
 #include "network.h"
 #include "network_scan.h"
 #include "settings.h"
+#include "sync.h"
 #include "web_page_access.h"
+#include "web_page_alone.h"
 #include "web_page_json.h"
 #include "web_page_pairing.h"
 #include "web_page_restart.h"
@@ -27,13 +29,27 @@ static esp_err_t send_not_allowed(httpd_req_t* request)
 }
 
 /**
- * @brief Check if the user also wants to pair the stick, or only wants to change the Wi-Fi.
+ * @brief Save if the user wants a server or not.
+ *
+ * The browser sends "use" with "server" or "alone". Without it, only the Wi-Fi changes.
+ *
+ * @return NULL if it worked, or a message for the user
  */
-static bool wants_pairing(const cJSON* json)
+static const char* save_use(const cJSON* json)
 {
-    bool has_code = web_page_json_get_text(json, "code")[0] != '\0';
-    bool keeps_pairing = cJSON_IsTrue(cJSON_GetObjectItem(json, "keepPairing"));
-    return has_code || !keeps_pairing;
+    const char* use = web_page_json_get_text(json, "use");
+
+    if (strcmp(use, "server") == 0)
+    {
+        return web_page_pairing_save(json);
+    }
+
+    if (strcmp(use, "alone") == 0)
+    {
+        return sync_forget_server() ? web_page_alone_save_name(json) : "The stick can't save this.";
+    }
+
+    return NULL;
 }
 
 /**
@@ -56,13 +72,10 @@ static const char* save_setup(const cJSON* json)
         return "The Wi-Fi password is too long.";
     }
 
-    if (wants_pairing(json))
+    const char* problem = save_use(json);
+    if (problem != NULL)
     {
-        const char* problem = web_page_pairing_save(json);
-        if (problem != NULL)
-        {
-            return problem;
-        }
+        return problem;
     }
 
     if (!settings_save(SETTINGS_KEY_WIFI_NAME, name) ||

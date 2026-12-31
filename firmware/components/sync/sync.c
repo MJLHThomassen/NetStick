@@ -5,12 +5,15 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include "firmware_update.h"
 #include "network.h"
 #include "server_client.h"
 #include "settings.h"
 #include "storage.h"
 #include "sync_about.h"
+#include "sync_clock.h"
 #include "sync_conflicts.h"
+#include "sync_disconnect.h"
 #include "sync_firmware.h"
 #include "sync_new_firmware_task.h"
 #include "sync_own_files.h"
@@ -30,6 +33,17 @@
 #define WAIT_SHORT_S      1
 
 static TaskHandle_t s_task;
+
+/**
+ * @brief Show that the stick is used without a server.
+ */
+static void set_alone(void)
+{
+    if (sync_get_state() != SYNC_STATE_ALONE)
+    {
+        sync_state_set(SYNC_STATE_ALONE, "No server connected");
+    }
+}
 
 static bool is_paired(void)
 {
@@ -78,6 +92,43 @@ static int sync_with_server(void)
     return has_news ? WAIT_SHORT_S : sync_poll_get_interval_s();
 }
 
+static void set_not_paired(void)
+{
+    if (sync_get_state() != SYNC_STATE_NOT_PAIRED)
+    {
+        sync_state_set(SYNC_STATE_NOT_PAIRED, "Enter the server address and a pairing code.");
+    }
+}
+
+/**
+ * @brief Show if the stick has a server, before it is online.
+ */
+static void set_first_state(void)
+{
+    if (sync_disconnect_is_alone())
+    {
+        set_alone();
+    }
+    else if (!is_paired() && !sync_pairing_is_requested())
+    {
+        set_not_paired();
+    }
+}
+
+/**
+ * @brief Do what a stick without a server needs.
+ *
+ * @return Seconds until the next step
+ */
+static int run_alone(void)
+{
+    set_alone();
+    sync_clock_start();
+    sync_send_give_up("Connect the stick to a server first.");
+    firmware_update_confirm(); // the drive and the Wi-Fi work, so the new firmware is fine
+    return WAIT_NOT_PAIRED_S;
+}
+
 /**
  * @brief Do the next step: pair, or ask the server for changes.
  *
@@ -85,13 +136,26 @@ static int sync_with_server(void)
  */
 static int run_step(void)
 {
-    if (network_get_state() != NETWORK_STATE_ONLINE)
+    bool is_online = network_get_state() == NETWORK_STATE_ONLINE;
+
+    if (sync_disconnect_is_requested())
+    {
+        return sync_disconnect_run(is_online);
+    }
+
+    if (!is_online)
     {
         server_client_close();
         sync_send_give_up("The stick has no Wi-Fi.");
         return WAIT_OFFLINE_S;
     }
 
+    if (sync_disconnect_is_alone())
+    {
+        return run_alone();
+    }
+
+    sync_clock_stop();
     if (sync_pairing_is_requested())
     {
         return sync_pairing_run();
@@ -100,10 +164,7 @@ static int run_step(void)
     if (!is_paired())
     {
         sync_send_give_up("Pair the stick with a server first.");
-        if (sync_get_state() != SYNC_STATE_NOT_PAIRED)
-        {
-            sync_state_set(SYNC_STATE_NOT_PAIRED, "Enter the server address and a pairing code.");
-        }
+        set_not_paired();
         return WAIT_NOT_PAIRED_S;
     }
 
@@ -132,10 +193,12 @@ void sync_prepare(void)
     sync_conflicts_start();
     sync_send_prepare();
     sync_new_firmware_prepare();
+    set_first_state();
 
     if (storage_is_ok())
     {
         sync_recovery_run();
+        sync_disconnect_clean_up();
         sync_report_update_space();
         sync_report_request();
     }

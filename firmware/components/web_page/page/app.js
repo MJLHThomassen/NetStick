@@ -1,5 +1,6 @@
 // Starts the page. It asks the stick for its status every 2 seconds and shows the right screen.
 import { askAccess, getStatus } from "./api.js";
+import { updateChangelog } from "./changelog.js";
 import { h, toast } from "./dom.js";
 import { loadFirmware } from "./firmware.js";
 import { clearFiles, updateFiles } from "./files.js";
@@ -26,13 +27,25 @@ function showOnce(name, show, ...args) {
 function chooseScreen(status) {
   if (status.setup) return "setup";
   if (!status.access) return status.mayPair && status.state === "not_paired" ? "pairing" : "locked";
-  return location.hash === "#settings" ? "settings" : "files";
+  return ["#settings", "#changelog"].includes(location.hash) ? location.hash.slice(1) : "files";
+}
+
+/** Show the version in the top bar. It is purple if there is new firmware. */
+function showVersion(status, name) {
+  const link = document.getElementById("version");
+  const isNew = status.update.state !== "none";
+  link.hidden = tabs.hidden;
+  link.textContent = status.firmware;
+  link.title = `Version ${status.firmware}, ` + (isNew ? "there is a newer version" : "see what's new");
+  link.className = isNew ? "is-new" : "";
+  link.toggleAttribute("aria-current", name === "changelog");
 }
 
 async function showStatus(status) {
   const name = chooseScreen(status);
   document.title = document.getElementById("name").textContent = status.name || "NetStick";
   tabs.hidden = !status.access || status.setup;
+  showVersion(status, name);
   for (const tab of tabs.children) tab.toggleAttribute("aria-current", tab.hash === "#" + name);
   if (name === "setup") showOnce(name, showSetup, status);
   else if (name === "pairing") {
@@ -45,6 +58,7 @@ async function showStatus(status) {
   } else {
     screen = name;
     if (name === "settings") updateSettings(view, status);
+    else if (name === "changelog") await updateChangelog(view, status);
     else await updateFiles(view, status);
     await updateSends(status);
     await loadFirmware(status);

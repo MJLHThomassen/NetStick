@@ -61,6 +61,10 @@ export const getStatus = async () => (await send("/api/status")).json();
 export const getNetworks = async () => (await send("/api/networks")).json();
 export const saveSetup = (body) => post("/api/setup", body);
 export const savePairing = (body) => post("/api/pair", body);
+export const saveName = (name) => post("/api/name", { name });
+export const disconnectServer = () => post("/api/disconnect");
+/** @returns The text with what is new in every version */
+export const getChangelog = async () => (await send("/changelog.md")).text();
 export const saveHostname = (hostname) => post("/api/hostname", { hostname });
 export const saveScreen = (screen) => post("/api/screen", screen);
 /** @returns The pixels of a page of the screen, with 2 bytes for every pixel */

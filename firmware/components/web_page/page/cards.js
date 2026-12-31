@@ -1,5 +1,5 @@
 // The tiles and messages above the files.
-import { syncNow } from "./api.js";
+import { disconnectServer, syncNow } from "./api.js";
 import { progress } from "./changes.js";
 import { bar, formatSignal, formatSize, formatTime, getSignalArcs, h, toast } from "./dom.js";
 import { icon, wifiIcon } from "./icons.js";
@@ -21,7 +21,7 @@ const SERVER = {
   updating: ["is-warn", "Updating"],
   failed: ["is-bad", "Not everything copied"],
   offline: ["is-warn", "Can't be reached"],
-  removed: ["is-bad", "Doesn't know this stick"],
+  removed: ["is-bad", "Stick not recognized"],
   not_paired: ["is-new", "Not paired yet"],
 };
 
@@ -56,8 +56,11 @@ function wifiTile(status) {
   return tile(wifiIcon(getSignalArcs(status.rssi), 40), "is-good", "Wi-Fi", formatSignal(status.rssi), small(status.hostname + ".local"), small(status.ip));
 }
 
-/** @returns The four tiles at the top, in the same order as on the screen of the stick */
-export const makeTiles = (status) => [machineTile(status), wifiTile(status), serverTile(status), spaceTile(status)];
+/** @returns true if the stick is used without a server */
+export const isAlone = (status) => status.state === "alone";
+
+/** @returns The tiles at the top, in the same order as on the screen of the stick */
+export const makeTiles = (status) => [machineTile(status), wifiTile(status), !isAlone(status) && serverTile(status), spaceTile(status)].filter(Boolean);
 
 const STATE_ICONS = { "is-good": "check", "is-warn": "warning", "is-bad": "cross", "is-new": "usb" };
 
@@ -103,9 +106,20 @@ export function makeBanner(status, conflict, question) {
     h("button", { type: "button", onclick: conflict.useServer }, "Use the server's file"));
   if (status.state === "failed") return banner("is-bad", "The last update didn't work", status.message, tryAgain());
   if (status.state === "offline") return banner("is-warn", "The stick can't reach the server", "The files on the stick still work. It tries again by itself.", tryAgain());
-  if (status.state === "removed" || status.state === "not_paired") return banner(status.state === "removed" ? "is-bad" : "is-new", status.state === "removed" ? "The server doesn't know this stick anymore" : "This stick is not paired with a server",
-    "The files on the stick still work.", h("a", { class: "button", href: "#settings" }, "Pair with a server"));
+  if (status.state === "removed") return banner("is-bad", "The server did not recognize this stick.", "Was it removed by accident? Then pair it again. Without a server, all files on the stick become your own files.",
+    h("a", { class: "button", href: "#settings" }, "Pair again"), useAlone());
+  if (status.state === "not_paired") return banner("is-new", "This stick is not paired with a server", "The files on the stick still work.",
+    h("a", { class: "button", href: "#settings" }, "Pair again"), useAlone());
   return null;
 }
 
+const useAlone = () => h("button", { type: "button", onclick: disconnect }, "Use without a server");
+
+/** Disconnect the stick from its server. */
+export const disconnect = () => disconnectServer().then(() => toast("The stick disconnects from the server."), (error) => toast(error.message));
+
 const tryAgain = () => h("button", { type: "button", onclick: () => syncNow().then(() => toast("Trying again…"), (error) => toast(error.message)) }, "Try now");
+
+/** @returns A box with the changes of one version */
+export const makeVersionCard = (version, label, changes, ...more) => h("section", { class: "card panel" },
+  h("h2", {}, version, label && h("span", { class: "small" }, label)), h("ul", {}, changes.map((change) => h("li", {}, change))), more);

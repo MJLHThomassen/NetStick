@@ -9,6 +9,7 @@
 #define TYPE_HTML "text/html; charset=utf-8"
 #define TYPE_CSS  "text/css; charset=utf-8"
 #define TYPE_JS   "text/javascript; charset=utf-8"
+#define TYPE_TEXT "text/plain; charset=utf-8"
 #define TYPE_FONT "font/woff2"
 
 #define VERSION_SIZE 17
@@ -33,6 +34,8 @@ extern const char s_style_css[] asm("_binary_style_css_gz_start");
 extern const char s_style_css_end[] asm("_binary_style_css_gz_end");
 extern const char s_app_js[] asm("_binary_app_js_gz_start");
 extern const char s_app_js_end[] asm("_binary_app_js_gz_end");
+extern const char s_changelog_md[] asm("_binary_changelog_md_gz_start");
+extern const char s_changelog_md_end[] asm("_binary_changelog_md_gz_end");
 extern const char s_barlow_condensed_bold_woff2[] asm("_binary_barlow_condensed_bold_woff2_start");
 extern const char s_barlow_condensed_bold_woff2_end[] asm(
     "_binary_barlow_condensed_bold_woff2_end"
@@ -46,6 +49,7 @@ static const asset_t s_assets[] = {
     {"/", TYPE_HTML, true, s_index_html, s_index_html_end},
     {"/style.css", TYPE_CSS, true, s_style_css, s_style_css_end},
     {"/app.js", TYPE_JS, true, s_app_js, s_app_js_end},
+    {"/changelog.md", TYPE_TEXT, true, s_changelog_md, s_changelog_md_end},
     {"/fonts/barlow-condensed-bold.woff2",
      TYPE_FONT,
      false,
