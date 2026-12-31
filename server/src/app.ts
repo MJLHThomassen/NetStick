@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
 import { Readable, Transform } from "node:stream";
 import { setTimeout as wait } from "node:timers/promises";
+import { TLSSocket } from "node:tls";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
@@ -265,13 +266,17 @@ export async function buildApp(
       }
     });
 
+    /** Check if a request uses the https address of the server itself, not the one of a reverse proxy. */
+    const isOwnHttps = (request: FastifyRequest) => request.raw.socket instanceof TLSSocket;
+
+    // The http and https address of the server share the cookie. With "secure", http can't use or replace it.
     const signIn = (request: FastifyRequest, reply: FastifyReply) => {
       const session = auth.newSession();
       reply.setCookie(SESSION_COOKIE, session.token, {
         path: "/",
         httpOnly: true,
         sameSite: "strict",
-        secure: request.protocol === "https",
+        secure: request.protocol === "https" && !isOwnHttps(request),
         maxAge: session.maxAgeSeconds,
       });
       return { ok: true };
@@ -393,7 +398,10 @@ export async function buildApp(
         library.restore(idFrom(request.params.id)),
       );
 
-      signedIn.get("/api/firmware", async () => ({ cable: firmware.forCable() }));
+      signedIn.get("/api/firmware", async () => ({ cable: firmware.forCable(), httpsPort: config.publicHttpsPort || null }));
+      signedIn.get<{ Params: { board: string } }>("/api/firmware/:board", async (request, reply) =>
+        reply.type("application/octet-stream").send(await firmware.cableFile(request.params.board)),
+      );
       signedIn.get("/api/mock-stick", async (_request, reply) => {
         if (!existsSync(MOCK_STICK)) throw new HttpError(404, "The mock stick isn't built yet. Run npm run build.");
         return reply

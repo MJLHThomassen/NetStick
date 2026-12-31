@@ -84,7 +84,7 @@ export interface NewFirmware {
 /** The newest firmware, as files to install with the cable. */
 export interface CableFirmware {
   version: string;
-  files: { board: string; name: string; url: string }[];
+  files: { board: string; name: string; flashMb: number; url: string }[];
 }
 
 export interface FirmwareUpdate {

@@ -57,6 +57,14 @@ async function download(url: string): Promise<Response> {
   return response;
 }
 
+async function downloadFirmware(url: string): Promise<Buffer> {
+  try {
+    return Buffer.from(await (await download(url)).arrayBuffer());
+  } catch {
+    throw new HttpError(502, "The server can't download the firmware from GitHub. Check its internet connection and try again.");
+  }
+}
+
 /** Read firmware.json of a release. */
 function buildsFrom(json: unknown, version: string, assets: GitHubRelease["assets"]): Release["builds"] {
   const { version: fileVersion, boards } = Object(json);
@@ -156,8 +164,15 @@ export class Firmware {
   forCable(): CableFirmware | null {
     if (!this.#release) return null;
     const { version, cableFiles } = this.#release;
-    const files = Object.entries(cableFiles).map(([board, url]) => ({ board, url, name: BOARDS[board]!.name }));
+    const files = Object.entries(cableFiles).map(([board, url]) => ({ board, url, ...BOARDS[board]! }));
     return files.length ? { version, files } : null;
+  }
+
+  /** Get the file to install with the cable. Browsers can't read it from GitHub themselves. */
+  async cableFile(board: string): Promise<Buffer> {
+    const files = this.#release?.cableFiles ?? {};
+    if (!Object.hasOwn(files, board)) throw new HttpError(404, "There is no firmware for this board.");
+    return downloadFirmware(files[board]!);
   }
 
   /** Get the newest firmware for a board. Downloads it if it isn't here yet. */
@@ -177,12 +192,7 @@ export class Firmware {
   }
 
   async #download(url: string, build: Build): Promise<void> {
-    let data: Buffer;
-    try {
-      data = Buffer.from(await (await download(url)).arrayBuffer());
-    } catch {
-      throw new HttpError(502, "The server can't download the firmware from GitHub. Check its internet connection and try again.");
-    }
+    const data = await downloadFirmware(url);
     if (data.length !== build.size || createHash("sha256").update(data).digest("hex") !== build.sha256) {
       throw new HttpError(502, "The firmware arrived damaged. Try again.");
     }

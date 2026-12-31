@@ -2,6 +2,11 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.16.0
+
+- Put the newest firmware on a stick with the USB plug, right from the Sticks page. This works on a computer in Chrome, Edge and Firefox
+- The dashboard also has a secure address, on port 8443. Browsers need it to use USB
+
 ## 0.15.1
 
 - You can disconnect a mock stick from the server on its own page, and use it without a server. Download the mock stick again for this

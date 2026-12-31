@@ -1,5 +1,9 @@
 export interface Config {
   port: number;
+  /** The port for https. 0 to turn https off. */
+  httpsPort: number;
+  /** The https port that browsers use. Docker can publish it on another port. */
+  publicHttpsPort: number;
   host: string;
   dataDir: string;
   maxUploadBytes: number;
@@ -22,8 +26,11 @@ function wholeNumber(name: string, fallback: number, min: number, max: number): 
 }
 
 export function loadConfig(): Config {
+  const httpsPort = wholeNumber("NETSTICK_HTTPS_PORT", 8443, 0, 65535);
   return {
     port: wholeNumber("NETSTICK_PORT", 8080, 1, 65535),
+    httpsPort,
+    publicHttpsPort: httpsPort && wholeNumber("NETSTICK_PUBLISH_HTTPS", httpsPort, 1, 65535),
     host: process.env.NETSTICK_HOST || "0.0.0.0",
     dataDir: process.env.NETSTICK_DATA || "./data",
     maxUploadBytes: wholeNumber("NETSTICK_MAX_UPLOAD_MB", 100, 1, 4095) * 1024 * 1024,
