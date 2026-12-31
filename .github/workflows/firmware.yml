@@ -45,8 +45,7 @@ jobs:
     permissions:
       contents: write
     env:
-      # s3_zero and generic follow when their small drive is tested on real machines.
-      BOARDS: t_dongle_s3 generic_8mb
+      BOARDS: t_dongle_s3 s3_zero generic_8mb generic
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

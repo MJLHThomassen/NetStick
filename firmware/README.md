@@ -6,7 +6,7 @@ Firmware for ESP32-S3 boards. The board looks like a normal USB drive to your ma
 
 | Board | Build | Drive | State |
 | --- | --- | --- | --- |
-| LilyGO T-Dongle-S3 | `t_dongle_s3` | SD card, or 13 MB of internal flash without a card | Not tested on a real board yet |
+| LilyGO T-Dongle-S3 | `t_dongle_s3` | SD card, or 13 MB of internal flash without a card | Works |
 | Waveshare ESP32-S3-Zero | `s3_zero` | 0.9 MB of internal flash | Not tested on a real board yet |
 | Other ESP32-S3 boards with 8 MB of flash or more | `generic_8mb` | 5 MB of internal flash | Not tested on a real board yet |
 | Other ESP32-S3 boards with 4 MB of flash | `generic` | 0.9 MB of internal flash | Not tested on a real board yet |
