@@ -8,8 +8,8 @@ Upload files to your server and choose which sticks they go to. The sticks downl
 
 | Part | State |
 | --- | --- |
-| Server and dashboard | Works, tested with a simulated stick |
-| [Stick firmware](firmware/README.md) (ESP32-S3) | Not tested on a real board yet |
+| Server and dashboard | Works |
+| [Stick firmware](firmware/README.md) (ESP32-S3) | Works on the LilyGO T-Dongle-S3, other boards are not tested yet |
 
 See [firmware](firmware/README.md) to put it on a board. You can also try the server with a [simulated stick](#simulated-stick).
 
