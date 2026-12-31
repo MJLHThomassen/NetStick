@@ -28,7 +28,7 @@ const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 </template>
 
 <style>
-.pairing { display: grid; gap: 8px; padding: 14px; border-radius: 10px; background: var(--soft); }
-.pairing .address { font-size: 16px; overflow-wrap: anywhere; }
-.pairing .code { font: 700 28px/1.2 ui-monospace, monospace; letter-spacing: 2px; }
+.pairing { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--new-tint); }
+.pairing .address { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.pairing .code { font: 700 28px/34px var(--font-code); letter-spacing: 2px; }
 </style>

@@ -4,8 +4,8 @@ import type { Stick } from "../../../src/types.ts";
 import FileTree from "../components/FileTree.vue";
 import MirrorSwitch from "../components/MirrorSwitch.vue";
 import OwnFiles from "../components/OwnFiles.vue";
-import StickStatus from "../components/StickStatus.vue";
 import StickWarnings from "../components/StickWarnings.vue";
+import SyncProgress from "../components/SyncProgress.vue";
 import { count, formatBytes } from "../lib/format.ts";
 import { watchSticks } from "../store.ts";
 
@@ -25,7 +25,7 @@ onBeforeUnmount(watchSticks());
         <div v-if="stick.totalBytes !== null" class="small muted">The stick holds {{ formatBytes(stick.totalBytes) }}</div>
       </div>
     </div>
-    <div v-if="stick.progress" class="card"><StickStatus :stick="stick" /></div>
+    <div v-if="stick.progress" class="card"><SyncProgress :progress="stick.progress" /></div>
     <StickWarnings :stick="stick" />
     <div class="card contents">
       <div>
@@ -53,12 +53,13 @@ onBeforeUnmount(watchSticks());
 </template>
 
 <style>
-.total { padding: 0 8px; text-align: right; }
+.total { text-align: right; }
 .finder { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.finder input { flex: 1 1 200px; width: auto; min-height: 46px; background: var(--surface); border-color: var(--muted); }
-.tabs { display: flex; padding: 3px; border-radius: 10px; background: light-dark(#e4e7ec, #24282f); }
-.tabs button { min-height: 40px; border: 0; background: none; color: var(--muted); }
-.tabs button[aria-pressed=true] { background: light-dark(#fff, #3a404a); color: var(--text); font-weight: 600; }
+.finder input { flex: 1 1 200px; width: auto; min-height: 44px; }
+.tabs { display: flex; }
+.tabs button { min-height: 44px; color: var(--muted); font-weight: 400; }
+.tabs button + button { margin-left: -1px; }
+.tabs button[aria-pressed=true] { z-index: 1; border-color: var(--accent); background: var(--accent-tint); color: var(--accent); font-weight: 600; }
 
 @media (max-width: 560px) {
   .total { text-align: left; }

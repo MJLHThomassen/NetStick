@@ -6,8 +6,7 @@ import { count, formatBytes } from "../lib/format.ts";
 import { type Check, type FolderState, overview } from "../lib/selection.ts";
 import type { Place } from "../lib/tree.ts";
 import { toggleOnStick, tree } from "../store.ts";
-import FileIcon from "./FileIcon.vue";
-import FolderIcon from "./FolderIcon.vue";
+import ItemIcon from "./ItemIcon.vue";
 
 const props = defineProps<{ stick: Stick; find: string; onlyOnStick: boolean }>();
 const MAX_FOUND = 200;
@@ -96,15 +95,14 @@ function openOrClose(row: Row & { openKey?: string }) {
   <div class="tree">
     <div v-for="row in rows" :key="row.key" class="line" :style="{ paddingLeft: `${row.depth * 26 + 4}px` }">
       <button
-        type="button" class="check" role="checkbox" :aria-checked="row.check"
+        type="button" class="check-area" role="checkbox" :aria-checked="row.check"
         :aria-label="`${row.open === null ? 'File' : 'Folder'} ${row.name}`" @click="toggle(row)"
       ></button>
       <button
         type="button" class="open" :class="{ 'is-open': row.open }" :aria-expanded="row.open ?? undefined"
         :tabindex="row.open === null ? -1 : undefined" @click="row.open === null ? toggle(row) : openOrClose(row)"
       >
-        <FileIcon v-if="row.open === null" />
-        <FolderIcon v-else />
+        <ItemIcon :file="row.open === null ? row.name : undefined" />
         <span class="name" :class="{ strong: row.open !== null }" :title="row.name">{{ row.name }}</span>
         <span class="small muted info">{{ row.info }}</span>
       </button>
@@ -115,16 +113,17 @@ function openOrClose(row: Row & { openKey?: string }) {
 </template>
 
 <style>
-.tree { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-.line { display: flex; align-items: center; padding-right: 14px; border-top: 1px solid var(--soft); }
+.tree { overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+.line { display: flex; align-items: center; min-height: 48px; padding-right: 14px; border-top: 1px solid var(--border); }
 .line:first-child { border-top: 0; }
+.line:hover { background: var(--soft); }
 .line button { border: 0; background: none; }
-.line .check { display: grid; place-items: center; flex: none; width: 44px; height: 46px; padding: 0; }
-.line .check::before { content: ""; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 6px; font: 700 15px/1 system-ui, sans-serif; color: var(--on-accent); }
-.line .check:not([aria-checked=false])::before { border: 0; background: var(--accent); }
-.line .check[aria-checked=true]::before { content: "✓"; }
-.line .check[aria-checked=mixed]::before { content: "–"; }
-.line .open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 46px; padding: 0 4px; text-align: left; }
+.line .check-area { flex: none; width: 44px; height: 48px; padding: 0; }
+.line .check-area::before { content: ""; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--control); background: var(--surface); color: var(--on-accent); font: 600 15px/1 var(--font-text); }
+.line .check-area:not([aria-checked=false])::before { border-color: var(--accent); background: var(--accent); }
+.line .check-area[aria-checked=true]::before { content: "✓"; }
+.line .check-area[aria-checked=mixed]::before { content: "–"; }
+.line .open { justify-content: flex-start; gap: 10px; flex: 1; min-width: 0; min-height: 48px; padding: 0 4px; font-weight: 400; text-align: left; }
 .line .open[aria-expanded]::before { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 0 2px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .line .open.is-open::before { transform: rotate(135deg); }
 .line .name { flex: 1; min-width: 0; }

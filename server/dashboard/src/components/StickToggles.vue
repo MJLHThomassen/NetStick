@@ -28,9 +28,9 @@ function titleOf({ stick, on, through }: { stick: Stick; on: boolean; through: s
 </template>
 
 <style>
-.toggles { display: flex; flex-wrap: wrap; gap: 8px; }
-.toggle { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px 4px 10px; border-radius: 99px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; text-align: left; }
+.toggles { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.toggle { justify-content: flex-start; gap: 0; min-height: 36px; padding: 4px 14px 4px 10px; color: var(--muted); font-size: 14px; font-weight: 400; overflow-wrap: anywhere; text-align: left; }
 .toggle::before { content: "+"; flex: none; width: 20px; text-align: center; }
-.toggle[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); font-weight: 600; }
+.toggle[aria-pressed=true] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); font-weight: 600; }
 .toggle[aria-pressed=true]::before { content: "✓"; }
 </style>

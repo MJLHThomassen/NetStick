@@ -2,6 +2,8 @@
 import { onBeforeUnmount, shallowRef } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import EditBox from "../components/EditBox.vue";
+import EmptyBox from "../components/EmptyBox.vue";
+import SolidIcon from "../components/SolidIcon.vue";
 import StickCard from "../components/StickCard.vue";
 import { act, api, pairCodes, sticks, watchSticks } from "../store.ts";
 
@@ -18,23 +20,27 @@ function add(name: string) {
 </script>
 
 <template>
-  <div class="stack">
+  <div class="stack page">
     <div class="row">
-      <h2>Sticks</h2>
+      <h2 class="page-title">Sticks</h2>
       <span class="spacer"></span>
       <button type="button" class="primary" @click="adding = true">Add stick</button>
     </div>
     <div v-if="sticks.length || adding" class="sticks">
       <StickCard v-for="stick in sticks" :key="stick.id" :stick="stick" />
-      <article v-if="adding" class="card stick-title">
-        <span class="dot"></span>
+      <article v-if="adding" class="card stick">
+        <div class="band is-new">
+          <SolidIcon name="usb" :size="32" />
+  
         <EditBox label="Name of the new stick" value="" placeholder="Name of the stick" required maxlength="60" @save="add" @cancel="adding = false" />
+        </div>
       </article>
     </div>
-    <div v-else class="empty muted">You have no sticks yet. Click Add stick to add one.</div>
+    <EmptyBox v-else icon="usb">You have no sticks yet. Click Add stick to add one.</EmptyBox>
   </div>
 </template>
 
 <style>
-.sticks { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.sticks { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.band > form.edit { flex: 1; }
 </style>

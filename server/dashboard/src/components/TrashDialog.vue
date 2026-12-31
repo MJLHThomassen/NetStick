@@ -62,8 +62,9 @@ async function deleteAll() {
 </template>
 
 <style>
-ul.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-ul.items li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+ul.items { list-style: none; margin: 0; padding: 0; }
+ul.items li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 48px; }
+ul.items li + li { border-top: 1px solid var(--border); }
 ul.items li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-ul.items button { padding: 2px 8px; font-size: 14px; flex: none; }
+ul.items button { flex: none; min-height: 36px; padding: 2px 12px; font-size: 14px; }
 </style>

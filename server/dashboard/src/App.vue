@@ -40,17 +40,18 @@ onMounted(() => start().catch((error) => (problem.value = messageOf(error))));
 </template>
 
 <style>
-header { display: flex; align-items: center; gap: 10px; padding: 0 20px; min-height: 58px; background: var(--surface); border-bottom: 1px solid var(--border); }
-nav { display: flex; align-self: stretch; margin-left: 12px; }
-nav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; border-top: 3px solid transparent; }
-nav a[aria-current] { color: var(--text); border-bottom-color: var(--accent); }
-main { max-width: 1160px; margin: 0 auto; padding: 24px 20px 60px; }
+header { display: flex; align-items: center; gap: var(--space-3); min-height: 58px; padding: 0 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+nav { display: flex; align-self: stretch; margin-left: var(--space-3); }
+nav a { display: flex; align-items: center; padding: 3px 12px 0; border-bottom: 3px solid transparent; color: var(--muted); text-decoration: none; }
+nav a:hover { color: var(--text); }
+nav a[aria-current] { border-color: var(--accent); color: var(--text); font-weight: 600; }
+main { max-width: 1200px; margin: 0 auto; padding: var(--space-5) 20px 60px; }
 footer { padding: 0 20px 24px; text-align: center; }
 
 @media (max-width: 560px) {
-  header { padding: 0 12px; gap: 6px; }
+  header { gap: 6px; padding: 0 12px; }
   header h1 { display: none; }
   nav { margin-left: 4px; }
-  main { padding: 16px 12px 60px; }
+  main { padding: var(--space-4) 12px 60px; }
 }
 </style>
