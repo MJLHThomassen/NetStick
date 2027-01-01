@@ -2,6 +2,10 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.20.2
+
+- Every version of the server also comes as a ready-made Docker image, for normal PCs and for ARM computers like a Raspberry Pi
+
 ## 0.20.1
 
 - With Docker, the Settings window links to the manual, which explains how to change the folder
