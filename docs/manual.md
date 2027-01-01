@@ -324,7 +324,7 @@ Choose **Sticks** and **Flash via USB** in the dashboard, on a computer in Chrom
 
 Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:7843`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
 
-Sticks get this certificate when you pair them. After that they only connect to your server, and the connection is encrypted. The page of the stick shows a lock next to the address of the server.
+Sticks get this certificate when you pair them. After that they only connect to your server, and the connection is encrypted. The page of the stick shows a lock next to the address of the server. The links on that page open the https address, so your browser shows the same warning there.
 
 If you open the dashboard on the computer where the server is installed, with an address that starts with `http://localhost`, USB works right away.
 
@@ -334,7 +334,7 @@ See [Put it on a board](../firmware/README.md#put-it-on-a-board) to do it withou
 
 You can use the stick with or without a server.
 
-1. Do you have a server? Open **Sticks** in the dashboard, add a stick and copy the pairing code. It works for 15 minutes.
+1. Do you have a server? Open **Sticks** in the dashboard, add a stick and copy the address and the pairing code. The code works for 15 minutes.
 2. Connect your phone to the Wi-Fi network `NetStick-XXXX`. The setup page opens by itself. If it doesn't, open `http://192.168.4.1`.
 3. Choose your Wi-Fi network. It has to be 2.4 GHz.
 4. Choose **Without a server** and give the stick a name, or choose **With a server** and enter the server address and the pairing code.

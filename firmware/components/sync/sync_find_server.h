@@ -16,8 +16,7 @@
  */
 typedef struct sync_found_server_s
 {
-    char address[SETTINGS_SERVER_SIZE];          // for the requests of the stick
-    char link[SETTINGS_SERVER_SIZE];             // for the user
+    char address[SETTINGS_SERVER_SIZE];          // with "http://" or "https://"
     char certificate[SETTINGS_CERTIFICATE_SIZE]; // the server's own, or an empty text
     bool has_wrong_certificate; // the server answered, but its certificate is not valid
 } sync_found_server_t;

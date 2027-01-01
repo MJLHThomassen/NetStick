@@ -116,8 +116,7 @@ static bool parse_answer(const char* text, const sync_pair_proof_t* proof, pair_
  */
 static bool save_result(const sync_found_server_t* server, const pair_result_t* result)
 {
-    return settings_save(SETTINGS_KEY_SERVER, server->link) &&
-           settings_save(SETTINGS_KEY_SECURE_SERVER, server->address) &&
+    return settings_save(SETTINGS_KEY_SERVER, server->address) &&
            settings_save(SETTINGS_KEY_CERTIFICATE, server->certificate) &&
            settings_save(SETTINGS_KEY_STICK_NAME, result->stick_name) &&
            settings_save(SETTINGS_KEY_TOKEN, result->token);
@@ -199,17 +198,28 @@ int sync_pairing_run(void)
     return 0;
 }
 
+/**
+ * @brief Keep a stick paired that older firmware paired. That saved the real address somewhere else.
+ */
+static void move_old_address(void)
+{
+    char server[SETTINGS_SERVER_SIZE];
+
+    if (settings_read(SETTINGS_KEY_SECURE_SERVER, server, sizeof(server)) &&
+        settings_save(SETTINGS_KEY_SERVER, server))
+    {
+        settings_remove(SETTINGS_KEY_SECURE_SERVER);
+    }
+}
+
 void sync_pairing_use_saved_server(void)
 {
     char server[SETTINGS_SERVER_SIZE];
     char token[SETTINGS_TOKEN_SIZE];
     char certificate[SETTINGS_CERTIFICATE_SIZE];
 
-    if (!settings_read(SETTINGS_KEY_SECURE_SERVER, server, sizeof(server)))
-    {
-        settings_read(SETTINGS_KEY_SERVER, server, sizeof(server));
-    }
-
+    move_old_address();
+    settings_read(SETTINGS_KEY_SERVER, server, sizeof(server));
     settings_read(SETTINGS_KEY_TOKEN, token, sizeof(token));
     settings_read(SETTINGS_KEY_CERTIFICATE, certificate, sizeof(certificate));
     server_client_set_server(server, token, certificate);

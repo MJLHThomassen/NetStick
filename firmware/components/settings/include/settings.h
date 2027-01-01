@@ -11,7 +11,7 @@
 #define SETTINGS_KEY_WIFI_NAME        "ssid"
 #define SETTINGS_KEY_WIFI_PASSWORD    "pass"
 #define SETTINGS_KEY_SERVER           "server"
-#define SETTINGS_KEY_SECURE_SERVER    "sec_server"  // where the stick sends its requests
+#define SETTINGS_KEY_SECURE_SERVER    "sec_server"  // only from firmware before 0.13.1
 #define SETTINGS_KEY_CERTIFICATE      "certificate" // the server's own, if it has one
 #define SETTINGS_KEY_TOKEN            "token"
 #define SETTINGS_KEY_STICK_NAME       "name"

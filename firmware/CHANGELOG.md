@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.13.1
+
+- The page and the screen show the address of the server that the stick really uses, so an `https://` address if the connection is encrypted
+
 ## 0.13.0
 
 - You can enter the address of your server with or without `http://` or `https://`. The stick uses an encrypted connection if the server has one

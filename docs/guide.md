@@ -100,7 +100,7 @@ On another computer, the dashboard first asks you to open a secure page. Your br
 
 Leave the stick in your computer. It only needs the power, so a USB charger works too.
 
-1. Do you have a server? Then open **Sticks** in the dashboard, choose **Add stick** and give it a name, like "Sewing room". You now see an address and a pairing code. The code works for 15 minutes. If the address starts with `http://localhost`, use [the address with the IP address](#find-the-address-of-the-server) on the stick.
+1. Do you have a server? Then open **Sticks** in the dashboard, choose **Add stick** and give it a name, like "Sewing room". You now see an address and a pairing code. The code works for 15 minutes. If the address has `localhost` in it, use [the IP address of your server](#find-the-address-of-the-server) instead of that word.
 
    <img src="guide/pairing-code.png" width="500" alt="A new stick in the dashboard, with the server address and the pairing code">
 

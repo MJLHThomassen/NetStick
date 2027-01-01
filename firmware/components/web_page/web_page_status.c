@@ -1,5 +1,7 @@
 #include "web_page_status.h"
 
+#include <string.h>
+
 #include <cJSON.h>
 #include <esp_app_desc.h>
 #include <esp_timer.h>
@@ -89,22 +91,6 @@ static void add_conflicts(cJSON* json)
     }
 }
 
-/**
- * @brief Check if others can't read what the stick and the server send to each other.
- *
- * @param[in] server The address that the user sees
- */
-static bool is_encrypted(const char* server)
-{
-    char address[SETTINGS_SERVER_SIZE];
-    if (!settings_read(SETTINGS_KEY_SECURE_SERVER, address, sizeof(address)))
-    {
-        strlcpy(address, server, sizeof(address));
-    }
-
-    return strncmp(address, "https://", strlen("https://")) == 0;
-}
-
 static void add_server(cJSON* json)
 {
     char stick_name[SETTINGS_STICK_NAME_SIZE];
@@ -119,7 +105,7 @@ static void add_server(cJSON* json)
 
     cJSON_AddStringToObject(json, "name", stick_name);
     cJSON_AddStringToObject(json, "server", server);
-    cJSON_AddBoolToObject(json, "encrypted", is_encrypted(server));
+    cJSON_AddBoolToObject(json, "encrypted", strncmp(server, "https://", strlen("https://")) == 0);
     cJSON_AddBoolToObject(json, "mayPair", web_page_pairing_is_allowed());
 }
 

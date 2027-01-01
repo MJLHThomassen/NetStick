@@ -98,7 +98,6 @@ static int parse_answer(const char* text, sync_found_server_t* server)
 static bool find_https(const char* address, sync_found_server_t* server)
 {
     strlcpy(server->address, address, sizeof(server->address));
-    strlcpy(server->link, address, sizeof(server->link));
 
     certificate_answer_t answer;
     server_client_set_server(address, "", "");
@@ -167,7 +166,6 @@ static bool find_http(const char* address, sync_found_server_t* server)
     }
 
     strlcpy(server->address, address, sizeof(server->address));
-    strlcpy(server->link, address, sizeof(server->link));
 
     int port = status == SERVER_CLIENT_OK ? parse_answer(answer.text, server) : 0;
     if (port == 0)
