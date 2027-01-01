@@ -1027,7 +1027,7 @@ test("use the dashboard over https", async () => {
   // The http address uses the same cookie, so it can't be "secure".
   assert.match(setCookie, /netstick_session=/);
   assert.doesNotMatch(setCookie, /Secure/);
-  // The dashboard shows the https address for sticks, on both addresses.
+  // The dashboard gets both ports, on both addresses.
   const cookie = setCookie.split(";")[0]!;
   const overHttps = await new Promise<string>((resolve, reject) => {
     const { port } = server.address() as AddressInfo;

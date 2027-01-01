@@ -27,20 +27,21 @@ interface Library {
   trashCount: number;
   /** The ports of the server, if it has its own certificate and there is no reverse proxy. */
   ports: { http: number; https: number } | null;
+  inDocker: boolean;
 }
 export const library = shallowRef<Library>({
-  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0, ports: null,
+  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0, ports: null, inDocker: false,
 });
 export const sticks = shallowRef<Stick[]>([]);
-/** The address of the server for sticks. They accept the certificate that the server makes itself. */
-export const stickServer = computed(() => {
-  const { ports } = library.value;
-  return ports ? `https://${location.hostname}:${ports.https}` : location.origin;
-});
-/** The address for a mock stick. Node.js doesn't accept the server's own certificate. */
-export const mockStickServer = computed(() => {
+/** The http address of the server, or the address of the reverse proxy. */
+export const httpServer = computed(() => {
   const { ports } = library.value;
   return ports ? `http://${location.hostname}:${ports.http}` : location.origin;
+});
+/** The address of the server for sticks. At home that's http. Sticks find the https address themselves. */
+export const stickServer = computed(() => {
+  const { ports, inDocker } = library.value;
+  return ports && inDocker ? `https://${location.hostname}:${ports.https}` : httpServer.value;
 });
 export const tree = computed(() => new Tree(library.value.folders, library.value.files));
 

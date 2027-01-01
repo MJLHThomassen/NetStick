@@ -358,6 +358,7 @@ export async function buildApp(
         trashCount: library.trashCount(),
         // Behind a reverse proxy, sticks use the address of the proxy.
         ports: options.certificate && !request.headers["x-forwarded-for"] ? { http: config.publicPort, https: config.publicHttpsPort } : null,
+        inDocker: options.dataFolder?.setIn === "docker",
       }));
 
       signedIn.post("/api/folders", async (request, reply) => {

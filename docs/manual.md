@@ -296,7 +296,7 @@ The dashboard warns you if the files don't fit on the stick, and shows which fil
 
 Every stick has a card with its state, how far it is with syncing, its free space and its firmware.
 
-- **Add stick** makes a pairing code for a new stick. The code works for 15 minutes.
+- **Add stick** makes a pairing code for a new stick. The code works for 15 minutes. It also shows the address to enter on the stick. With an installer that is the http address, with Docker the https address, and behind a reverse proxy the address of the proxy.
 - **Open stick** opens the page of the stick. You don't have to press the button on the stick for this.
 - Use the pencils to change the name, the `.local` address and the screen.
 - **Folder on the stick** puts all files in a folder on the stick, like `EMB/Embf`. You only need this if your machine reads files from a fixed folder.

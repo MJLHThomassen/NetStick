@@ -5,7 +5,7 @@ The dashboard shows these lines on its "What's new" page. Write them for people 
 ## 0.22.0
 
 - You can copy the pairing code and the address of the server with a button
-- The address for a new stick starts with `https://` if your server has one
+- With Docker, the address for a new stick starts with `https://`
 
 ## 0.21.1
 
