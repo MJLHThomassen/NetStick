@@ -1,26 +1,18 @@
-import { buildApp } from "./app.ts";
+import { resolve } from "node:path";
 import { loadConfig } from "./config.ts";
-import { getCertificate, startHttps } from "./https.ts";
+import { startServer, stopOnSignal } from "./start.ts";
 
 const config = loadConfig();
-const certificate = config.httpsPort ? await getCertificate(config.dataDir) : null;
-const app = await buildApp(config, {
-  logger: true,
-  certificate: certificate?.cert,
+// In Docker the server only sees its own side of the folder, so docker-compose.yml passes the real one.
+const inDocker = process.env.NETSTICK_DOCKER === "1";
+const stop = await startServer(config, {
+  dataFolder: {
+    path: inDocker ? process.env.NETSTICK_FOLDER || "The Docker volume netstick-data" : resolve(config.dataDir),
+    setIn: inDocker ? "docker" : "variable",
+    problem: null,
+  },
   announceSetupCode: (code) => {
-    console.log(`\n  NetStick has no password yet.\n  Open the dashboard and enter this setup code:  ${code}\n`);
+    if (code) console.log(`\n  NetStick has no password yet.\n  Open the dashboard and enter this setup code:  ${code}\n`);
   },
 });
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => void app.close().then(() => process.exit(0)));
-}
-
-await app.listen({ port: config.port, host: config.host });
-console.log(`NetStick is listening on port ${config.port}`);
-if (certificate) {
-  await startHttps(app, certificate, config.httpsPort, config.host);
-  console.log(`NetStick is listening on port ${config.httpsPort} for https`);
-}
-// Print the setup code if there is no password yet.
-await app.inject("/api/session");
+stopOnSignal(stop);

@@ -9,7 +9,7 @@ COPY server ./
 RUN npm run build
 
 FROM node:24-alpine
-ENV NODE_ENV=production NETSTICK_DATA=/data
+ENV NODE_ENV=production NETSTICK_DATA=/data NETSTICK_DOCKER=1
 WORKDIR /app
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force

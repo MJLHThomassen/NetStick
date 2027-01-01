@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+
+# Delete the data in the folder that somebody chose in the dashboard. Other files in it stay.
+delete_chosen_folder() {
+    [ -f "/var/lib/netstick/data-folder.txt" ] || return 0
+    chosen=$(cat "/var/lib/netstick/data-folder.txt")
+    [ -f "$chosen/netstick.db" ] || return 0
+    rm -f "$chosen/netstick.db" "$chosen/netstick.db-wal" "$chosen/netstick.db-shm" "$chosen/https.pem"
+    rm -rf "$chosen/files" "$chosen/incoming"
+    rmdir "$chosen" || true
+}
+
+# The files of the user stay, unless they choose to delete them with "apt purge".
+if [ "$1" = "remove" ]; then rm -f /var/lib/netstick/address.txt; fi
+if [ "$1" = "purge" ]; then
+    delete_chosen_folder
+    rm -rf /var/lib/netstick
+fi
+if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi

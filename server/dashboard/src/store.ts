@@ -57,6 +57,9 @@ export const openFileId = shallowRef<number | null>(null);
 /** True on a phone while a file is open. */
 export const showsFilePage = shallowRef(false);
 
+/** True if the settings are open. */
+export const showsSettings = computed(() => state.hash === "#settings");
+
 /** Open the file if the address is a link from a stick. */
 async function openLink(): Promise<void> {
   if (!isFileLink(location.hash)) return;

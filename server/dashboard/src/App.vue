@@ -5,6 +5,7 @@ import GitHubIcon from "./components/GitHubIcon.vue";
 import SiteNav from "./components/SiteNav.vue";
 import ThemeButton from "./components/ThemeButton.vue";
 import ToastMessage from "./components/ToastMessage.vue";
+import SettingsDialog from "./components/SettingsDialog.vue";
 import { messageOf } from "./lib/format.ts";
 import ChangelogPage from "./pages/ChangelogPage.vue";
 import DeletedPage from "./pages/DeletedPage.vue";
@@ -13,7 +14,7 @@ import SignIn from "./pages/SignIn.vue";
 import StickFilesPage from "./pages/StickFilesPage.vue";
 import SticksPage from "./pages/SticksPage.vue";
 import { isNarrow } from "./lib/narrow.ts";
-import { GITHUB, page, session, showsFilePage, start } from "./store.ts";
+import { GITHUB, page, session, showsFilePage, showsSettings, start } from "./store.ts";
 
 const problem = shallowRef("");
 onMounted(() => start().catch((error) => (problem.value = messageOf(error))));
@@ -43,6 +44,7 @@ onMounted(() => start().catch((error) => (problem.value = messageOf(error))));
     <p v-else class="error">{{ problem }}</p>
   </main>
   <div id="file-page"></div>
+  <SettingsDialog v-if="session.signedIn && showsSettings" />
   <ToastMessage />
 </template>
 

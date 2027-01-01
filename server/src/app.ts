@@ -9,6 +9,7 @@ import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { Auth, FailureLimiter } from "./auth.ts";
 import type { Config } from "./config.ts";
+import { listFolders, makeFolder } from "./data-folder.ts";
 import { openDatabase } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { FirmwareUpdates } from "./firmware-updates.ts";
@@ -20,7 +21,7 @@ import { StickCopies } from "./stick-copies.ts";
 import { StickTasks } from "./stick-tasks.ts";
 import { Sticks } from "./sticks.ts";
 import { readHostname, readScreen } from "./stick-settings.ts";
-import type { OwnFile, ScreenSettings, Selection, StickSettings } from "./types.ts";
+import type { DataFolder, OwnFile, ScreenSettings, Selection, StickSettings } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The longest time that a stick can wait for something to do. */
@@ -159,9 +160,14 @@ export async function buildApp(
   config: Config,
   options: {
     logger?: boolean;
-    announceSetupCode: (code: string) => void;
+    /** The file for the log. Without it, the log goes to the output. */
+    logFile?: string;
+    /** Gets a new setup code, or null if it is not needed anymore. */
+    announceSetupCode: (code: string | null) => void;
     /** The certificate of our own https address. Leave it out if there is none. */
     certificate?: string;
+    /** The folder for the data. Leave `move` out if it can't change in the dashboard. */
+    dataFolder?: DataFolder & { move?: (path: unknown) => Promise<void> };
   },
 ): Promise<FastifyInstance> {
   const db = openDatabase(config.dataDir);
@@ -176,7 +182,7 @@ export async function buildApp(
   const pairFailures = new FailureLimiter();
 
   const app = Fastify({
-    logger: options.logger ? { level: "warn" } : false,
+    logger: options.logger ? { level: "warn", ...(options.logFile && { file: options.logFile }) } : false,
     trustProxy: (_address, hop) => hop < config.trustProxyHops,
     bodyLimit: 64 * 1024,
   });
@@ -331,6 +337,17 @@ export async function buildApp(
         await auth.changePassword(body(request).password);
         return signIn(request, reply);
       });
+
+      const { move, ...dataFolder } = options.dataFolder ?? { path: config.dataDir, setIn: "variable", problem: null };
+      signedIn.get("/api/settings", async () => ({ dataFolder, storage: library.storage() }));
+      if (move) {
+        signedIn.get<{ Querystring: { path?: string } }>("/api/server-folders", async (request) => listFolders(request.query.path));
+        signedIn.post("/api/server-folders", async (request, reply) => reply.code(201).send(await makeFolder(body(request).path, body(request).name)));
+        signedIn.post("/api/settings/data-folder", async (request, reply) => {
+          await move(body(request).path);
+          return reply.code(202).send({ ok: true });
+        });
+      }
 
       signedIn.get("/api/library", async (request) => ({
         folders: library.folders(),

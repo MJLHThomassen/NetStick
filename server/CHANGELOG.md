@@ -2,6 +2,17 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.20.0
+
+- There is a Settings window in the Account menu. It shows the folder with your files, and you can choose another one there
+- With Docker, set the folder with `NETSTICK_FOLDER`
+
+## 0.19.0
+
+- There are installers for Windows, Mac and Linux, so you don't need Docker anymore
+- In Windows, NetStick has an icon next to the clock. You can open and stop NetStick there
+- After you install NetStick, you only have to choose a password. You don't need a setup code
+
 ## 0.18.0
 
 - The server uses port 7842, and 7843 for https, because other programs often use the old ports. Open the dashboard on the new port and pair your sticks again

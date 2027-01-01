@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ]; then
+    adduser --system --group --no-create-home --home /var/lib/netstick --quiet netstick
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable --quiet netstick
+        systemctl stop netstick
+        rm -f /var/lib/netstick/address.txt # it comes back when the server is ready
+        systemctl start netstick
+    fi
+    echo "NetStick is installed. Open it from your apps, or run: netstick"
+fi
