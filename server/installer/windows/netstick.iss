@@ -33,6 +33,7 @@ WelcomeLabel2=NetStick keeps your files in one place and sends them to your stic
 FinishedHeadingLabel=NetStick is installed
 FinishedLabelNoIcons=Choose a password in your browser to finish. You can find NetStick in the Start menu later.
 FinishedLabel=Choose a password in your browser to finish. You can find NetStick in the Start menu later.
+ClickNext=
 ClickFinish=
 ConfirmUninstall=Do you want to remove NetStick from this computer?
 
