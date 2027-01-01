@@ -106,7 +106,7 @@ const char* web_page_pairing_save(const cJSON* json)
 
     if (!is_address_valid(server))
     {
-        return "Enter the address of your server, for example http://192.168.1.10:8080";
+        return "Enter the address of your server, for example http://192.168.1.10:7842";
     }
 
     const char* code = web_page_json_get_text(json, "code");

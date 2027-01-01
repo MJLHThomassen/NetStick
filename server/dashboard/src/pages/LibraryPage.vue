@@ -6,6 +6,7 @@ import EmptyBox from "../components/EmptyBox.vue";
 import FileDialog from "../components/FileDialog.vue";
 import FileRow from "../components/FileRow.vue";
 import FileTile from "../components/FileTile.vue";
+import FirmwareNews from "../components/FirmwareNews.vue";
 import FolderTile from "../components/FolderTile.vue";
 import FolderRow from "../components/FolderRow.vue";
 import FormDialog from "../components/FormDialog.vue";
@@ -112,6 +113,7 @@ function drop(event: DragEvent) {
       <StickToggles :place="{ kind: 'folder', id: folder.id }" :name="folder.name" />
     </div>
     <WhatsNew v-if="!folder && (tree.files.length || sticks.length)" />
+    <FirmwareNews v-if="!folder && (tree.files.length || sticks.length)" />
     <UploadList />
     <div v-if="folders.length && layout !== 'list'" class="grid" :class="{ large: layout === 'large' }">
       <FolderTile v-for="child in folders" :key="child.id" :folder="child" />

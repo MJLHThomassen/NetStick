@@ -49,7 +49,7 @@ export function passwordField() {
 
 /** @returns The fields for the server address and the pairing code */
 export function pairingFields(server) {
-  const address = h("input", { inputmode: "url", placeholder: "http://192.168.1.10:8080", value: server, autocapitalize: "none", spellcheck: "false" });
+  const address = h("input", { inputmode: "url", placeholder: "http://192.168.1.10:7842", value: server, autocapitalize: "none", spellcheck: "false" });
   const code = h("input", { maxlength: 20, placeholder: "ABCD-EFGH", autocomplete: "off", autocapitalize: "characters", spellcheck: "false" });
   return { fields: [field("Server address", address), field("Pairing code", code)], getPairing: () => ({ server: address.value, code: code.value.trim() }) };
 }

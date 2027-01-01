@@ -70,10 +70,12 @@ typedef struct server_client_request_s
 /**
  * @brief Set the server for the next requests.
  *
- * @param[in] address For example "http://192.168.1.10:8080"
+ * @param[in] address For example "http://192.168.1.10:7842"
  * @param[in] token The token from pairing, or an empty text
+ * @param[in] certificate The server's own certificate, which is then the only one that is accepted.
+ *                        With an empty text, the certificate has to come from a known provider.
  */
-void server_client_set_server(const char* address, const char* token);
+void server_client_set_server(const char* address, const char* token, const char* certificate);
 
 /**
  * @brief Send a request and wait for the answer.

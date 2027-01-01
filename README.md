@@ -40,7 +40,7 @@ You need Docker with Compose.
 1. Choose **Stacks**, then **Add stack**, and name it `netstick`.
 2. Choose **Repository** and enter `https://github.com/MJLHThomassen/NetStick`. Leave the compose path at `docker-compose.yml`. The reference is `refs/heads/main`.
 3. Choose **Deploy the stack**. The first time takes a few minutes to build.
-4. Open `http://<your server>:8080`.
+4. Open `http://<your server>:7842`.
 5. Enter the setup code from the container **Logs** and choose a password.
 
 ### With the command line
@@ -69,8 +69,8 @@ Set these as environment variables in Portainer, or in a `.env` file next to `do
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `NETSTICK_PUBLISH` | `8080` | Port on your server |
-| `NETSTICK_PUBLISH_HTTPS` | `8443` | Port for https on your server. Change it if another program uses port 8443 |
+| `NETSTICK_PUBLISH` | `7842` | Port on your server |
+| `NETSTICK_PUBLISH_HTTPS` | `7843` | Port for https on your server. Change it if another program uses port 7843 |
 | `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 | `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
@@ -79,11 +79,13 @@ Set these as environment variables in Portainer, or in a `.env` file next to `do
 
 Choose **Sticks** and **Flash via USB** in the dashboard, on a computer in Chrome, Edge or Firefox.
 
-Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:8443`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
+Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:7843`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
+
+Sticks get this certificate when you pair them on the http address. After that they only connect to your server, and the connection is encrypted.
 
 ### Use it over the internet
 
-Don't open port 8080 or 8443 to the internet. Port 8080 is not encrypted, and browsers can't check the certificate of port 8443. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
+Don't open port 7842 or 7843 to the internet. Port 7842 is not encrypted, and browsers can't check the certificate of port 7843. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
 
 ### Backup
 
@@ -114,7 +116,7 @@ npm test
 npm run typecheck
 ```
 
-To run everything from one address, use `npm run build` and `npm start`, and open http://localhost:8080.
+To run everything from one address, use `npm run build` and `npm start`, and open http://localhost:7842.
 
 ### Mock stick
 
@@ -127,7 +129,7 @@ To run it from the source code, use the pairing code in this command:
 ```sh
 cd server
 npm run build            # makes the screen, you only need this once
-npm run sim -- http://localhost:8080 ./data/sim ABCD-EFGH
+npm run sim -- http://localhost:7842 ./data/sim ABCD-EFGH
 ```
 
 The files are synced to `data/sim/drive`. You only need the code the first time. Add `--no-window` to start it without the window.

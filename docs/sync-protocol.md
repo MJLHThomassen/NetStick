@@ -8,6 +8,14 @@ Errors look like this: `{"error": "Message for the user"}`.
 
 ## 1. Pair: `POST /api/device/pair`
 
+If the user enters an address that starts with `http://`, first ask for the certificate of the server with `GET /api/device/certificate`:
+
+```json
+{"port": 7843, "certificate": "-----BEGIN CERTIFICATE-----..."}
+```
+
+Use `https://<the same host>:<port>` for pairing and for everything after that, and only accept this certificate. The name in it is always `NetStick`, because the server doesn't know its own address. With a `404` the server has no certificate of its own, so keep using the address of the user. The mock stick skips this step and always uses the address of the user.
+
 The dashboard shows a pairing code that is valid for 15 minutes and works once. The user enters the server address and the code on the stick.
 
 ```json

@@ -10,14 +10,14 @@ services:
     init: true
     restart: unless-stopped
     ports:
-      # Change the first number if port 8080 is already in use on your server.
-      - "${NETSTICK_PUBLISH:-8080}:8080"
+      # Change the first number if port 7842 is already in use on your server.
+      - "${NETSTICK_PUBLISH:-7842}:7842"
       # The https address, which browsers need to flash a stick via USB.
-      - "${NETSTICK_PUBLISH_HTTPS:-8443}:8443"
+      - "${NETSTICK_PUBLISH_HTTPS:-7843}:7843"
     environment:
       # The dashboard shows these ports.
-      NETSTICK_PUBLISH: ${NETSTICK_PUBLISH:-8080}
-      NETSTICK_PUBLISH_HTTPS: ${NETSTICK_PUBLISH_HTTPS:-8443}
+      NETSTICK_PUBLISH: ${NETSTICK_PUBLISH:-7842}
+      NETSTICK_PUBLISH_HTTPS: ${NETSTICK_PUBLISH_HTTPS:-7843}
       # Largest file you can upload, in MB.
       NETSTICK_MAX_UPLOAD_MB: ${NETSTICK_MAX_UPLOAD_MB:-100}
       # Set to 1 when a reverse proxy (for HTTPS) sits in front of NetStick.

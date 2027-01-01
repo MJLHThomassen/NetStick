@@ -28,8 +28,8 @@ function wholeNumber(name: string, fallback: number, min: number, max: number): 
 }
 
 export function loadConfig(): Config {
-  const httpsPort = wholeNumber("NETSTICK_HTTPS_PORT", 8443, 0, 65535);
-  const port = wholeNumber("NETSTICK_PORT", 8080, 1, 65535);
+  const httpsPort = wholeNumber("NETSTICK_HTTPS_PORT", 7843, 0, 65535);
+  const port = wholeNumber("NETSTICK_PORT", 7842, 1, 65535);
   return {
     port,
     publicPort: wholeNumber("NETSTICK_PUBLISH", port, 1, 65535),
