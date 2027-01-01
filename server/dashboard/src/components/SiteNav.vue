@@ -14,7 +14,7 @@ onBeforeUnmount(watchSticks());
 
 <template>
   <nav>
-    <a href="#library" :aria-current="page.name === 'library' || page.name === 'deleted' ? 'page' : undefined">Library</a>
+    <a href="#library" :aria-current="page.name === 'library' || page.name === 'trash' ? 'page' : undefined">Library</a>
     <a href="#sticks" :aria-current="page.name === 'sticks' ? 'page' : undefined">
       Sticks<span v-if="failed" class="badge is-bad" role="img" :title="problem" :aria-label="problem">{{ failed }}</span>
       <span v-if="updates" class="badge is-new" role="img" :title="news" :aria-label="news">{{ updates }}</span>

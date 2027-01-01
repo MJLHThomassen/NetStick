@@ -8,6 +8,11 @@ The dashboard shows these lines on its "What's new" page. Write them for people 
 - **Manually install firmware** is a third choice there, with the file and the steps to do it yourself
 - After flashing, you see the exact name of the stick's own Wi-Fi network, and what to do if the setup page doesn't open
 
+## 0.23.0
+
+- "Recently deleted" is now called "Trash", and you can empty it with "Empty Trash"
+- On a computer, the page of a folder has more room for your files. The buttons for the list, icons and large view are next to the sticks
+
 ## 0.22.0
 
 - **Flash via USB** can set up a new stick. You only enter your Wi-Fi on the stick, and then it connects to your server by itself, with an encrypted connection
