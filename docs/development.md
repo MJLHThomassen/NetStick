@@ -24,7 +24,7 @@ To run it from the source code, use the pairing code in this command:
 ```sh
 cd server
 npm run build            # makes the screen, you only need this once
-npm run sim -- http://localhost:7842 ./data/sim ABCD-EFGH
+npm run sim -- http://localhost:7842 ./data/sim ABCD-EFGH-JKMN
 ```
 
 The files are synced to `data/sim/drive`. You only need the code the first time. Add `--no-window` to start it without the window.

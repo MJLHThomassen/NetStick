@@ -3,6 +3,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { startPairing } from "../src/pairing.ts";
 import type { NewFirmware } from "../src/types.ts";
 import { isNewer } from "../src/versions.ts";
 import type { FirmwareState, SyncState } from "./mock-stick/screen.ts";
@@ -236,13 +237,18 @@ export class SimStick {
    */
   async pair(code: string, server = this.server): Promise<string> {
     const address = cleanAddress(server);
+    // A real stick uses https from here on. This one only proves that it got the right certificate.
+    const found = await fetch(`${address}/api/device/certificate`);
+    const { certificate } = (found.ok ? await found.json() : {}) as { certificate?: string };
+    const pairing = await startPairing(code, certificate);
     const response = await fetch(`${address}/api/device/pair`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code, board: "Simulated stick", firmware: this.firmware }),
+      body: JSON.stringify({ ...pairing.request, board: "Simulated stick", firmware: this.firmware }),
     });
-    const answer = (await response.json()) as { token: string; name: string; error?: string };
+    const answer = (await response.json()) as { token: string; name: string; proof: string; error?: string };
     if (!response.ok) throw new Error(answer.error);
+    if (!pairing.isServer(answer)) throw new Error("This is not the server that made the pairing code.");
     this.#state = { ...this.#state, server: address, token: answer.token, isAlone: false, etag: null, settings: { ...this.#state.settings, name: answer.name } };
     this.#save();
     this.#sentOwnFiles = "";

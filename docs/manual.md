@@ -308,7 +308,7 @@ Choose **Sticks** and **Flash via USB** in the dashboard, on a computer in Chrom
 
 Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:7843`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
 
-Sticks get this certificate when you pair them on the http address. After that they only connect to your server, and the connection is encrypted.
+Sticks get this certificate when you pair them. After that they only connect to your server, and the connection is encrypted. The page of the stick shows a lock next to the address of the server.
 
 If you open the dashboard on the computer where the server is installed, with an address that starts with `http://localhost`, USB works right away.
 
@@ -359,8 +359,8 @@ Without a server, all files on the stick are your own. You put them on the stick
 - If you change a synced file on the machine, the stick keeps your version under a new name, like `Rose 2.pes`, before it copies a new version from the server. If your version has a different size, this also happens with the next change of another file.
 - The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
 - The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.
-- For a server at home, enter its `http://` address on the stick. The stick then gets the certificate of your server while it pairs, and uses an encrypted connection from then on.
-- If you enter an `https://` address, the server needs a normal certificate, like one from Let's Encrypt. Certificates from small, rarely used providers may not work.
+- You can enter the address of your server with or without `http://` or `https://`. If the server has an encrypted address, the stick uses that. Enter `https://` if you never want to use a connection that is not encrypted.
+- The stick accepts the certificate that your server makes itself. Certificates from small, rarely used providers may not work.
 
 ### Update over Wi-Fi
 

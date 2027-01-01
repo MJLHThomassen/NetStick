@@ -25,7 +25,7 @@ static bool is_space(char letter)
 /**
  * @brief Clean up the address that the user typed.
  *
- * Adds "http://" if it is missing, and removes spaces and slashes from the end.
+ * Removes spaces, and slashes at the end. "http://" and "https://" can be missing.
  *
  * @return false if the address is too long
  */
@@ -36,9 +36,8 @@ static bool clean_address(const char* input, char* address, size_t size)
         input++;
     }
 
-    const char* start = strstr(input, "://") != NULL ? "" : "http://";
-    int length = snprintf(address, size, "%s%s", start, input);
-    if ((size_t)length >= size)
+    size_t length = strlcpy(address, input, size);
+    if (length >= size)
     {
         return false;
     }
@@ -53,9 +52,9 @@ static bool clean_address(const char* input, char* address, size_t size)
 }
 
 /**
- * @brief Get the part of an address after "http://" or "https://".
+ * @brief Get the part of an address after "http://" or "https://", if it has that.
  *
- * @return An empty text if the address starts with something else
+ * @return An empty text if the address starts with something else, like "ftp://"
  */
 static const char* get_host(const char* address)
 {
@@ -70,7 +69,7 @@ static const char* get_host(const char* address)
         }
     }
 
-    return "";
+    return strstr(address, "://") == NULL ? address : "";
 }
 
 static bool is_address_valid(const char* address)
@@ -106,7 +105,7 @@ const char* web_page_pairing_save(const cJSON* json)
 
     if (!is_address_valid(server))
     {
-        return "Enter the address of your server, for example http://192.168.1.10:7842";
+        return "Enter the address of your server, for example 192.168.1.10:7842";
     }
 
     const char* code = web_page_json_get_text(json, "code");
