@@ -42,8 +42,17 @@ jobs:
           test ! -e /usr/lib/netstick
           sudo apt-get install -y "$PACKAGE"
           node installer/check.ts "$ADDRESS" used
+      - name: Choose another folder for the files
+        run: |
+          sudo install -d -o netstick -g netstick /srv/disk
+          node installer/check.ts "$ADDRESS" move /srv/disk
+          sudo systemctl restart netstick && sleep 3
+          node installer/check.ts "$ADDRESS" used
       - name: Remove with all files
-        run: sudo apt-get purge -y netstick && test ! -e /var/lib/netstick
+        run: |
+          sudo touch /srv/disk/mine.txt
+          sudo apt-get purge -y netstick
+          test ! -e /var/lib/netstick && test ! -e /srv/disk/NetStick && test -e /srv/disk/mine.txt
       - uses: actions/upload-artifact@v4
         with:
           name: installer-linux-${{ matrix.architecture }}
@@ -72,8 +81,12 @@ jobs:
           test ! -e /Library/NetStick && test ! -e /Applications/NetStick.app
           sudo installer -pkg "$PACKAGE" -target /
           node installer/check.ts "$DATA/address.txt" used
+      - name: Choose another folder for the files
+        run: node installer/check.ts "$DATA/address.txt" move /Users/Shared && node installer/check.ts "$DATA/address.txt" used
       - name: Remove with all files
-        run: sudo "/Applications/Remove NetStick.app/Contents/MacOS/run" --as-root --delete-files && test ! -e "$DATA"
+        run: |
+          sudo "/Applications/Remove NetStick.app/Contents/MacOS/run" --as-root --delete-files
+          test ! -e "$DATA" && test ! -e /Users/Shared/NetStick
       - if: failure()
         run: cat "$DATA/netstick.log"; tail -50 /var/log/install.log
       - uses: actions/upload-artifact@v4
@@ -109,6 +122,14 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           icacls "$env:DATA\data"
           if (icacls "$env:DATA\data" | Select-String 'BUILTIN\\Users') { exit 1 }
+      - name: Choose another folder for the files, that only the server can read
+        shell: pwsh
+        run: |
+          node installer/check.ts "$env:DATA\address.txt" move 'C:\'
+          if ($LASTEXITCODE) { exit 1 }
+          icacls C:\NetStick
+          if (icacls C:\NetStick | Select-String 'Users') { exit 1 }
+          if (Get-ChildItem "$env:DATA\data") { throw 'The old files are still there' }
       - name: Stop and start the server with the account of somebody who is not an administrator
         shell: pwsh
         run: |

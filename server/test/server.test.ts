@@ -45,7 +45,7 @@ async function startServer(options: { signIn?: boolean; maxUploadBytes?: number;
   let setupCode = "";
   const app = await buildApp(
     { port: 0, publicPort: 8090, httpsPort: 0, publicHttpsPort: 7843, host: "127.0.0.1", dataDir, maxUploadBytes: options.maxUploadBytes ?? 1 << 20, trustProxyHops: 0, pollSeconds: 30, firmwareUrl: options.firmwareUrl ?? "" },
-    { announceSetupCode: (code) => (setupCode = code) },
+    { announceSetupCode: (code) => (setupCode = code ?? setupCode) },
   );
   cleanups.push(() => app.close());
   const url = await app.listen({ port: 0, host: "127.0.0.1" });
@@ -1003,7 +1003,7 @@ test("use the dashboard over https", async () => {
   let code = "";
   const app = await buildApp(
     { port: 0, publicPort: 8090, httpsPort: 7843, publicHttpsPort: 9443, host: "127.0.0.1", dataDir, maxUploadBytes: 1 << 20, trustProxyHops: 1, pollSeconds: 30, firmwareUrl: "" },
-    { announceSetupCode: (value) => (code = value), certificate: certificate.cert },
+    { announceSetupCode: (value) => (code = value ?? code), certificate: certificate.cert },
   );
   cleanups.push(() => app.close());
   const httpUrl = await app.listen({ port: 0, host: "127.0.0.1" });

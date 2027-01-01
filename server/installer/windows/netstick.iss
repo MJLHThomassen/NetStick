@@ -169,6 +169,22 @@ begin
   end;
 end;
 
+{ Delete the data in the folder that somebody chose in the dashboard. Other files in it stay. }
+procedure DeleteChosenFolder();
+var
+  Text: AnsiString;
+  Folder: String;
+begin
+  if not LoadStringFromFile(ExpandConstant('{#Data}\data-folder.txt'), Text) then exit;
+  Folder := Trim(UTF8Decode(Text));
+  if not FileExists(Folder + '\netstick.db') then exit;
+  DelTree(Folder + '\netstick.db*', False, True, False);
+  DeleteFile(Folder + '\https.pem');
+  DelTree(Folder + '\files', True, True, True);
+  DelTree(Folder + '\incoming', True, True, True);
+  RemoveDir(Folder);
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Answer: Integer;
@@ -181,5 +197,9 @@ begin
   RunHidden('schtasks.exe', '/Delete /F /TN NetStick');
   RemoveFirewallRule();
   DeleteFile(ExpandConstant('{#Data}\address.txt'));
-  if Answer = IDNO then DelTree(ExpandConstant('{#Data}'), True, True, True);
+  if Answer = IDNO then
+  begin
+    DeleteChosenFolder();
+    DelTree(ExpandConstant('{#Data}'), True, True, True);
+  end;
 end;

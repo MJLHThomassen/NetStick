@@ -94,8 +94,9 @@ class TrayIcon : ApplicationContext
     readonly ContextMenuStrip menu = new ContextMenuStrip();
     readonly ToolStripMenuItem state = new ToolStripMenuItem();
     readonly ToolStripMenuItem open = new ToolStripMenuItem("Open NetStick");
-    readonly ToolStripMenuItem stop = new ToolStripMenuItem("Stop NetStick");
-    readonly ToolStripMenuItem start = new ToolStripMenuItem("Start NetStick");
+    readonly ToolStripMenuItem settings = new ToolStripMenuItem("Settings");
+    readonly ToolStripMenuItem stop = new ToolStripMenuItem("Stop server");
+    readonly ToolStripMenuItem start = new ToolStripMenuItem("Start server");
     readonly SynchronizationContext window;
 
     public TrayIcon()
@@ -105,17 +106,18 @@ class TrayIcon : ApplicationContext
 
         state.Enabled = false;
         open.Font = start.Font = new Font(menu.Font, FontStyle.Bold);
-        open.Click += delegate { OpenDashboard(); };
+        open.Click += delegate { OpenDashboard(""); };
+        settings.Click += delegate { OpenDashboard("#settings"); };
         stop.Click += delegate { Change(Server.Stop, "NetStick doesn't stop."); };
         start.Click += delegate { Change(Server.Start, "NetStick doesn't start."); };
-        ToolStripMenuItem hide = new ToolStripMenuItem("Hide this icon");
-        hide.Click += delegate { ExitThread(); };
-        menu.Items.AddRange(new ToolStripItem[] { state, new ToolStripSeparator(), open, start, stop, new ToolStripSeparator(), hide });
+        ToolStripMenuItem quit = new ToolStripMenuItem("Quit");
+        quit.Click += delegate { Quit(); };
+        menu.Items.AddRange(new ToolStripItem[] { state, new ToolStripSeparator(), open, settings, start, stop, new ToolStripSeparator(), quit });
         menu.ShowImageMargin = false;
 
         icon.ContextMenuStrip = menu;
         icon.MouseUp += ShowMenuOnLeftClick;
-        icon.DoubleClick += delegate { menu.Close(); OpenDashboard(); };
+        icon.DoubleClick += delegate { menu.Close(); OpenDashboard(""); };
         Show(Server.IsRunning());
         icon.Visible = true;
 
@@ -125,20 +127,34 @@ class TrayIcon : ApplicationContext
     }
 
     /// <summary>Open the dashboard in the browser. Starts the server if it is stopped.</summary>
-    public void OpenDashboard()
+    /// <param name="page">The page to open, or an empty text</param>
+    public void OpenDashboard(string page)
     {
         Change(delegate
         {
             if (!Server.IsRunning() && !Server.Start()) return false;
-            Process.Start(Server.GetAddress().AbsoluteUri);
+            // Somebody who still has to choose a password needs the setup code in the address.
+            Uri address = Server.GetAddress();
+            Process.Start(address.Fragment == "" ? address.AbsoluteUri + page : address.AbsoluteUri);
             return true;
         }, "NetStick doesn't start.");
     }
 
+    /// <summary>Stop the server and remove the icon. Both come back with the Start menu, or with the computer.</summary>
+    void Quit()
+    {
+        Change(delegate
+        {
+            if (Server.IsRunning() && !Server.Stop()) return false;
+            window.Post(delegate { ExitThread(); }, null);
+            return true;
+        }, "NetStick doesn't stop.");
+    }
+
     public void Show(bool running)
     {
-        state.Text = running ? "NetStick is running" : "NetStick is stopped.\nYour sticks don't sync now.";
-        open.Visible = stop.Visible = running;
+        state.Text = running ? "The server is running" : "The server is stopped.\nYour sticks don't sync now.";
+        open.Visible = settings.Visible = stop.Visible = running;
         start.Visible = !running;
         icon.Icon = running ? runningIcon : stoppedIcon;
         icon.Text = running ? "NetStick" : "NetStick is stopped";
@@ -209,7 +225,7 @@ static class Program
                 return;
             }
             TrayIcon tray = new TrayIcon();
-            if (open) tray.OpenDashboard();
+            if (open) tray.OpenDashboard("");
             Application.Run(tray);
         }
     }

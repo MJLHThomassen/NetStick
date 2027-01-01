@@ -15,6 +15,25 @@ export interface LibraryFile {
   updatedAt: number;
 }
 
+/** The folder with the data of the server. */
+export interface DataFolder {
+  path: string;
+  /** How to choose another folder: in the dashboard, in the settings of Docker, or with a variable. */
+  setIn: "dashboard" | "docker" | "variable";
+  /** What went wrong the last time that the data had to move. */
+  problem: string | null;
+}
+
+/** The folders on the server to choose from. */
+export interface FolderChoices {
+  /** Null for the list of disks. */
+  path: string | null;
+  parent: string | null;
+  folders: { name: string; path: string }[];
+  /** Where the data goes with this choice. */
+  target: string | null;
+}
+
 /** The storage space of the server. */
 export interface ServerStorage {
   totalBytes: number;

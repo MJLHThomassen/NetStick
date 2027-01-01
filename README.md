@@ -42,7 +42,7 @@ Use a computer that is on when you use your sticks. Download the newest installe
 | Ubuntu, Debian and Linux Mint | `netstick-linux-amd64.deb` |
 | Raspberry Pi OS (64-bit) | `netstick-linux-arm64.deb` |
 
-After that, the dashboard opens in your browser and you choose a password. On Linux, open NetStick from your apps. NetStick starts together with the computer. In Windows, the icon next to the clock opens and stops it.
+After that, the dashboard opens in your browser and you choose a password. On Linux, open NetStick from your apps. NetStick starts together with the computer. In Windows, the icon next to the clock opens NetStick, and stops or starts the server. **Quit** stops the server and removes the icon. Open NetStick from the Start menu to start both again.
 
 The installers are not signed, so your system warns you the first time:
 
@@ -59,6 +59,17 @@ netstick    # shows the address to open
 To update, run the newest installer. Your files, sticks and password stay.
 
 To remove NetStick, use the list of apps in Windows, **Remove NetStick** in your apps on a Mac, or `sudo apt remove netstick` on Linux. Your files stay, unless you choose to delete them. On Linux, `sudo apt purge netstick` deletes them too.
+
+### Choose the folder for your files
+
+Open **Account** and **Settings** in the dashboard, or **Settings** in the menu of the Windows icon, and click **Change folder**. NetStick makes a folder `NetStick` in the folder you choose and moves your files, sticks and password to it.
+
+NetStick runs in the background with its own account, so it can't use a folder that only you can open, like your Documents. A network drive doesn't work either. On Linux, give NetStick access to the folder first:
+
+```sh
+sudo mkdir /mnt/disk/designs
+sudo chown netstick /mnt/disk/designs
+```
 
 ## Install with Docker Compose
 
@@ -90,9 +101,29 @@ Set these in a `.env` file next to `docker-compose.yml`.
 | --- | --- | --- |
 | `NETSTICK_PUBLISH` | `7842` | Port on your server |
 | `NETSTICK_PUBLISH_HTTPS` | `7843` | Port for https on your server. Change it if another program uses port 7843 |
+| `NETSTICK_FOLDER` | A Docker volume | Folder on your server for your files, like `/srv/netstick` |
 | `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 | `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
+
+### Use your own folder
+
+The server in the container runs as user 1000, so that user needs access to the folder:
+
+```sh
+sudo mkdir -p /srv/netstick
+sudo chown 1000:1000 /srv/netstick
+```
+
+Do you already have files in NetStick? They don't move by themselves. Copy them before you set `NETSTICK_FOLDER`:
+
+```sh
+docker compose stop
+sudo docker compose cp netstick:/data/. /srv/netstick
+sudo chown -R 1000:1000 /srv/netstick
+```
+
+Then set `NETSTICK_FOLDER=/srv/netstick` in `.env` and run `docker compose up -d --build`. The dashboard shows the folder in **Settings**.
 
 ## Use it
 
@@ -115,11 +146,15 @@ Stop NetStick before you copy its data. The data is in:
 - Windows: `C:\ProgramData\NetStick`
 - Mac: `/Library/Application Support/NetStick`
 - Linux: `/var/lib/netstick`
-- Docker: the `netstick-data` volume
+- Docker: the `netstick-data` volume, or the folder in `NETSTICK_FOLDER`
+
+If you chose another folder in the dashboard, copy that one too.
 
 ### Reset your password
 
 Your files and sticks are kept. If the dashboard asks for a setup code after this, open NetStick from your apps once more, and it fills in the code.
+
+If you chose another folder for your files, use that folder for `NETSTICK_DATA` in the commands below.
 
 With Docker, run this command and open the dashboard. You can find a new setup code in the logs.
 

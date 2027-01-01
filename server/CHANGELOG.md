@@ -2,6 +2,11 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.20.0
+
+- There is a Settings window in the Account menu. It shows the folder with your files, and you can choose another one there
+- With Docker, set the folder with `NETSTICK_FOLDER`
+
 ## 0.19.0
 
 - There are installers for Windows, Mac and Linux, so you don't need Docker anymore

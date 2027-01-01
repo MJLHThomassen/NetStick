@@ -1,11 +1,24 @@
 #!/bin/sh
 # Remove NetStick, and its files if the person wants that.
+# Delete the data in the folder that somebody chose in the dashboard. Other files in it stay.
+delete_chosen_folder() {
+    [ -f "/Library/Application Support/NetStick/data-folder.txt" ] || return 0
+    chosen=$(cat "/Library/Application Support/NetStick/data-folder.txt")
+    [ -f "$chosen/netstick.db" ] || return 0
+    rm -f "$chosen/netstick.db" "$chosen/netstick.db-wal" "$chosen/netstick.db-shm" "$chosen/https.pem"
+    rm -rf "$chosen/files" "$chosen/incoming"
+    rmdir "$chosen" || true
+}
+
 if [ "$1" = "--as-root" ]; then
     launchctl bootout system/netstick.server 2> /dev/null
     /usr/libexec/ApplicationFirewall/socketfilterfw --remove /Library/NetStick/node > /dev/null
     rm -rf /Library/NetStick /Library/LaunchDaemons/netstick.server.plist /Applications/NetStick.app
     rm -f "/Library/Application Support/NetStick/address.txt"
-    if [ "$2" = "--delete-files" ]; then rm -rf "/Library/Application Support/NetStick"; fi
+    if [ "$2" = "--delete-files" ]; then
+        delete_chosen_folder
+        rm -rf "/Library/Application Support/NetStick"
+    fi
     pkgutil --forget netstick.server > /dev/null
     rm -rf "/Applications/Remove NetStick.app"
     exit 0

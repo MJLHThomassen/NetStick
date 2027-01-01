@@ -1,11 +1,14 @@
 // Starts the server that the installers put on a computer:
 //   node src/installed.ts <folder>
 // The folder gets the data of the server, its ports, a log and the address of the dashboard.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { loadConfig } from "./config.ts";
-import { startServer } from "./start.ts";
+import { copyData, prepareFolder, removeData } from "./data-folder.ts";
+import { HttpError } from "./errors.ts";
+import { startServer, stopOnSignal } from "./start.ts";
 
 interface Ports {
   http: number;
@@ -59,19 +62,84 @@ rmSync(addressFile, { force: true });
 
 const { http, https } = await getPorts();
 const address = `http://localhost:${http}/`;
-let setupCode = "";
+let setupCode: string | null = null;
 let started = false;
 /** Save the address that opens the dashboard. */
-const saveAddress = () => writeFileSync(addressFile, `${address}${setupCode && `#setup=${setupCode}`}\n`);
-await startServer(
-  { ...loadConfig(), port: http, publicPort: http, httpsPort: https, publicHttpsPort: https, dataDir: join(folder, "data") },
-  {
-    logFile,
-    announceSetupCode: (code) => {
-      setupCode = code;
-      if (started) saveAddress();
-    },
-  },
-);
+const saveAddress = () => writeFileSync(addressFile, `${address}${setupCode ? `#setup=${setupCode}` : ""}\n`);
+
+/** This file has the folder for the data, if somebody chose another one. The uninstallers read it too. */
+const choiceFile = join(folder, "data-folder.txt");
+let dataDir = join(folder, "data");
+if (existsSync(choiceFile)) {
+  dataDir = readFileSync(choiceFile, "utf8").trim();
+  // Don't start with an empty library if the disk is gone.
+  if (!existsSync(join(dataDir, "netstick.db"))) throw new Error(`Your files are not in ${dataDir}. Connect the disk and start NetStick again.`);
+}
+
+let stop = await start(null);
+stopOnSignal(() => stop());
 started = true;
 saveAddress();
+
+/** Start the server with the folder for the data. */
+function start(problem: string | null): Promise<() => Promise<void>> {
+  let moving = false;
+  return startServer(
+    { ...loadConfig(), port: http, publicPort: http, httpsPort: https, publicHttpsPort: https, dataDir },
+    {
+      logFile,
+      dataFolder: {
+        path: dataDir,
+        setIn: "dashboard",
+        problem,
+        async move(path) {
+          if (moving) throw new HttpError(409, "Your files are already moving.");
+          moving = true;
+          try {
+            const target = await prepareFolder(path, dataDir);
+            setTimeout(() => void moveData(target), 100); // first send the answer
+          } catch (error) {
+            moving = false;
+            throw error;
+          }
+        },
+      },
+      announceSetupCode: (code) => {
+        setupCode = code;
+        if (started) saveAddress();
+      },
+    },
+  );
+}
+
+/** Move the data to another folder. The server stops for that, and starts again. */
+async function moveData(target: string): Promise<void> {
+  const old = dataDir;
+  let problem: string | null = null;
+  await stop();
+  // The dashboard, the sticks and the icon in Windows can see that the server is busy.
+  const busy = createHttpServer((request, response) => {
+    const isHealth = request.url === "/api/health";
+    response.writeHead(isHealth ? 200 : 503, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(isHealth ? { ok: true } : { error: "NetStick is moving your files." }));
+  });
+  busy.listen(http, "0.0.0.0");
+  try {
+    await copyData(old, target);
+    // Replace the file in one step, so it's never half written.
+    writeFileSync(`${choiceFile}.new`, `${target}\n`);
+    renameSync(`${choiceFile}.new`, choiceFile);
+    dataDir = target;
+  } catch (error) {
+    appendFileSync(logFile, `${(error as Error).stack}\n`);
+    problem = `Your files didn't move, and they are still in the old folder. ${(error as Error).message}`;
+    await removeData(target);
+  }
+  await new Promise((resolve) => {
+    busy.close(resolve);
+    busy.closeAllConnections();
+  });
+  stop = await start(problem);
+  // The server works with the copy now, so the old one can go.
+  if (!problem) await removeData(old).catch((error) => appendFileSync(logFile, `Can't delete the old files: ${error.message}\n`));
+}
