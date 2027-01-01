@@ -1,11 +1,8 @@
 services:
   netstick:
-    build:
-      context: .
-      dockerfile: server/Dockerfile
-    image: netstick
-    # The image is built from this repository, it can't be downloaded.
-    pull_policy: build
+    image: ghcr.io/mjlhthomassen/netstick:latest
+    # Downloads the newest version every time you run "docker compose up".
+    pull_policy: always
     container_name: netstick
     init: true
     restart: unless-stopped

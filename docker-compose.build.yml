@@ -1,0 +1,9 @@
+# Builds the server from this folder instead of downloading the image.
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  netstick:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: netstick
+    pull_policy: build
