@@ -13,6 +13,7 @@ ENV NODE_ENV=production NETSTICK_DATA=/data NETSTICK_DOCKER=1
 WORKDIR /app
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
 COPY server/src ./src
 COPY --from=build /app/server/dist ./dist
 COPY --from=build /app/server/dist-mock/mock-stick.mjs ./dist-mock/

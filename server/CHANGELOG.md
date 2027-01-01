@@ -2,6 +2,10 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.21.1
+
+- Every version of the server also comes as a ready-made Docker image, for normal PCs and for ARM computers like a Raspberry Pi
+
 ## 0.21.0
 
 - Pairing codes have 12 letters now, so nobody can guess them. To pair a stick, it needs firmware 0.13.0 or newer. Sticks that are already paired keep working
