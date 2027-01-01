@@ -4,6 +4,7 @@ import { computed } from "vue";
 import type { Folder } from "../../../src/types.ts";
 import { useDraggable, useDropTarget } from "../lib/dragging.ts";
 import { count } from "../lib/format.ts";
+import { sortText } from "../lib/sort.ts";
 import { isNarrow } from "../lib/narrow.ts";
 import { layout, pageOf, sticks, tree } from "../store.ts";
 import FileArt from "./FileArt.vue";
@@ -33,7 +34,7 @@ const { isTarget } = drop;
       </span>
       <span class="label">
         <span class="name strong" :title="folder.name"><SolidIcon v-if="pictures.length" name="folder" :size="20" />{{ folder.name }}</span>
-        <span class="name small muted">{{ count(inside, "item") }}<template v-if="showsSticks"> · <StickNames :place="{ kind: 'folder', id: folder.id }" short /></template></span>
+        <span class="name small muted">{{ sortText(folder) || count(inside, "item") }}<template v-if="showsSticks"> · <StickNames :place="{ kind: 'folder', id: folder.id }" short /></template></span>
       </span>
     </a>
     <StickToggles v-if="sticks.length" :place="{ kind: 'folder', id: folder.id }" :name="folder.name" menu />
@@ -41,15 +42,10 @@ const { isTarget } = drop;
 </template>
 
 <style>
-/* The menu with sticks is larger than the tile. */
-.tile.folder-tile { position: relative; overflow: visible; }
-.folder-tile > a { color: inherit; text-decoration: none; }
-.folder-tile .label { display: block; padding-right: 48px; }
 .folder-tile .strong svg { margin: -3px 6px 0 0; vertical-align: middle; color: var(--accent); }
 .folder-tile.target { background: var(--accent-tint); outline: 2px solid var(--accent); }
 .folder-art { display: grid; place-content: center; aspect-ratio: 4 / 3; background: var(--accent-tint); color: var(--accent); }
 .folder-art.pictures { place-content: stretch; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--soft); }
 .folder-art .art.small { width: 100%; height: 100%; aspect-ratio: auto; min-height: 0; }
 .folder-art .art canvas { object-fit: contain; }
-.folder-tile .stick-menu { position: absolute; right: 2px; bottom: 6px; }
 </style>

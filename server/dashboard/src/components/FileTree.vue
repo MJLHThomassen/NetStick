@@ -4,6 +4,7 @@ import { computed, reactive } from "vue";
 import type { Folder, LibraryFile, Stick } from "../../../src/types.ts";
 import { count, formatBytes } from "../lib/format.ts";
 import { type Check, type FolderState, overview } from "../../../src/selection.ts";
+import { sorted, sortText } from "../lib/sort.ts";
 import type { Place } from "../../../src/tree.ts";
 import { toggleOnStick, tree } from "../store.ts";
 import ItemIcon from "./ItemIcon.vue";
@@ -28,10 +29,10 @@ const now = computed(() => overview(tree.value, props.stick));
 const find = computed(() => props.find.trim().toLowerCase());
 
 const isShown = (state: FolderState) => !props.onlyOnStick || state.filesOn > 0 || state.check === "true";
-const foldersIn = (id: number | null) => tree.value.foldersIn(id).filter((folder) => isShown(now.value.folders.get(folder.id)!));
+const foldersIn = (id: number | null) => sorted(tree.value.foldersIn(id)).filter((folder) => isShown(now.value.folders.get(folder.id)!));
 const isFileShown = (file: LibraryFile) => !props.onlyOnStick || now.value.files.has(file.id);
 
-function fileRow(file: LibraryFile, depth: number, info = formatBytes(file.size)): Row {
+function fileRow(file: LibraryFile, depth: number, info = sortText(file) || formatBytes(file.size)): Row {
   const check = now.value.files.has(file.id) ? "true" : "false";
   return { key: `file-${file.id}`, place: { kind: "file", id: file.id }, name: file.name, depth, check, info, open: null };
 }
@@ -44,13 +45,13 @@ function folderRows(folder: Folder, depth: number): Row[] {
   return [
     row,
     ...foldersIn(folder.id).flatMap((child) => folderRows(child, depth + 1)),
-    ...tree.value.filesIn(folder.id).filter(isFileShown).map((file) => fileRow(file, depth + 1)),
+    ...sorted(tree.value.filesIn(folder.id)).filter(isFileShown).map((file) => fileRow(file, depth + 1)),
   ];
 }
 
 function rootRows(): Row[] {
   const row = stateRow("root", { kind: "root" }, "Root", 0, now.value.root);
-  return row.open ? [row, ...tree.value.filesIn(null).filter(isFileShown).map((file) => fileRow(file, 1))] : [row];
+  return row.open ? [row, ...sorted(tree.value.filesIn(null)).filter(isFileShown).map((file) => fileRow(file, 1))] : [row];
 }
 
 function stateRow(key: string, place: Place, name: string, depth: number, { files, filesOn, check }: FolderState): Row {
@@ -60,8 +61,8 @@ function stateRow(key: string, place: Place, name: string, depth: number, { file
 
 const found = computed(() => {
   const matches = (item: Folder | LibraryFile) => item.name.toLowerCase().includes(find.value);
-  const folders = tree.value.folders.filter((folder) => matches(folder) && isShown(now.value.folders.get(folder.id)!));
-  const files = tree.value.files.filter((file) => matches(file) && isFileShown(file));
+  const folders = sorted(tree.value.folders).filter((folder) => matches(folder) && isShown(now.value.folders.get(folder.id)!));
+  const files = sorted(tree.value.files).filter((file) => matches(file) && isFileShown(file));
   return {
     rows: [
       ...folders.slice(0, MAX_FOUND).flatMap((folder) => folderRows(folder, 0).map((row) => ({ ...row, key: `${folder.id} ${row.key}`, openKey: row.key }))),
