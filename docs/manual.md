@@ -47,29 +47,29 @@ With Docker, see [Use your own folder with Docker](#use-your-own-folder-with-doc
 
 ### Docker
 
-Update with Docker Compose:
-
-```sh
-git pull
-docker compose up -d --build
-```
-
-Update without Compose: run the `docker build` command from the [README](../README.md#docker) again. Then remove the container with `docker rm -f netstick`, and run the `docker run` command again. Your files and sticks are kept in the volume.
+To update with Docker Compose, run `docker compose up -d --build` again. To update without Compose, run the `docker build` command from the [README](../README.md#docker) again. Then remove the container with `docker rm -f netstick`, and run the `docker run` command again. Your files and sticks are kept in the volume.
 
 #### Settings for Docker
 
-With Compose, set these in a `.env` file next to `docker-compose.yml`. Without Compose, add them to the `docker run` command, like `-e NETSTICK_MAX_UPLOAD_MB=200`.
+With Compose, add these to the service in `docker-compose.yml` and run `docker compose up -d`:
+
+```yaml
+    environment:
+      NETSTICK_MAX_UPLOAD_MB: 200
+```
+
+Without Compose, add them to the `docker run` command, like `-e NETSTICK_MAX_UPLOAD_MB=200`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `NETSTICK_PUBLISH` | `7842` | Port on your server |
 | `NETSTICK_PUBLISH_HTTPS` | `7843` | Port for https on your server. Change it if another program uses port 7843 |
-| `NETSTICK_FOLDER` | A Docker volume | Folder on your server for your files, like `/srv/netstick` |
+| `NETSTICK_FOLDER` | Empty | The folder that the dashboard shows in **Settings**. See [Use your own folder with Docker](#use-your-own-folder-with-docker) |
 | `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 | `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
 
-Without Compose, you change a port with `-p` and the variable together, like `-p 9000:7842 -e NETSTICK_PUBLISH=9000`. The sticks use the https port too, so pairing fails if `NETSTICK_PUBLISH_HTTPS` is wrong.
+To use another port, change the first number of the port and set the variable to the same number. For example, use `"9000:7842"` under `ports:` with `NETSTICK_PUBLISH: 9000`. Without Compose that is `-p 9000:7842 -e NETSTICK_PUBLISH=9000`. The sticks use the https port too, so pairing fails if `NETSTICK_PUBLISH_HTTPS` is wrong.
 
 #### Use your own folder with Docker
 
@@ -80,23 +80,118 @@ sudo mkdir -p /srv/netstick
 sudo chown 1000:1000 /srv/netstick
 ```
 
-Do you already have files in NetStick? They don't move by themselves. Copy them before you set `NETSTICK_FOLDER`:
+Do you already have files in NetStick? They don't move by themselves. Copy them first:
 
 ```sh
-docker compose stop
-sudo docker compose cp netstick:/data/. /srv/netstick
+docker stop netstick
+sudo docker cp netstick:/data/. /srv/netstick
 sudo chown -R 1000:1000 /srv/netstick
 ```
 
-Then set `NETSTICK_FOLDER=/srv/netstick` in `.env` and run `docker compose up -d --build`. The dashboard shows the folder in **Settings**.
+Then change these lines of the service in `docker-compose.yml`, and run `docker compose up -d`. The dashboard shows the folder in **Settings**.
+
+```yaml
+    environment:
+      NETSTICK_FOLDER: /srv/netstick
+    volumes:
+      - /srv/netstick:/data
+```
 
 Without Compose, use `-v /srv/netstick:/data -e NETSTICK_FOLDER=/srv/netstick` in the `docker run` command.
+
+If you cloned this repository and use its `docker-compose.yml`, you only have to set the variables in a `.env` file next to it. The ports and the folder then change too.
 
 ### Use it over the internet
 
 The sticks connect to the server, so you don't need to open ports on your router at home for the sticks.
 
-Don't open port 7842 or 7843 to the internet. Port 7842 is not encrypted, and browsers can't check the certificate of port 7843. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
+Don't open port 7842 or 7843 to the internet. Port 7842 is not encrypted, and browsers can't check the certificate of port 7843. Use a reverse proxy with HTTPS. This is a program in front of NetStick that has a normal certificate for your domain name.
+
+These rules count for every proxy:
+
+- Send everything to port 7842 of NetStick, with http.
+- Set `NETSTICK_TRUST_PROXY` to `1`. Without it, NetStick sees all visitors as one. Use a higher number if there are more proxies behind each other.
+- The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers.
+- The proxy has to allow uploads as large as `NETSTICK_MAX_UPLOAD_MB`.
+- Enter the address of the proxy on your sticks, like `https://netstick.example.com`. They need a normal certificate, like one from Let's Encrypt.
+
+With Docker, leave out `ports:` in the service of NetStick if the proxy runs in Docker too. Then nobody can go around the proxy. If the proxy runs on the same computer but not in Docker, use `"127.0.0.1:7842:7842"`.
+
+#### Traefik
+
+The [README](../README.md#behind-a-reverse-proxy) has an example with Traefik and NetStick together. Do you already use Traefik? Then you only need this service. Change the domain name, and use the names of your own network, entry point and certificate resolver.
+
+```yaml
+services:
+  netstick:
+    build:
+      context: https://github.com/MJLHThomassen/NetStick.git#main
+      dockerfile: server/Dockerfile
+    container_name: netstick
+    init: true
+    restart: unless-stopped
+    environment:
+      NETSTICK_TRUST_PROXY: 1
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik
+      - traefik.http.routers.netstick.rule=Host(`netstick.example.com`)
+      - traefik.http.routers.netstick.entrypoints=websecure
+      - traefik.http.routers.netstick.tls.certresolver=letsencrypt
+      - traefik.http.services.netstick.loadbalancer.server.port=7842
+    networks:
+      - traefik
+    volumes:
+      - netstick-data:/data
+
+networks:
+  traefik:
+    external: true
+
+volumes:
+  netstick-data:
+```
+
+Traefik stops an upload after 60 seconds. If large files fail, add this to the command of Traefik:
+
+```
+--entrypoints.websecure.transport.respondingtimeouts.readtimeout=10m
+```
+
+#### Caddy
+
+Caddy gets a certificate by itself and sends the right headers. Put this in the `Caddyfile`:
+
+```
+netstick.example.com {
+    reverse_proxy netstick:7842
+}
+```
+
+Caddy has to be in the same Docker network as NetStick. If Caddy doesn't run in Docker, use `127.0.0.1:7842`.
+
+#### Nginx
+
+Nginx only allows uploads of 1 MB, so set `client_max_body_size` too. You have to get the certificate yourself, for example with Certbot.
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name netstick.example.com;
+    ssl_certificate /etc/letsencrypt/live/netstick.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/netstick.example.com/privkey.pem;
+    client_max_body_size 100m;
+
+    location / {
+        proxy_pass http://127.0.0.1:7842;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+In Nginx Proxy Manager, add a proxy host with the scheme `http`, the name or IP address of your server and port `7842`. Choose a certificate under **SSL**.
 
 ### Backup
 
@@ -105,7 +200,7 @@ Stop NetStick before you copy its data. The data is in:
 - Windows: `C:\ProgramData\NetStick`
 - Mac: `/Library/Application Support/NetStick`
 - Linux: `/var/lib/netstick`
-- Docker: the `netstick-data` volume, or the folder in `NETSTICK_FOLDER`
+- Docker: the `netstick-data` volume, or your own folder
 
 If you chose another folder in the dashboard, copy that one too.
 

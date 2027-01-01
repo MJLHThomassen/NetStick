@@ -56,16 +56,95 @@ Open `http://<your server>:7842`, enter the setup code and choose a password.
 
 ### Docker Compose
 
+Put this in a file `docker-compose.yml`:
+
+```yaml
+services:
+  netstick:
+    build:
+      context: https://github.com/MJLHThomassen/NetStick.git#main
+      dockerfile: server/Dockerfile
+    container_name: netstick
+    init: true
+    restart: unless-stopped
+    ports:
+      - "7842:7842"
+      - "7843:7843"
+    volumes:
+      - netstick-data:/data
+
+volumes:
+  netstick-data:
+```
+
+Run these commands in the same folder. The first time takes a few minutes, because Docker builds the server from GitHub.
+
 ```sh
-git clone https://github.com/MJLHThomassen/NetStick
-cd NetStick
 docker compose up -d --build
 docker compose logs netstick    # shows the setup code
 ```
 
-Open `http://<your server>:7842`, enter the setup code and choose a password.
+Open `http://<your server>:7842`, enter the setup code and choose a password. To update, run the first command again.
 
-See [Docker](docs/manual.md#docker) in the manual for updates, settings and your own folder.
+See [Docker](docs/manual.md#docker) in the manual for settings and your own folder.
+
+### Behind a reverse proxy
+
+Use a reverse proxy if you want to reach NetStick over the internet. It gives the server a normal certificate. For a server that you only use at home, you don't need this.
+
+This example has [Traefik](https://traefik.io/traefik/) and NetStick in one `docker-compose.yml`. You need a domain name that points to your server, and ports 80 and 443 have to be open. Change `netstick.example.com` and the email address.
+
+```yaml
+services:
+  traefik:
+    image: traefik:v3
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.websecure.address=:443
+      # Gives slow uploads more time.
+      - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=10m
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.email=you@example.com
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+
+  netstick:
+    build:
+      context: https://github.com/MJLHThomassen/NetStick.git#main
+      dockerfile: server/Dockerfile
+    container_name: netstick
+    init: true
+    restart: unless-stopped
+    environment:
+      NETSTICK_TRUST_PROXY: 1
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.netstick.rule=Host(`netstick.example.com`)
+      - traefik.http.routers.netstick.entrypoints=websecure
+      - traefik.http.routers.netstick.tls.certresolver=letsencrypt
+      - traefik.http.services.netstick.loadbalancer.server.port=7842
+    volumes:
+      - netstick-data:/data
+
+volumes:
+  letsencrypt:
+  netstick-data:
+```
+
+Start it with the same commands as above, and open `https://netstick.example.com`. Traefik shows "404 page not found" until NetStick is ready, which takes about half a minute.
+
+NetStick has no `ports:` here, so you can only reach it through Traefik. Enter `https://netstick.example.com` as the server address on your sticks.
+
+Do you already use Traefik, or another proxy like Caddy or Nginx? See [Use it over the internet](docs/manual.md#use-it-over-the-internet) in the manual.
 
 ## Licence
 
