@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -12,6 +12,8 @@ const fileUrl = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const folder = mkdtempSync(join(tmpdir(), "netstick-"));
 const addressFile = join(folder, "address.txt");
 let server: ChildProcess | undefined;
+/** Another program that uses the first port. */
+const other = createServer();
 
 /** Start the server like the installers do, and wait until it is ready. */
 async function start(): Promise<string> {
@@ -30,25 +32,33 @@ async function stop(): Promise<void> {
   rmSync(addressFile, { force: true });
 }
 
+/** Send a password to the server. */
+const send = (address: string, path: string, body: object) =>
+  fetch(new URL(path, address), {
+    method: "POST",
+    headers: { "x-netstick": "1", "content-type": "application/json" },
+    body: JSON.stringify({ password: "correct horse battery", ...body }),
+  });
+
 after(() => {
+  other.close();
   server?.kill();
   rmSync(folder, { recursive: true, force: true });
 });
 
 test("an installed server picks free ports and keeps them", async () => {
-  const other = createServer().listen(7842, "127.0.0.1");
-  // Another program on this computer can use the port too, and that's fine.
+  other.listen(7842, "127.0.0.1");
+  // If this computer already uses the port for something else, that's fine too.
   await Promise.race([once(other, "listening"), once(other, "error")]);
 
   const first = await start();
   assert.match(first, /^http:\/\/localhost:\d+\/#setup=[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-  const { port } = new URL(first);
+  const { port, hash } = new URL(first);
   assert.notEqual(port, "7842");
-  assert.match(execFileSync(process.execPath, [fileUrl("../installer/check.ts"), addressFile, "new"], { encoding: "utf8" }), /NetStick works/);
+  assert.ok((await send(first, "/api/setup", { code: hash.slice("#setup=".length) })).ok);
   await stop();
-  other.close();
 
   assert.equal(await start(), `http://localhost:${port}/`, "the same port, and no setup code anymore");
-  assert.match(execFileSync(process.execPath, [fileUrl("../installer/check.ts"), addressFile, "used"], { encoding: "utf8" }), /NetStick works/);
+  assert.ok((await send(first, "/api/login", {})).ok, "the password is still there");
   await stop();
 });
