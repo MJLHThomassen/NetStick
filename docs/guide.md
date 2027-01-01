@@ -140,7 +140,7 @@ The stick copies the files within a few seconds. Designs that you add to this fo
 
 Always use the dashboard to add or download designs. The folder in **Settings** is the data storage of NetStick. Your designs are in there, but not under their own names, and designs that you put in there yourself don't show up.
 
-To remove a design from the stick, click the name of the stick again or delete the design in the library. Deleted files stay in **Recently deleted** for 30 days.
+To remove a design from the stick, click the name of the stick again or delete the design in the library. Deleted files stay in the **Trash** for 30 days.
 
 ### Without a server
 

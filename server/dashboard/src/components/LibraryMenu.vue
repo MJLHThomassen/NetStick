@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The menu of the library on a phone: how it shows files, and the deleted files.
+// The menu of the library on a phone: how it shows files, and the trash.
 import { useTemplateRef } from "vue";
 import { LAYOUTS } from "../lib/layouts.ts";
 import { useMenu } from "../lib/menu.ts";
@@ -23,7 +23,7 @@ function choose(value: Layout) {
       <button v-for="{ value, icon, label } in LAYOUTS" :key="value" type="button" :aria-pressed="layout === value" @click="choose(value)">
         <LineIcon :name="icon" />{{ label }}<LineIcon v-if="layout === value" name="save" class="end" />
       </button>
-      <a class="item line" href="#deleted"><LineIcon name="delete" />Recently deleted<span v-if="library.trashCount" class="muted end">{{ library.trashCount }}</span></a>
+      <a class="item line" href="#trash"><LineIcon name="delete" />Trash<span v-if="library.trashCount" class="muted end">{{ library.trashCount }}</span></a>
     </div>
   </div>
 </template>
