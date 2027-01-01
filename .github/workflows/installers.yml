@@ -112,8 +112,9 @@ jobs:
       - name: Stop and start the server with the account of somebody who is not an administrator
         shell: pwsh
         run: |
-          $password = 'Only-4-this-test!'
+          $password = 'Only-4-a-test!'
           net user visitor $password /add
+          if ($LASTEXITCODE) { throw 'The account is not made' }
           $visitor = [pscredential]::new('visitor', (ConvertTo-SecureString $password -AsPlainText -Force))
           function Invoke-Task($action) {
             $process = Start-Process schtasks.exe "$action /TN NetStick" -Credential $visitor -WorkingDirectory C:\ -Wait -PassThru
