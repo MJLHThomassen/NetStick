@@ -11,7 +11,7 @@ Everything NetStick can do. Is this your first time? Start with the [guide](guid
 
 The server keeps your files and sends them to your sticks. It has to be on to sync. Without the server, the files on your sticks keep working.
 
-The installers are for Windows, Mac and Linux. NetStick starts together with the computer and uses ports 7842 (http) and 7843 (https). If one of them is already in use, the installed server chooses the next two free ports. The sticks need both ports.
+The installers are for Windows, Mac and Linux. NetStick starts together with the computer and uses ports 7842 (http) and 7843 (https). If one of them is already in use, the installed server chooses the next two free ports. The sticks use these ports too.
 
 ### The icon in Windows
 
@@ -93,7 +93,7 @@ Without Compose, add them to the `docker run` command, like `-e NETSTICK_MAX_UPL
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 | `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
 
-To use another port, change the first number of the port and set the variable to the same number. For example, use `"9000:7842"` under `ports:` with `NETSTICK_PUBLISH: 9000`. Without Compose that is `-p 9000:7842 -e NETSTICK_PUBLISH=9000`. The sticks use the https port too, so pairing fails if `NETSTICK_PUBLISH_HTTPS` is wrong.
+To use another port, change the first number of the port and set the variable to the same number. For example, use `"9000:7842"` under `ports:` with `NETSTICK_PUBLISH: 9000`. Without Compose that is `-p 9000:7842 -e NETSTICK_PUBLISH=9000`. Sticks get the wrong address if `NETSTICK_PUBLISH_HTTPS` is wrong.
 
 #### Use your own folder with Docker
 
@@ -324,7 +324,7 @@ Choose **Sticks** and **Flash via USB** in the dashboard, on a computer in Chrom
 
 Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:7843`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
 
-Sticks get this certificate when you pair them. After that they only connect to your server, and the connection is encrypted. The page of the stick shows a lock next to the address of the server. The links on that page open the https address, so your browser shows the same warning there.
+Sticks can use this address too. They then only connect to your server, and the connection is encrypted. The page of the stick shows a lock next to the address of the server. The links on that page open the https address, so your browser shows the same warning there.
 
 If you open the dashboard on the computer where the server is installed, with an address that starts with `http://localhost`, USB works right away.
 
@@ -375,7 +375,7 @@ Without a server, all files on the stick are your own. You put them on the stick
 - If you change a synced file on the machine, the stick keeps your version under a new name, like `Rose 2.pes`, before it copies a new version from the server. If your version has a different size, this also happens with the next change of another file.
 - The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
 - The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.
-- You can enter the address of your server with or without `http://` or `https://`. If the server has an encrypted address, the stick uses that. Enter `https://` if you never want to use a connection that is not encrypted.
+- The stick uses exactly the address that you enter. With `https://` the connection is encrypted. With `http://` it isn't, so others on your network can read your files. If you leave it out, the stick tries `https://` first.
 - The stick accepts the certificate that your server makes itself. Certificates from small, rarely used providers may not work.
 
 ### Update over Wi-Fi

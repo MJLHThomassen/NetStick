@@ -111,13 +111,6 @@ bool server_client_write(const char* data, size_t size);
 const char* server_client_get_etag(void);
 
 /**
- * @brief Get the address where the server sent the stick in the last answer.
- *
- * @return The address, or an empty text
- */
-const char* server_client_get_location(void);
-
-/**
  * @brief Get the reason why the last request failed.
  *
  * @return A message for the user

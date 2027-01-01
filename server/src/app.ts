@@ -7,6 +7,7 @@ import { TLSSocket } from "node:tls";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { cleanStickServer, findLanAddress } from "./addresses.ts";
 import { Auth, FailureLimiter } from "./auth.ts";
 import type { Config } from "./config.ts";
 import { listFolders, makeFolder } from "./data-folder.ts";
@@ -418,7 +419,12 @@ export async function buildApp(
         library.restore(idFrom(request.params.id)),
       );
 
-      signedIn.get("/api/firmware", async () => ({ cable: firmware.forCable(), notes: firmware.notes(), httpsPort: config.publicHttpsPort || null }));
+      signedIn.get("/api/firmware", async () => {
+        const httpsPort = config.publicHttpsPort || null;
+        // In Docker, the server only knows the address inside its own network.
+        const host = httpsPort && options.dataFolder?.setIn !== "docker" ? await findLanAddress() : null;
+        return { cable: firmware.forCable(), notes: firmware.notes(), httpsPort, httpsAddress: host && `https://${host}:${httpsPort}` };
+      });
       signedIn.get<{ Params: { board: string } }>("/api/firmware/:board", async (request, reply) =>
         reply.type("application/octet-stream").send(await firmware.cableFile(request.params.board)),
       );
@@ -521,6 +527,19 @@ export async function buildApp(
       signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/pair-code", async (request) =>
         sticks.newPairCode(idFrom(request.params.id)),
       );
+      // What the dashboard puts on the stick together with the firmware, see docs/sync-protocol.md.
+      signedIn.post<{ Params: { id: string } }>("/api/sticks/:id/flash", async (request) => {
+        const server = cleanStickServer(body(request).server);
+        const id = idFrom(request.params.id);
+        // Another port is a reverse proxy, with another certificate.
+        const isOurs = Number(server.port || 443) === config.publicHttpsPort;
+        return {
+          server: server.origin,
+          certificate: (isOurs && options.certificate) || "",
+          code: sticks.newFlashCode(id),
+          name: sticks.get(id).name,
+        };
+      });
       signedIn.put<{ Params: { id: string } }>("/api/sticks/:id/root", async (request) =>
         sticks.assignRoot(idFrom(request.params.id), true),
       );
@@ -538,19 +557,20 @@ export async function buildApp(
 
   // Sticks, see docs/sync-protocol.md
 
-  // The stick asks this over http before it pairs, and uses https from then on.
+  // A stick asks this over https if it doesn't know the certificate. The pairing code proves if it is the right one.
   app.get("/api/device/certificate", async (request) => {
     // Behind a reverse proxy, the stick can't reach our own https port.
     if (!options.certificate || request.headers["x-forwarded-for"]) throw new HttpError(404, "This server has no certificate of its own.");
-    return { port: config.publicHttpsPort, certificate: options.certificate };
+    return { certificate: options.certificate };
   });
 
   app.post("/api/device/pair", async (request) => {
     pairFailures.check(request.ip);
     const { nonce, proof, board, firmware } = body(request);
     if (typeof nonce !== "string" || !/^[0-9a-f]{32}$/.test(nonce)) throw new HttpError(400, "The stick didn't send a nonce.");
-    // A reverse proxy has its own certificate, which we don't know.
-    const certificate = request.headers["x-forwarded-for"] ? "" : (options.certificate ?? "");
+    // Without https there is no certificate. A reverse proxy has its own, which we don't know.
+    const usesOurs = (request.raw.socket as TLSSocket).encrypted && !request.headers["x-forwarded-for"];
+    const certificate = (usesOurs && options.certificate) || "";
     for (const waiting of sticks.waitingForPairing()) {
       const makeServerProof = await checkStick(waiting.codeHash, certificate, nonce, proof);
       const paired = makeServerProof && sticks.pair(waiting, { board: shortText(board, 60) ?? undefined, firmware: shortText(firmware, 60) ?? undefined });

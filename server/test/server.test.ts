@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
+import { type IncomingMessage, request } from "node:http";
 import { request as httpsRequest } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -992,7 +992,9 @@ test("download the newest firmware for the cable", async () => {
   assert.equal((await s.call("GET", "/api/firmware/t_dongle_s3")).status, 502);
 
   const without = await startServer();
-  assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null, notes: [], httpsPort: 7843 });
+  const { httpsAddress, ...rest } = (await without.call("GET", "/api/firmware")).json;
+  assert.deepEqual(rest, { cable: null, notes: [], httpsPort: 7843 });
+  assert.match(httpsAddress ?? "https://1.1.1.1:7843", /^https:\/\/[\d.]+:7843$/); // null without a network
 });
 
 test("use the dashboard over https", async () => {
@@ -1042,31 +1044,52 @@ test("use the dashboard over https", async () => {
 
   // A stick gets the certificate, but never the private key.
   const forStick = await (await fetch(`${httpUrl}/api/device/certificate`)).json();
-  assert.deepEqual(forStick, { port: 9443, certificate: certificate.cert });
+  assert.deepEqual(forStick, { certificate: certificate.cert });
   assert.match(certificate.cert, /^-----BEGIN CERTIFICATE-----/);
   assert.doesNotMatch(certificate.cert, /PRIVATE/);
   const behindProxy = await fetch(`${httpUrl}/api/device/certificate`, { headers: { "x-forwarded-for": "10.0.0.1" } });
   assert.equal(behindProxy.status, 404);
 
-  // A stick only pairs if the certificate that it got is the one of this server.
+  // With https, a stick only pairs if the certificate that it got is the one of this server.
   const headers = { cookie, "x-netstick": "1", "content-type": "application/json" };
   const made = await fetch(`${httpUrl}/api/sticks`, { method: "POST", headers, body: JSON.stringify({ name: "One" }) });
   const { stick, pairCode } = (await made.json()) as { stick: { id: number }; pairCode: string };
   assert.match(pairCode, /^\w{4}-\w{4}-\w{4}$/);
-  const pair = async (seen: string, newCode = pairCode, more = {}) => {
+  const post = (path: string, body: unknown) => fetch(`${httpUrl}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+  const pair = async (seen: string, newCode = pairCode, more = {}, overHttps = true) => {
     const pairing = await startPairing(newCode, seen);
     assert.doesNotMatch(JSON.stringify(pairing.request), new RegExp(newCode));
-    const response = await fetch(`${httpUrl}/api/device/pair`, { method: "POST", headers: { "content-type": "application/json", ...more }, body: JSON.stringify(pairing.request) });
-    return { status: response.status, isServer: response.ok && pairing.isServer((await response.json()) as { token: string; proof: string }) };
+    const options = { port: overHttps ? (server.address() as AddressInfo).port : new URL(httpUrl).port, path: "/api/device/pair", method: "POST", agent: false, headers: { "content-type": "application/json", ...more } };
+    const answer = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const use = async (response: IncomingMessage) => resolve({ status: response.statusCode!, text: (await response.toArray()).join("") });
+      const sent = overHttps ? httpsRequest({ ...options, ca: certificate.cert, checkServerIdentity: () => undefined }, use) : request(options, use);
+      sent.on("error", reject).end(JSON.stringify(pairing.request));
+    });
+    return { status: answer.status, isServer: answer.status === 200 && pairing.isServer(JSON.parse(answer.text) as { token: string; proof: string }) };
   };
   const other = await getCertificate(join(tempDir(), "other"));
   assert.equal((await pair(other.cert)).status, 403, "somebody in between has another certificate");
   assert.equal((await pair(certificate.cert + other.cert)).status, 403);
-  assert.equal((await pair("")).status, 403, "the stick must use https if the server has it");
+  assert.equal((await pair("")).status, 403, "the certificate must be in the proof");
+  assert.equal((await pair(certificate.cert, pairCode, {}, false)).status, 403, "somebody in between can't pass it on over http");
   assert.deepEqual(await pair(certificate.cert), { status: 200, isServer: true });
   const again = await fetch(`${httpUrl}/api/sticks/${stick.id}/pair-code`, { method: "POST", headers, body: "{}" });
   const next = ((await again.json()) as { pairCode: string }).pairCode;
   assert.deepEqual(await pair("", next, { "x-forwarded-for": "10.0.0.1" }), { status: 200, isServer: true }, "a reverse proxy has its own certificate");
+  const third = ((await (await post(`/api/sticks/${stick.id}/pair-code`, {})).json()) as { pairCode: string }).pairCode;
+  assert.deepEqual(await pair("", third, {}, false), { status: 200, isServer: true }, "a stick can also use http");
+
+  // The dashboard puts a code that stays valid on a new stick, with the certificate of this server.
+  const flashed = async (server: string) => (await (await post(`/api/sticks/${stick.id}/flash`, { server })).json()) as { certificate: string; code: string };
+  assert.equal((await flashed("https://sticks.example.com")).certificate, "", "a reverse proxy has its own certificate");
+  const forFlash = await flashed("https://192.168.1.10:9443/");
+  assert.deepEqual(forFlash, { server: "https://192.168.1.10:9443", certificate: certificate.cert, code: forFlash.code, name: "One" });
+  assert.match(forFlash.code, /^\w{24}$/);
+  assert.deepEqual(await pair(certificate.cert, forFlash.code), { status: 200, isServer: true });
+  assert.equal((await pair(certificate.cert, forFlash.code)).status, 403, "the code only works once");
+  for (const server of ["http://192.168.1.10:7842", "https://localhost:9443", "192.168.1.10", "https://a.nl/x", 5]) {
+    assert.equal((await post(`/api/sticks/${stick.id}/flash`, { server })).status, 400);
+  }
 
   const session = await fetch(`${httpUrl}/api/session`, { headers: { cookie } });
   assert.equal(((await session.json()) as { signedIn: boolean }).signedIn, true);

@@ -106,6 +106,12 @@ static void add_server(cJSON* json)
     cJSON_AddStringToObject(json, "name", stick_name);
     cJSON_AddStringToObject(json, "server", server);
     cJSON_AddBoolToObject(json, "encrypted", strncmp(server, "https://", strlen("https://")) == 0);
+
+    // The server that the stick pairs with when it has Wi-Fi.
+    char code[SETTINGS_CODE_SIZE];
+    bool is_waiting = settings_read(SETTINGS_KEY_NEW_CODE, code, sizeof(code)) &&
+                      settings_read(SETTINGS_KEY_NEW_SERVER, server, sizeof(server));
+    cJSON_AddStringToObject(json, "newServer", is_waiting ? server : "");
     cJSON_AddBoolToObject(json, "mayPair", web_page_pairing_is_allowed());
 }
 

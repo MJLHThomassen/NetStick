@@ -115,7 +115,8 @@ const char* web_page_pairing_save(const cJSON* json)
     }
 
     // The code comes last, because the stick starts to pair when there is a code.
-    if (!settings_save(SETTINGS_KEY_NEW_SERVER, server) ||
+    if (!settings_remove(SETTINGS_KEY_NEW_CERTIFICATE) ||
+        !settings_save(SETTINGS_KEY_NEW_SERVER, server) ||
         !settings_save(SETTINGS_KEY_NEW_CODE, code))
     {
         return "The stick can't save this.";

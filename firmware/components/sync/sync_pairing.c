@@ -19,6 +19,11 @@
 #define ANSWER_SIZE  512
 #define RETRY_WAIT_S 10
 
+// HTTP status codes from 300 to 399 send the stick to another address. From 500 on, something is
+// wrong with the server.
+#define REDIRECT     300
+#define SERVER_ERROR 500
+
 /**
  * @brief The answer from the server.
  */
@@ -142,6 +147,42 @@ static int try_again_later(const char* address, bool has_wrong_certificate)
     return RETRY_WAIT_S;
 }
 
+/**
+ * @brief Find the server to pair with. If the dashboard gave its certificate, only use that one.
+ */
+static bool find_new_server(const char* entered, sync_found_server_t* server)
+{
+    memset(server, 0, sizeof(*server));
+
+    if (settings_read(
+            SETTINGS_KEY_NEW_CERTIFICATE, server->certificate, sizeof(server->certificate)
+        ))
+    {
+        strlcpy(server->address, entered, sizeof(server->address));
+        return true;
+    }
+
+    return sync_find_server(entered, server);
+}
+
+/**
+ * @brief Get a message for the user about why pairing failed.
+ */
+static const char* get_problem(int status)
+{
+    if (status == SERVER_CLIENT_OK)
+    {
+        return "This is not the server that made the code.";
+    }
+
+    if (status >= REDIRECT && status < REDIRECT + 100)
+    {
+        return "This server has another address. Try it with https:// in front.";
+    }
+
+    return server_client_get_error();
+}
+
 int sync_pairing_run(void)
 {
     char entered[SETTINGS_SERVER_SIZE];
@@ -156,7 +197,7 @@ int sync_pairing_run(void)
     }
 
     sync_found_server_t server;
-    if (!sync_find_server(entered, &server))
+    if (!find_new_server(entered, &server))
     {
         return try_again_later(entered, server.has_wrong_certificate);
     }
@@ -168,12 +209,14 @@ int sync_pairing_run(void)
                      ? send_proof(&proof, &answer)
                      : SERVER_CLIENT_NO_ANSWER;
 
-    if (status == SERVER_CLIENT_NO_ANSWER)
+    // A reverse proxy answers with an error like 502 while the server restarts.
+    if (status == SERVER_CLIENT_NO_ANSWER || status >= SERVER_ERROR)
     {
         return try_again_later(server.address, false);
     }
 
     settings_remove(SETTINGS_KEY_NEW_CODE); // a code only works once
+    settings_remove(SETTINGS_KEY_NEW_CERTIFICATE);
 
     pair_result_t result;
     bool ok = status == SERVER_CLIENT_OK && parse_answer(answer.text, &proof, &result) &&
@@ -182,10 +225,7 @@ int sync_pairing_run(void)
 
     if (!ok)
     {
-        const char* reason = status == SERVER_CLIENT_OK
-                                 ? "This is not the server that made the code."
-                                 : server_client_get_error();
-        sync_state_set(SYNC_STATE_NOT_PAIRED, "Pairing failed. %s", reason);
+        sync_state_set(SYNC_STATE_NOT_PAIRED, "Pairing failed. %s", get_problem(status));
         return 0;
     }
 

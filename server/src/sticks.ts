@@ -15,6 +15,8 @@ import type { Folder, LibraryFile, OwnFile, Progress, Selection, Stick, StickDev
 const PAIR_MS = 15 * 60 * 1000;
 /** Long enough that nobody can guess the code from a proof in that time. */
 const PAIR_CODE_LENGTH = 12;
+/** The code that is put on a stick together with the firmware. Nobody has to type it, and it stays valid until it is used. */
+const FLASH_CODE_LENGTH = 24;
 
 interface StickRow {
   id: number;
@@ -247,13 +249,22 @@ export class Sticks {
 
   /** Create a new pairing code. The old pairing works until the new code is used. */
   newPairCode(id: number): { pairCode: string; pairExpiresAt: number } {
-    this.#row(id);
     const code = newCode(PAIR_CODE_LENGTH);
     const expires = Date.now() + PAIR_MS;
-    this.#db
-      .prepare("UPDATE sticks SET pair_code_hash = ?, pair_expires_at = ? WHERE id = ?")
-      .run(sha256(code), expires, id);
+    this.#savePairCode(id, code, expires);
     return { pairCode: showCode(code), pairExpiresAt: expires };
+  }
+
+  /** Create the pairing code to put on a stick together with the firmware. It replaces an older code. */
+  newFlashCode(id: number): string {
+    const code = newCode(FLASH_CODE_LENGTH);
+    this.#savePairCode(id, code, Number.MAX_SAFE_INTEGER);
+    return code;
+  }
+
+  #savePairCode(id: number, code: string, expires: number): void {
+    this.#row(id);
+    this.#db.prepare("UPDATE sticks SET pair_code_hash = ?, pair_expires_at = ? WHERE id = ?").run(sha256(code), expires, id);
   }
 
   /** @returns The sticks that can be paired now, with the SHA-256 of their code */

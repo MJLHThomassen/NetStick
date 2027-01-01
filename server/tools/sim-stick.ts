@@ -237,10 +237,7 @@ export class SimStick {
    */
   async pair(code: string, server = this.server): Promise<string> {
     const address = cleanAddress(server);
-    // A real stick uses https from here on. This one only proves that it got the right certificate.
-    const found = await fetch(`${address}/api/device/certificate`);
-    const { certificate } = (found.ok ? await found.json() : {}) as { certificate?: string };
-    const pairing = await startPairing(code, certificate);
+    const pairing = await startPairing(code);
     const response = await fetch(`${address}/api/device/pair`, {
       method: "POST",
       headers: { "content-type": "application/json" },

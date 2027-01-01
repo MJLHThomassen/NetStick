@@ -29,10 +29,9 @@ static char s_token[SETTINGS_TOKEN_SIZE];
 static char s_certificate[SETTINGS_CERTIFICATE_SIZE]; // empty for a known provider
 static bool s_accepts_any_certificate;
 static char s_etag[ETAG_SIZE];
-static char s_location[SETTINGS_SERVER_SIZE]; // where the server sent the stick
 
 /**
- * @brief Use three headers of the answer. ESP-IDF calls this for every header.
+ * @brief Use two headers of the answer. ESP-IDF calls this for every header.
  */
 static esp_err_t handle_event(esp_http_client_event_t* event)
 {
@@ -44,11 +43,6 @@ static esp_err_t handle_event(esp_http_client_event_t* event)
     if (strcasecmp(event->header_key, "ETag") == 0)
     {
         strlcpy(s_etag, event->header_value, sizeof(s_etag));
-    }
-
-    if (strcasecmp(event->header_key, "Location") == 0)
-    {
-        strlcpy(s_location, event->header_value, sizeof(s_location));
     }
 
     if (strcasecmp(event->header_key, "Date") == 0)
@@ -227,7 +221,6 @@ bool server_client_connection_send(const server_client_request_t* request)
     set_headers(request);
     int body_size = set_method(request);
     s_etag[0] = '\0';
-    s_location[0] = '\0';
 
     bool ok = esp_http_client_open(s_client, body_size) == ESP_OK && send_body(request) &&
               wait_for_answer(request);
@@ -273,9 +266,4 @@ bool server_client_write(const char* data, size_t size)
 const char* server_client_get_etag(void)
 {
     return s_etag;
-}
-
-const char* server_client_get_location(void)
-{
-    return s_location;
 }

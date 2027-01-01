@@ -2,7 +2,6 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <strings.h>
 
 #include <cJSON.h>
 
@@ -11,7 +10,6 @@
 #define HTTP        "http://"
 #define HTTPS       "https://"
 #define ANSWER_SIZE 2048
-#define MAX_PORT    65535
 
 /**
  * @brief The answer from the server.
@@ -34,16 +32,6 @@ static bool receive_answer(void* argument, const char* data, size_t size)
     answer->length += part;
     answer->text[answer->length] = '\0';
     return true;
-}
-
-/**
- * @brief Get the length of the name or IP address at the start of a text, without the port.
- */
-static size_t get_host_length(const char* host)
-{
-    // An IPv6 address has colons too, so it is between [ and ].
-    const char* end = host[0] == '[' ? strchr(host, ']') : NULL;
-    return end != NULL ? (size_t)(end - host) + 1 : strcspn(host, ":/");
 }
 
 /**
@@ -72,24 +60,20 @@ static int ask_for_certificate(certificate_answer_t* answer)
 }
 
 /**
- * @brief Read the certificate and the HTTPS port from the answer.
+ * @brief Read the certificate from the answer.
  *
- * @return The port, or 0 if the answer is not valid
+ * @return false if the answer is not valid
  */
-static int parse_answer(const char* text, sync_found_server_t* server)
+static bool parse_answer(const char* text, sync_found_server_t* server)
 {
     cJSON* json = cJSON_Parse(text);
-    const cJSON* port = cJSON_GetObjectItem(json, "port");
     const char* pem = cJSON_GetStringValue(cJSON_GetObjectItem(json, "certificate"));
 
-    bool ok = cJSON_IsNumber(port) && port->valueint > 0 && port->valueint <= MAX_PORT &&
-              pem != NULL &&
-              strlcpy(server->certificate, pem, sizeof(server->certificate)) <
-                  sizeof(server->certificate);
-    int number = ok && pem[0] != '\0' ? port->valueint : 0;
+    size_t size = sizeof(server->certificate);
+    bool ok = pem != NULL && pem[0] != '\0' && strlcpy(server->certificate, pem, size) < size;
 
     cJSON_Delete(json);
-    return number;
+    return ok;
 }
 
 /**
@@ -111,79 +95,19 @@ static bool find_https(const char* address, sync_found_server_t* server)
     int status = ask_for_certificate(&answer);
     server_client_set_server(address, "", "");
 
-    bool ok = status == SERVER_CLIENT_OK && parse_answer(answer.text, server) != 0;
+    bool ok = status == SERVER_CLIENT_OK && parse_answer(answer.text, server);
     server->has_wrong_certificate = status != SERVER_CLIENT_NO_ANSWER && !ok;
     return ok;
 }
 
 /**
- * @brief Check if a server sends the stick to an HTTPS address with the same name.
- *
- * A reverse proxy does that. The stick doesn't go to another name, because the user didn't enter it.
- *
- * @param[in] host The name that the user entered, without "http://"
- * @param[out] address Gets the HTTPS address, without the path
+ * @brief Use an HTTP address. Nothing is encrypted then, so the stick only does this if the user
+ * chose it, or if the server doesn't answer with HTTPS.
  */
-static bool is_sent_to_https(const char* host, char* address, size_t size)
+static void use_http(const char* address, sync_found_server_t* server)
 {
-    const char* location = server_client_get_location();
-    size_t length = get_host_length(host);
-
-    if (!starts_with(location, HTTPS))
-    {
-        return false;
-    }
-
-    const char* new_host = &location[strlen(HTTPS)];
-    if (get_host_length(new_host) != length || strncasecmp(new_host, host, length) != 0)
-    {
-        return false;
-    }
-
-    int new_length = (int)(strlen(HTTPS) + strcspn(new_host, "/?#"));
-    return snprintf(address, size, "%.*s", new_length, location) < (int)size;
-}
-
-/**
- * @brief Find a server with an HTTP address. Uses HTTPS if the server has that too.
- */
-static bool find_http(const char* address, sync_found_server_t* server)
-{
-    const char* host = &address[strlen(HTTP)];
-
-    certificate_answer_t answer;
-    server_client_set_server(address, "", "");
-    int status = ask_for_certificate(&answer);
-    if (status == SERVER_CLIENT_NO_ANSWER)
-    {
-        return false;
-    }
-
-    char https_address[SETTINGS_SERVER_SIZE];
-    if (is_sent_to_https(host, https_address, sizeof(https_address)))
-    {
-        return find_https(https_address, server);
-    }
-
+    memset(server, 0, sizeof(*server));
     strlcpy(server->address, address, sizeof(server->address));
-
-    int port = status == SERVER_CLIENT_OK ? parse_answer(answer.text, server) : 0;
-    if (port == 0)
-    {
-        server->certificate[0] = '\0';
-        return true; // this server only has HTTP
-    }
-
-    int length = snprintf(
-        server->address,
-        sizeof(server->address),
-        "%s%.*s:%d",
-        HTTPS,
-        (int)get_host_length(host),
-        host,
-        port
-    );
-    return length < (int)sizeof(server->address);
 }
 
 bool sync_find_server(const char* entered, sync_found_server_t* server)
@@ -197,7 +121,8 @@ bool sync_find_server(const char* entered, sync_found_server_t* server)
 
     if (starts_with(entered, HTTP))
     {
-        return find_http(entered, server);
+        use_http(entered, server);
+        return true;
     }
 
     char address[SETTINGS_SERVER_SIZE + sizeof(HTTPS)];
@@ -207,7 +132,12 @@ bool sync_find_server(const char* entered, sync_found_server_t* server)
         return true;
     }
 
-    // Don't use HTTP for a server that has HTTPS.
+    if (server->has_wrong_certificate)
+    {
+        return false; // this server has HTTPS, so don't use HTTP
+    }
+
     snprintf(address, sizeof(address), "%s%s", HTTP, entered);
-    return !server->has_wrong_certificate && find_http(address, server);
+    use_http(address, server);
+    return true;
 }

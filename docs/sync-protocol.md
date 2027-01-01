@@ -14,22 +14,28 @@ The dashboard shows a pairing code that is valid for 15 minutes and works once. 
 
 The user can leave out `http://` and `https://`. Then try `https://` first, and after that `http://`.
 
-Ask for the server's own certificate with `GET /api/device/certificate`:
-
-```json
-{"port": 7843, "certificate": "-----BEGIN CERTIFICATE-----..."}
-```
-
-With an `http://` address:
-
-- `200`: use `https://<the same host>:<port>` for pairing and for everything after that, and only accept this certificate. The name in it is always `NetStick`, because the server doesn't know its own address.
-- A redirect to `https://` with the same host: use that address.
-- `404`: the server has no HTTPS address. Keep using the address of the user.
+With an `http://` address, use exactly that address. Nothing is encrypted then. If the server answers with a redirect, tell the user to enter an `https://` address.
 
 With an `https://` address:
 
-- The certificate is from a known provider: use the address of the user.
-- It isn't: ask again without checking the certificate. Then only accept the certificate in the answer. Don't send anything secret before that.
+- The certificate is from a known provider: use it like a browser does.
+- It isn't: ask for the server's own certificate with `GET /api/device/certificate`, without checking the certificate of the connection. Then only accept the certificate in the answer. Don't send anything secret before that.
+
+```json
+{"certificate": "-----BEGIN CERTIFICATE-----..."}
+```
+
+The name in this certificate is always `NetStick`, because the server doesn't know its own address. You get a `404` if the server has no certificate of its own, or if it is behind a reverse proxy.
+
+### Get the server together with the firmware
+
+The dashboard can put the server on a new stick when it flashes the firmware over USB. It writes this as JSON in the partition `server`, at `0xb000`. The rest of that partition stays `0xff`.
+
+```json
+{"server": "https://192.168.1.10:7843", "certificate": "-----BEGIN CERTIFICATE-----...", "code": "ABCDEFGHJKMNPQRSTUVWXYZ2", "name": "Sewing room"}
+```
+
+The stick moves this to its settings if it isn't paired yet, and erases the partition. It pairs when it has Wi-Fi. If there is a `certificate`, it only accepts that one. This code stays valid until it is used, replaced, or until the user removes the stick in the dashboard.
 
 ### Prove that you know the code
 
@@ -42,13 +48,13 @@ Never send the code. Both sides prove that they know it, and the proof includes 
 - `nonce` is 16 random bytes as 32 hex letters. Make a new one for every try.
 - The key is PBKDF2 with HMAC-SHA256, 10000 rounds and 32 bytes. The password is the SHA-256 of the code in hex letters, and the salt is the `nonce` as text. Before you hash the code, make it uppercase and only keep letters and numbers.
 - `proof` is the HMAC-SHA256 with that key, in hex letters, of this text: `netstick-stick\n<certificate hash>\n`.
-- The certificate hash is the SHA-256 of the text in `certificate`, in hex letters. Leave it empty if you don't use the server's own certificate.
+- The certificate hash is the SHA-256 of the text in `certificate`, in hex letters. Leave it empty if you don't use the server's own certificate, so also with `http://`.
 
 The answer is `{"token": "...", "name": "Sewing room", "proof": "c04a..."}`. This proof is made with the text `netstick-server\n<certificate hash>\n<token>`. Check it, and only store the token if it is right.
 
-You get a `403` if the code is wrong or expired, or if the certificate is not from this server. After too many wrong codes you get a `429`. In that case, wait 15 minutes.
+You get a `403` if the code is wrong or expired, or if the certificate is not from this server. After too many wrong codes you get a `429`. In that case, wait 15 minutes. With a status of 500 or higher the code is still valid, so try again.
 
-The mock stick does the same, but it always uses the address of the user.
+The mock stick does the same, but it can't use the server's own certificate.
 
 ### Disconnect: `POST /api/device/disconnect`
 

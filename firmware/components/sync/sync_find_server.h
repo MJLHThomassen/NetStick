@@ -5,7 +5,8 @@
 
 #include "settings.h"
 
-// Finds out how to reach the server that the user entered, with HTTPS if the server has it.
+// Finds out how to reach the server that the user entered. The stick uses exactly that address. If
+// it has no "http://" or "https://", the stick tries HTTPS first.
 //
 // A certificate proves which server the stick talks to, and HTTPS uses it to encrypt everything.
 // A server on the internet has one from a provider that the stick knows. Other NetStick servers make
