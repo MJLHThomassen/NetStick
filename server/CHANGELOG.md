@@ -5,6 +5,7 @@ The dashboard shows these lines on its "What's new" page. Write them for people 
 ## 0.19.0
 
 - There are installers for Windows, Mac and Linux, so you don't need Docker anymore
+- In Windows, NetStick has an icon next to the clock. You can open and stop NetStick there
 - After you install NetStick, you only have to choose a password. You don't need a setup code
 
 ## 0.18.0

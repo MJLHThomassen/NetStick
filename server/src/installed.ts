@@ -18,8 +18,6 @@ mkdirSync(folder, { recursive: true });
 
 const logFile = join(folder, "netstick.log");
 const addressFile = join(folder, "address.txt");
-/** Windows opens this file in the browser. */
-const windowsLink = join(folder, "NetStick.url");
 
 /** Check if no other program uses a port. */
 async function isFree(port: number): Promise<boolean> {
@@ -48,12 +46,6 @@ async function getPorts(): Promise<Ports> {
   throw new Error("All ports from 7842 to 8041 are in use.");
 }
 
-/** Save the address that opens the dashboard. */
-function saveAddress(address: string): void {
-  writeFileSync(addressFile, `${address}\n`);
-  if (process.platform === "win32") writeFileSync(windowsLink, `[InternetShortcut]\r\nURL=${address}\r\n`);
-}
-
 // Nobody sees the output of a program that starts with the computer, so errors go in the log.
 writeFileSync(logFile, "");
 process.on("uncaughtException", (error) => {
@@ -62,24 +54,24 @@ process.on("uncaughtException", (error) => {
   process.exit(1);
 });
 
-// The installers wait for these files, and then the server has to be ready.
+// The installers wait for this file, and then the server has to be ready.
 rmSync(addressFile, { force: true });
-rmSync(windowsLink, { force: true });
 
 const { http, https } = await getPorts();
 const address = `http://localhost:${http}/`;
 let setupCode = "";
 let started = false;
-const showAddress = () => saveAddress(setupCode ? `${address}#setup=${setupCode}` : address);
+/** Save the address that opens the dashboard. */
+const saveAddress = () => writeFileSync(addressFile, `${address}${setupCode && `#setup=${setupCode}`}\n`);
 await startServer(
   { ...loadConfig(), port: http, publicPort: http, httpsPort: https, publicHttpsPort: https, dataDir: join(folder, "data") },
   {
     logFile,
     announceSetupCode: (code) => {
       setupCode = code;
-      if (started) showAddress();
+      if (started) saveAddress();
     },
   },
 );
 started = true;
-showAddress();
+saveAddress();

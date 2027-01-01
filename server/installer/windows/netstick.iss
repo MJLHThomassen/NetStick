@@ -11,7 +11,7 @@ DefaultDirName={commonpf64}\NetStick
 OutputDir=..\build
 OutputBaseFilename=NetStick-Windows
 SetupIconFile=netstick.ico
-UninstallDisplayIcon={app}\netstick.ico
+UninstallDisplayIcon={app}\NetStick.exe
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -42,7 +42,6 @@ Type: filesandordirs; Name: "{app}\server"
 
 [Files]
 Source: "..\build\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
-Source: "netstick.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "task.xml"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Dirs]
@@ -50,11 +49,15 @@ Name: "{#Data}"; Flags: uninsneveruninstall
 Name: "{#Data}\data"; Flags: uninsneveruninstall
 
 [Icons]
-; The server writes this link, with its port and the setup code.
-Name: "{autoprograms}\NetStick"; Filename: "{#Data}\NetStick.url"; IconFilename: "{app}\netstick.ico"
+Name: "{autoprograms}\NetStick"; Filename: "{app}\NetStick.exe"; Parameters: "--open"
+
+[Registry]
+; Show the icon next to the clock for everyone who signs in.
+Root: HKLM64; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "NetStick"; ValueData: """{app}\NetStick.exe"""; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{#Data}\NetStick.url"; Description: "Open NetStick now"; Flags: postinstall shellexec skipifsilent
+Filename: "{app}\NetStick.exe"; Flags: nowait runasoriginaluser skipifsilent
+Filename: "{app}\NetStick.exe"; Parameters: "--open"; Description: "Open NetStick now"; Flags: postinstall nowait skipifsilent
 
 [Code]
 { Run a program of Windows without showing it. Returns if it worked. }
@@ -66,13 +69,14 @@ begin
   Log(Name + ' ' + Params + ': ' + IntToStr(ExitCode));
 end;
 
-{ Stop the server, and wait until Windows lets go of its files. }
+{ Stop the server and the icon, and wait until Windows lets go of their files. }
 function StopServer(): Boolean;
 var
   Tries: Integer;
   Node: String;
 begin
   Node := ExpandConstant('{app}\node.exe');
+  RunHidden('taskkill.exe', '/F /IM NetStick.exe');
   RunHidden('schtasks.exe', '/End /TN NetStick');
   for Tries := 1 to 30 do
   begin
@@ -120,6 +124,17 @@ begin
   RunHidden('icacls.exe', '"{#Data}\data" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-19:(OI)(CI)M');
 end;
 
+{ Let everyone who uses this computer start and stop the server, for the icon next to the clock. }
+procedure AllowStartAndStop();
+var
+  Service, Task: Variant;
+begin
+  Service := CreateOleObject('Schedule.Service');
+  Service.Connect();
+  Task := Service.GetFolder('\').GetTask('NetStick');
+  Task.SetSecurityDescriptor('D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;IU)', 0);
+end;
+
 procedure RemoveFirewallRule();
 begin
   RunHidden('netsh.exe', 'advfirewall firewall delete rule name=NetStick');
@@ -128,17 +143,18 @@ end;
 procedure StartServer();
 var
   Tries: Integer;
-  Link: String;
+  Address: String;
 begin
-  Link := ExpandConstant('{#Data}\NetStick.url');
-  DeleteFile(Link);
+  Address := ExpandConstant('{#Data}\address.txt');
+  DeleteFile(Address);
   RemoveFirewallRule();
   RunHidden('netsh.exe', 'advfirewall firewall add rule name=NetStick dir=in action=allow profile=any remoteip=localsubnet program="{app}\node.exe"');
   RunHidden('schtasks.exe', '/Create /F /TN NetStick /XML "{tmp}\task.xml"');
+  AllowStartAndStop();
   RunHidden('schtasks.exe', '/Run /TN NetStick');
   for Tries := 1 to 120 do
   begin
-    if FileExists(Link) then exit;
+    if FileExists(Address) then exit;
     Sleep(500);
   end;
   SuppressibleMsgBox('NetStick is installed, but it doesn''t start. You can find the reason in ' + ExpandConstant('{#Data}\netstick.log'), mbError, MB_OK, IDOK);
@@ -164,7 +180,6 @@ begin
   StopServer();
   RunHidden('schtasks.exe', '/Delete /F /TN NetStick');
   RemoveFirewallRule();
-  DeleteFile(ExpandConstant('{#Data}\NetStick.url'));
   DeleteFile(ExpandConstant('{#Data}\address.txt'));
   if Answer = IDNO then DelTree(ExpandConstant('{#Data}'), True, True, True);
 end;

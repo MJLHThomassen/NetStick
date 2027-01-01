@@ -65,6 +65,15 @@ async function buildWindows(): Promise<void> {
   const app = join(BUILD, "app");
   addServer(join(app, "server"));
   writeFileSync(join(app, "node.exe"), await downloadNode("win-x64/node.exe"));
+  // This compiler is a part of Windows.
+  const compiler = join(process.env.windir ?? "", "Microsoft.NET/Framework64/v4.0.30319/csc.exe");
+  const source = (name: string) => join(INSTALLER, "windows", name);
+  run(compiler, [
+    "/nologo", "/target:winexe", "/optimize", "/warnaserror", `/out:${join(app, "NetStick.exe")}`,
+    `/win32icon:${source("netstick.ico")}`, `/win32manifest:${source("NetStick.manifest")}`,
+    `/resource:${source("netstick.ico")},running.ico`, `/resource:${source("netstick-stopped.ico")},stopped.ico`,
+    "/reference:System.Windows.Forms.dll,System.Drawing.dll", source("NetStick.cs"),
+  ]);
   const innoSetup = join(process.env["ProgramFiles(x86)"] ?? "", "Inno Setup 6", "ISCC.exe");
   run(innoSetup, [`/DVersion=${version}`, join(INSTALLER, "windows/netstick.iss")]);
 }

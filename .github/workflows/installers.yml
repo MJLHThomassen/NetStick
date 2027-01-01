@@ -109,6 +109,31 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           icacls "$env:DATA\data"
           if (icacls "$env:DATA\data" | Select-String 'BUILTIN\\Users') { exit 1 }
+      - name: Stop and start the server with the account of somebody who is not an administrator
+        shell: pwsh
+        run: |
+          $password = 'Only-4-this-test!'
+          net user visitor $password /add
+          $visitor = [pscredential]::new('visitor', (ConvertTo-SecureString $password -AsPlainText -Force))
+          function Invoke-Task($action) {
+            $process = Start-Process schtasks.exe "$action /TN NetStick" -Credential $visitor -WorkingDirectory C:\ -Wait -PassThru
+            if ($process.ExitCode) { throw "$action failed" }
+          }
+          Invoke-Task /End
+          Start-Sleep 75 # Windows starts a program that failed again after a minute
+          if (Get-Process node -ErrorAction Ignore | Where-Object Path -like '*NetStick*') { throw 'The server runs again' }
+          Invoke-Task /Run
+          Start-Sleep 5
+          node installer/check.ts "$env:DATA\address.txt" used
+      - name: Check that the icon next to the clock starts
+        shell: pwsh
+        run: |
+          $icon = Start-Process 'C:\Program Files\NetStick\NetStick.exe' -PassThru
+          Start-Sleep 8
+          if ($icon.HasExited) { throw "It stopped with code $($icon.ExitCode)" }
+      - name: Screenshots
+        shell: powershell
+        run: installer\windows\screens.ps1
       - name: Remove, and install again
         shell: pwsh
         run: |
