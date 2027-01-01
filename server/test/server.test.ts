@@ -1027,16 +1027,18 @@ test("use the dashboard over https", async () => {
   // The http address uses the same cookie, so it can't be "secure".
   assert.match(setCookie, /netstick_session=/);
   assert.doesNotMatch(setCookie, /Secure/);
-  // Sticks start with the http address, so the dashboard shows that one.
+  // The dashboard shows the https address for sticks, on both addresses.
   const cookie = setCookie.split(";")[0]!;
   const overHttps = await new Promise<string>((resolve, reject) => {
     const { port } = server.address() as AddressInfo;
     const options = { port, path: "/api/library", agent: false, ca: certificate.cert, checkServerIdentity: () => undefined, headers: { cookie } };
     httpsRequest(options, (response) => void text(response).then(resolve, reject)).on("error", reject).end();
   });
-  assert.equal(JSON.parse(overHttps).stickPort, 8090);
+  assert.deepEqual(JSON.parse(overHttps).ports, { http: 8090, https: 9443 });
   const overHttp = await fetch(`${httpUrl}/api/library`, { headers: { cookie } });
-  assert.equal(((await overHttp.json()) as { stickPort: number | null }).stickPort, null);
+  assert.deepEqual(((await overHttp.json()) as { ports: unknown }).ports, { http: 8090, https: 9443 });
+  const overProxy = await fetch(`${httpUrl}/api/library`, { headers: { cookie, "x-forwarded-for": "10.0.0.9" } });
+  assert.equal(((await overProxy.json()) as { ports: unknown }).ports, null);
 
   // A stick gets the certificate, but never the private key.
   const forStick = await (await fetch(`${httpUrl}/api/device/certificate`)).json();

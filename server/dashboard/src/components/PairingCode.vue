@@ -4,6 +4,7 @@ import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
 import { isMock } from "../lib/stick-state.ts";
 import { act, newPairCode, pairCodes, stickServer } from "../store.ts";
+import CopyButton from "./CopyButton.vue";
 import MockStick from "./MockStick.vue";
 
 const props = defineProps<{ stick: Stick }>();
@@ -14,9 +15,15 @@ const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 <template>
   <div v-if="code" class="pairing small">
     <p>Enter this address and code on the stick:</p>
-    <p class="address">{{ stickServer }}</p>
+    <div class="copy-row">
+      <span class="address">{{ stickServer }}</span>
+      <CopyButton :text="stickServer" label="Copy the address" />
+    </div>
     <p v-if="isLocal" class="warn">This address only works on this computer. Use the IP address of your server on the stick.</p>
-    <strong class="code">{{ code }}</strong>
+    <div class="copy-row">
+      <strong class="code">{{ code }}</strong>
+      <CopyButton :text="code" label="Copy the pairing code" />
+    </div>
     <div class="row">
       <span class="muted">Valid for 15 minutes</span>
       <span class="spacer"></span>
@@ -32,6 +39,7 @@ const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 
 <style>
 .pairing { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--new-tint); }
+.pairing .copy-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .pairing .address { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.pairing .code { font: 700 28px/34px var(--font-code); letter-spacing: 2px; }
+.pairing .code { font: 700 24px/32px var(--font-code); letter-spacing: 1px; white-space: nowrap; }
 </style>

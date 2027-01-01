@@ -25,17 +25,23 @@ interface Library {
   maxUploadBytes: number;
   storage: ServerStorage | null;
   trashCount: number;
-  /** The http port for sticks, if this page uses https with the certificate of the server itself. */
-  stickPort: number | null;
+  /** The ports of the server, if it has its own certificate and there is no reverse proxy. */
+  ports: { http: number; https: number } | null;
 }
 export const library = shallowRef<Library>({
-  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0, stickPort: null,
+  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0, ports: null,
 });
 export const sticks = shallowRef<Stick[]>([]);
-/** The address of the server for sticks. */
-export const stickServer = computed(() =>
-  library.value.stickPort ? new URL(`http://${location.hostname}:${library.value.stickPort}`).origin : location.origin,
-);
+/** The address of the server for sticks. They accept the certificate that the server makes itself. */
+export const stickServer = computed(() => {
+  const { ports } = library.value;
+  return ports ? `https://${location.hostname}:${ports.https}` : location.origin;
+});
+/** The address for a mock stick. Node.js doesn't accept the server's own certificate. */
+export const mockStickServer = computed(() => {
+  const { ports } = library.value;
+  return ports ? `http://${location.hostname}:${ports.http}` : location.origin;
+});
 export const tree = computed(() => new Tree(library.value.folders, library.value.files));
 
 // Pages

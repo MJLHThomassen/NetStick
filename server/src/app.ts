@@ -356,8 +356,8 @@ export async function buildApp(
         maxUploadBytes: config.maxUploadBytes,
         storage: library.storage(),
         trashCount: library.trashCount(),
-        // Sticks start with the http address. There they get the certificate of the server.
-        stickPort: isOwnHttps(request) && !request.headers["x-forwarded-for"] ? config.publicPort : null,
+        // Behind a reverse proxy, sticks use the address of the proxy.
+        ports: options.certificate && !request.headers["x-forwarded-for"] ? { http: config.publicPort, https: config.publicHttpsPort } : null,
       }));
 
       signedIn.post("/api/folders", async (request, reply) => {
