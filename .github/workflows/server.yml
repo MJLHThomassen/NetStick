@@ -30,8 +30,14 @@ jobs:
       - run: curl --fail --insecure https://localhost:7843/api/health
       - run: curl --fail http://localhost:7842/ | grep assets
       - run: docker compose exec -T netstick test -s dist-mock/mock-stick.mjs
-      - name: Use a folder instead of a volume
+      - name: Copy the volume to a folder, and use that
         run: |
           sudo install -d -o 1000 -g 1000 /srv/netstick
+          docker compose stop
+          sudo docker compose cp netstick:/data/. /srv/netstick
+          sudo chown -R 1000:1000 /srv/netstick
+          before=$(sudo sha256sum /srv/netstick/https.pem)
           NETSTICK_FOLDER=/srv/netstick docker compose up -d --wait --wait-timeout 60
           sudo test -s /srv/netstick/netstick.db
+          # The certificate is the same one, so the server uses the copied files.
+          test "$before" = "$(sudo sha256sum /srv/netstick/https.pem)"
