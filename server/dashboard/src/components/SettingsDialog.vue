@@ -53,7 +53,7 @@ async function move() {
   choices.value = null;
   if (settings.value!.dataFolder.problem) return;
   await refresh();
-  showToast("Your files are in the new folder.");
+  showToast("The data storage is in the new folder.");
 }
 
 function close() {
@@ -66,11 +66,11 @@ function close() {
 <template>
   <BaseDialog label="Settings" @close="close">
     <template v-if="isMoving">
-      <h2>Moving your files</h2>
+      <h2>Moving the data storage</h2>
       <p role="status">This can take a few minutes. Your sticks sync again when it's ready.</p>
     </template>
     <template v-else-if="choices">
-      <h2>Choose a folder on the server</h2>
+      <h2>Choose a folder for the data storage</h2>
       <div class="row">
         <button v-if="choices.path" type="button" class="quiet" :disabled="!choices.parent && choices.path === '/'" @click="attempt(() => browse(choices!.parent))"><LineIcon name="back" />Up</button>
         <strong class="place-path">{{ choices.path ?? "Disks" }}</strong>
@@ -83,7 +83,7 @@ function close() {
         </li>
         <li v-if="!choices.folders.length" class="muted">There are no folders in here.</li>
       </ul>
-      <p v-if="choices.target">Your files, sticks and password move to <strong>{{ choices.target }}</strong>. This can take a few minutes, and your sticks don't sync while it's busy.</p>
+      <p v-if="choices.target">The data storage, with your files, sticks and password, moves to <strong>{{ choices.target }}</strong>. This can take a few minutes, and your sticks don't sync while it's busy.</p>
       <p class="error" role="alert">{{ problem }}</p>
       <div class="row">
         <span class="spacer"></span>
@@ -94,7 +94,8 @@ function close() {
     <template v-else>
       <div class="row"><h2>Settings</h2><span class="spacer"></span><IconButton icon="cancel" label="Close" @click="close" /></div>
       <section v-if="settings" class="setting">
-        <h3>Folder for your files</h3>
+        <h3>Data storage</h3>
+        <p class="small">NetStick keeps its data in this folder. Your files are in there too, but not under their own names. Use the Library to add, open and download files, and don't change anything in the folder itself.</p>
         <p class="path">{{ settings.dataFolder.path }}</p>
         <p class="small muted">{{ formatBytes(settings.storage.freeBytes) }} free of {{ formatBytes(settings.storage.totalBytes) }}, your files use {{ formatBytes(settings.storage.fileBytes) }}</p>
         <p v-if="settings.dataFolder.problem" class="error" role="alert">{{ settings.dataFolder.problem }}</p>

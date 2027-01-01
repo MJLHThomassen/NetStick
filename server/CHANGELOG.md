@@ -4,7 +4,8 @@ The dashboard shows these lines on its "What's new" page. Write them for people 
 
 ## 0.20.1
 
-- With Docker, the Settings window links to the manual, which explains how to change the folder for your files
+- With Docker, the Settings window links to the manual, which explains how to change the folder
+- The Settings window explains that the folder is the data storage of NetStick, and not a folder with your uploaded files
 
 ## 0.20.0
 
