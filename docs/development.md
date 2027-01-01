@@ -13,6 +13,12 @@ npm run typecheck
 
 To run everything from one address, use `npm run build` and `npm start`, and open http://localhost:7842.
 
+To build the Docker image from your own code and start it, run this in the root of the repository:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
 ## Mock stick
 
 You can try NetStick without a real stick. Click **Add stick** in the dashboard, get a pairing code and open **Use a mock stick on your computer**. There you find a download and the command to start it.

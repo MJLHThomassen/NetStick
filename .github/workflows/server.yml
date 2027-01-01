@@ -23,6 +23,8 @@ jobs:
         working-directory: server
   image:
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.build.yml
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build --wait --wait-timeout 60

@@ -44,11 +44,10 @@ To update, run the newest installer again.
 
 ### Docker
 
-You need Docker. The first command builds the server from GitHub and takes a few minutes.
+You need Docker. The image works on normal PCs and on ARM computers like a Raspberry Pi with a 64-bit system.
 
 ```sh
-docker build -t netstick -f server/Dockerfile "https://github.com/MJLHThomassen/NetStick.git#main"
-docker run -d --name netstick --init --restart unless-stopped -p 7842:7842 -p 7843:7843 -v netstick-data:/data netstick
+docker run -d --name netstick --init --restart unless-stopped -p 7842:7842 -p 7843:7843 -v netstick-data:/data ghcr.io/mjlhthomassen/netstick:latest
 docker logs netstick    # shows the setup code
 ```
 
@@ -61,9 +60,7 @@ Put this in a file `docker-compose.yml`:
 ```yaml
 services:
   netstick:
-    build:
-      context: https://github.com/MJLHThomassen/NetStick.git#main
-      dockerfile: server/Dockerfile
+    image: ghcr.io/mjlhthomassen/netstick:latest
     container_name: netstick
     init: true
     restart: unless-stopped
@@ -77,14 +74,14 @@ volumes:
   netstick-data:
 ```
 
-Run these commands in the same folder. The first time takes a few minutes, because Docker builds the server from GitHub.
+Run these commands in the same folder:
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 docker compose logs netstick    # shows the setup code
 ```
 
-Open `http://<your server>:7842`, enter the setup code and choose a password. To update, run the first command again.
+Open `http://<your server>:7842`, enter the setup code and choose a password. To update, run `docker compose pull` and then `docker compose up -d`.
 
 See [Docker](docs/manual.md#docker) in the manual for settings and for keeping the data storage in your own folder.
 
@@ -118,9 +115,7 @@ services:
       - letsencrypt:/letsencrypt
 
   netstick:
-    build:
-      context: https://github.com/MJLHThomassen/NetStick.git#main
-      dockerfile: server/Dockerfile
+    image: ghcr.io/mjlhthomassen/netstick:latest
     container_name: netstick
     init: true
     restart: unless-stopped
