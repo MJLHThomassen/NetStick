@@ -5,6 +5,7 @@ The dashboard shows these lines when a new version is ready. Write them for peop
 ## 0.13.0
 
 - You can enter the address of your server with or without `http://` or `https://`. The stick uses an encrypted connection if the server has one
+- The page of the stick shows if the connection with your server is encrypted
 - The pairing code never leaves the stick anymore. The stick uses it to check that it is talking to your own server
 
 ## 0.12.0

@@ -129,6 +129,8 @@ The screen now shows a green block for each connection that works.
 
 The stick copies the files within a few seconds. Designs that you add to this folder later go to the stick by themselves. If you want everything on the stick, turn on **Mirror the whole server** under **Sticks**.
 
+Always use the dashboard to add or download designs. The folder in **Settings** is the data storage of NetStick. Your designs are in there, but not under their own names, and designs that you put in there yourself don't show up.
+
 To remove a design from the stick, click the name of the stick again or delete the design in the library. Deleted files stay in **Recently deleted** for 30 days.
 
 ### Without a server

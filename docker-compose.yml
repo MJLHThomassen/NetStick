@@ -27,7 +27,7 @@ services:
       # Where the server looks for new stick firmware. Leave empty to turn that off.
       NETSTICK_FIRMWARE_URL: ${NETSTICK_FIRMWARE_URL-https://api.github.com/repos/MJLHThomassen/NetStick/releases?per_page=100}
     volumes:
-      # Your files. Set NETSTICK_FOLDER to use a folder on your server instead of a Docker volume.
+      # The data storage of NetStick. Set NETSTICK_FOLDER to use a folder on your server instead of a Docker volume.
       - "${NETSTICK_FOLDER:-netstick-data}:/data"
 
 volumes:

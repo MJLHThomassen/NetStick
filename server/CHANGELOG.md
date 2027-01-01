@@ -7,6 +7,11 @@ The dashboard shows these lines on its "What's new" page. Write them for people 
 - Pairing codes have 12 letters now, so nobody can guess them. To pair a stick, it needs firmware 0.13.0 or newer. Sticks that are already paired keep working
 - You can pair a stick with the `https://` address of your server too
 
+## 0.20.1
+
+- With Docker, the Settings window links to the manual, which explains how to change the folder
+- The Settings window explains that the folder is the data storage of NetStick, and not a folder with your uploaded files
+
 ## 0.20.0
 
 - There is a Settings window in the Account menu. It shows the folder with your files, and you can choose another one there

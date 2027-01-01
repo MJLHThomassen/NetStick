@@ -242,6 +242,7 @@ export class StickPage {
       progress: this.#stick.progress,
       name: settings.name,
       server: this.#stick.server,
+      encrypted: this.#stick.server.startsWith("https://"),
       mayPair: this.#mayPair(),
       setup: false,
       ssid: WIFI,
@@ -289,7 +290,7 @@ export class StickPage {
 
   async #pair({ server, code }: Json, headers: IncomingMessage["headers"]): Promise<Json> {
     if (!this.#mayPair() && !this.#hasKey(headers)) throw new PageError(403, "Press the button on the stick first.");
-    if (typeof server !== "string" || !server.trim()) throw new PageError(400, "Enter the address of your server, for example http://192.168.1.10:7842");
+    if (typeof server !== "string" || !server.trim()) throw new PageError(400, "Enter the address of your server, for example 192.168.1.10:7842");
     if (typeof code !== "string" || !code.trim()) throw new PageError(400, "Enter the pairing code from the dashboard.");
     try {
       await this.#stick.pair(code.trim(), server);
