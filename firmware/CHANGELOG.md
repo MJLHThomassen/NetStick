@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.12.0
+
+- The connection between the stick and your own server is encrypted. This starts when you pair the stick, so pair it again if you already use it
+
 ## 0.11.1
 
 - There is now firmware for boards with 4 MB of flash too, like the Waveshare ESP32-S3-Zero

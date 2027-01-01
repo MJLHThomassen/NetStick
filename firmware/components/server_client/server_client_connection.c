@@ -19,9 +19,13 @@
 #define PATH_SIZE           1024 // it can have the path of a file
 #define ETAG_SIZE           96
 
+// The name in a certificate that a server made itself. It doesn't know its own address.
+#define CERTIFICATE_NAME "NetStick"
+
 static esp_http_client_handle_t s_client; // NULL if there is no connection
 static char s_address[SETTINGS_SERVER_SIZE];
 static char s_token[SETTINGS_TOKEN_SIZE];
+static char s_certificate[SETTINGS_CERTIFICATE_SIZE]; // empty for a known provider
 static char s_etag[ETAG_SIZE];
 
 /**
@@ -60,15 +64,25 @@ static bool set_url(const char* path)
         return esp_http_client_set_url(s_client, url) == ESP_OK;
     }
 
-    const esp_http_client_config_t config = {
+    esp_http_client_config_t config = {
         .url = url,
         .timeout_ms = TIMEOUT_MS,
         .event_handler = handle_event,
-        .crt_bundle_attach = esp_crt_bundle_attach, // to check the certificate of an HTTPS server
         .buffer_size = RECEIVE_BUFFER_SIZE,
         .buffer_size_tx = SEND_BUFFER_SIZE,
         .keep_alive_enable = true,
     };
+
+    if (s_certificate[0] != '\0')
+    {
+        config.cert_pem = s_certificate;
+        config.common_name = CERTIFICATE_NAME;
+    }
+    else
+    {
+        config.crt_bundle_attach = esp_crt_bundle_attach;
+    }
+
     s_client = esp_http_client_init(&config);
     return s_client != NULL;
 }
@@ -161,7 +175,9 @@ static bool wait_for_answer(const server_client_request_t* request)
     return has_answer && server_client_connection_get_status() > 0;
 }
 
-void server_client_connection_set_server(const char* address, const char* token)
+void server_client_connection_set_server(
+    const char* address, const char* token, const char* certificate
+)
 {
     // Waiting in steps gives a warning for every step.
     esp_log_level_set("HTTP_CLIENT", ESP_LOG_ERROR);
@@ -169,6 +185,7 @@ void server_client_connection_set_server(const char* address, const char* token)
     server_client_connection_close();
     strlcpy(s_address, address, sizeof(s_address));
     strlcpy(s_token, token, sizeof(s_token));
+    strlcpy(s_certificate, certificate, sizeof(s_certificate));
 }
 
 bool server_client_connection_send(const server_client_request_t* request)

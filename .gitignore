@@ -161,3 +161,6 @@ server/data/
 
 # The mock stick for the dashboard
 server/dist-mock/
+
+# The installers
+server/installer/build/

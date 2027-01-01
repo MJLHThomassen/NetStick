@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stop the older version, and remove its files.
+launchctl bootout system/netstick.server 2> /dev/null
+rm -rf /Library/NetStick
+exit 0

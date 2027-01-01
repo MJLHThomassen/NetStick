@@ -30,6 +30,7 @@ async function savePassword() {
       <LineIcon name="account" /><span>Account</span><LineIcon name="open" />
     </button>
     <div v-if="isOpen" class="menu" role="group" aria-label="Account" @keydown.esc.prevent="escape">
+      <a class="item" href="#settings" @click="hide"><LineIcon name="settings" />Settings</a>
       <button type="button" @click="changePassword"><LineIcon name="password" />Change password</button>
       <a v-if="isNarrow" class="item" :href="GITHUB" target="_blank" rel="noopener" @click="hide"><GitHubIcon />NetStick on GitHub</a>
       <button type="button" @click="signOut"><LineIcon name="leave" />Sign out</button>

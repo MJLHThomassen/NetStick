@@ -2,6 +2,7 @@
 // How to run a mock stick on a computer, with the download of the script.
 import { computed } from "vue";
 import type { Stick } from "../../../src/types.ts";
+import { stickServer } from "../store.ts";
 import LineIcon from "./LineIcon.vue";
 
 const props = defineProps<{
@@ -10,7 +11,7 @@ const props = defineProps<{
   code?: string;
 }>();
 const folder = computed(() => `mock-stick-${props.stick.id}`);
-const command = computed(() => ["node mock-stick.mjs", location.origin, folder.value, props.code].filter(Boolean).join(" "));
+const command = computed(() => ["node mock-stick.mjs", stickServer.value, folder.value, props.code].filter(Boolean).join(" "));
 </script>
 
 <template>

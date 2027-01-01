@@ -54,9 +54,10 @@ export class FailureLimiter {
 export class Auth {
   #db: DatabaseSync;
   #setupCode: string | null = null;
-  #announce: (code: string) => void;
+  #announce: (code: string | null) => void;
 
-  constructor(db: DatabaseSync, announceSetupCode: (code: string) => void) {
+  /** @param announceSetupCode Gets a new setup code, or null if it is not needed anymore */
+  constructor(db: DatabaseSync, announceSetupCode: (code: string | null) => void) {
     this.#db = db;
     this.#announce = announceSetupCode;
   }
@@ -87,6 +88,7 @@ export class Auth {
     if (!this.setupNeeded()) throw new HttpError(409, "NetStick is already set up.");
     this.#savePassword(hash);
     this.#setupCode = null;
+    this.#announce(null);
   }
 
   async checkPassword(password: unknown): Promise<boolean> {

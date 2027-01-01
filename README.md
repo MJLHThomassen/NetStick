@@ -2,100 +2,70 @@
 
 A USB stick over Wi-Fi. Self-hosted server and ESP32-S3 firmware for embroidery machines and anything else that reads a USB drive.
 
-Upload files to your server and choose which sticks they go to. The sticks download their files over Wi-Fi, and your machine sees a normal USB drive.
+Upload files to your server and choose which sticks they go to. The sticks download their files over Wi-Fi, and your machine sees a normal USB drive. You can also use a stick without a server, and add files on its own web page.
 
-New to this? The [guide](docs/guide.md) explains every step, from installing the server to using a stick on your machine.
+- See previews of your embroidery designs, and play how they are sewn.
+- Use several sticks, each with its own files and folders.
+- Update your sticks over Wi-Fi.
+- Keep everything on your own computer, or run the server in the cloud.
 
-## Status
+![The library in the dashboard, with three designs](docs/guide/library.png)
 
-| Part | State |
-| --- | --- |
-| Server and dashboard | Works |
-| [Stick firmware](firmware/README.md) (ESP32-S3) | Works on the LilyGO T-Dongle-S3, other boards are not tested yet |
+The firmware works on the LilyGO T-Dongle-S3. There is also firmware for [other ESP32-S3 boards](firmware/README.md#boards), but it is not tested on real boards yet.
 
-See [firmware](firmware/README.md) to put it on a board. You can also try the server with a [mock stick](#mock-stick).
+## Documentation
 
-## Features
-
-- Upload any type of file and organise them in folders.
-- See previews of embroidery files (PES, PEC, JEF, DST, EXP) with the size, stitch count and thread colours. Play how a design is sewn. You can also open pictures, text, web pages, audio, video and PDF files.
-- Edit text files in the browser.
-- Show your files as a list, icons or large pictures.
-- See how much storage space the server has left.
-- Use several sticks. Choose the files and folders for each stick, or mirror the whole server to it and leave out what you don't need.
-- See how far a stick is with syncing.
-- Drag files and folders to move them.
-- Undo a delete. Deleted files are kept for 30 days in "Recently deleted".
-- Changes to your files are synced to the sticks automatically.
-- See which other files are on a stick, open them, and put them on the server with one click.
-- Change the name, address and screen of a stick from the dashboard.
-- Open the page of a stick from the dashboard, without pressing the button on the stick.
-- Update the firmware of a stick over Wi-Fi with one click, or flash it via USB from the dashboard.
-- Run the server at home or in the cloud. The sticks connect to the server, so you don't need to open ports on your router for them.
+- [Guide](docs/guide.md): every step for your first stick, from installing the server to using it on your machine
+- [Manual](docs/manual.md): all features and settings
+- [Firmware](firmware/README.md): boards, and how to build the firmware
+- [Development](docs/development.md): how to work on the server and the dashboard
 
 ## Install
 
-Install the server with [Docker Compose](docs/docker.md). That page also explains updates, settings, backups and how to reset your password.
+### Installer
 
-You don't need a server if you have one stick. The stick has its own web page to add files. See [firmware](firmware/README.md).
+Use a computer that is on when you use your sticks. Download the newest installer from the [releases](https://github.com/MJLHThomassen/NetStick/releases?q=%22NetStick+server%22&expanded=true) and open it:
 
-### Flash a stick via USB
-
-Choose **Sticks** and **Flash via USB** in the dashboard, on a computer in Chrome, Edge or Firefox.
-
-Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:8443`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
-
-### Use it over the internet
-
-Don't open port 8080 or 8443 to the internet. Port 8080 is not encrypted, and browsers can't check the certificate of port 8443. Use a reverse proxy with HTTPS, like Caddy, Traefik or Nginx Proxy Manager, and set `NETSTICK_TRUST_PROXY` to `1`. The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Check its upload limit too.
-
-## File names
-
-USB sticks use the FAT file system, which has some rules for names. You can't use `\ / : * ? " < > |`, and `Rose.pes` and `rose.pes` count as the same name. A stick has the same folders as your library. Files can be at most 3 folders deep, with a path of up to 95 bytes. The dashboard shows which files can't be synced.
-
-## Development
-
-You need Node.js 22.18 or later. The server runs without a build step. The dashboard is made with [Vue](https://vuejs.org) and built with [Vite](https://vite.dev). Docker does this for you.
-
-```sh
-cd server
-npm install
-npm run dev              # the server, data in server/data
-npm run dev:dashboard    # the dashboard on http://localhost:5173, run this in a second terminal
-npm test
-npm run typecheck
-```
-
-To run everything from one address, use `npm run build` and `npm start`, and open http://localhost:8080.
-
-### Mock stick
-
-You can try NetStick without a real stick. Click **Add stick** in the dashboard, get a pairing code and open **Use a mock stick on your computer**. There you find a download and the command to start it.
-
-A window opens with the screen of the stick, drawn by the code of the real screen. Its button works like the one on a real stick. The mock stick also has the page of a real stick, but only on the computer where it runs. To try a firmware update, add `--board=t_dongle_s3` to the command. To try a stick without a server, open its page and choose **Settings** and **Disconnect**.
-
-To run it from the source code, use the pairing code in this command:
-
-```sh
-cd server
-npm run build            # makes the screen, you only need this once
-npm run sim -- http://localhost:8080 ./data/sim ABCD-EFGH
-```
-
-The files are synced to `data/sim/drive`. You only need the code the first time. Add `--no-window` to start it without the window.
-
-### Project structure
-
-| Path | Contents |
+| System | File |
 | --- | --- |
-| `server/src` | Server code |
-| `server/dashboard` | Dashboard. Add support for other file types in `src/lib/previews.ts` |
-| `server/tools/sim-stick.ts` | The sync of the mock stick, also used by the tests |
-| `server/tools/mock-stick` | The page and the screen of the mock stick, and the script that makes the download |
-| `firmware` | Stick firmware, see [its README](firmware/README.md) |
-| `docs/guide.md` | Guide for home users |
-| `docs/docker.md` | How to install and update the server with Docker Compose |
-| `docs/sync-protocol.md` | Protocol between the sticks and the server |
+| Windows 10 and 11 | `NetStick-Windows.exe` |
+| Mac with macOS 13.5 or later | `NetStick-Mac.pkg` |
+| Ubuntu, Debian and Linux Mint | `netstick-linux-amd64.deb` |
+| Raspberry Pi OS (64-bit) | `netstick-linux-arm64.deb` |
+
+After that, the dashboard opens in your browser and you choose a password. On Linux, open NetStick from your apps. NetStick starts together with the computer. In Windows, click the icon next to the clock to open NetStick. Right-click it to stop or start the server. **Quit** stops the server and removes the icon. Open NetStick from the Start menu to start both again.
+
+The installers are not signed, so your system warns you the first time:
+
+- **Windows:** click **More info** and then **Run anyway**. If Smart App Control is on, Windows blocks the installer completely.
+- **Mac:** close the message, open **System Settings**, **Privacy & Security** and click **Open Anyway**.
+
+To update, run the newest installer again.
+
+### Docker
+
+You need Docker. The first command builds the server from GitHub and takes a few minutes.
+
+```sh
+docker build -t netstick -f server/Dockerfile "https://github.com/MJLHThomassen/NetStick.git#main"
+docker run -d --name netstick --init --restart unless-stopped -p 7842:7842 -p 7843:7843 -v netstick-data:/data netstick
+docker logs netstick    # shows the setup code
+```
+
+Open `http://<your server>:7842`, enter the setup code and choose a password.
+
+### Docker Compose
+
+```sh
+git clone https://github.com/MJLHThomassen/NetStick
+cd NetStick
+docker compose up -d --build
+docker compose logs netstick    # shows the setup code
+```
+
+Open `http://<your server>:7842`, enter the setup code and choose a password.
+
+See [Docker](docs/manual.md#docker) in the manual for updates, settings and your own folder.
 
 ## Licence
 

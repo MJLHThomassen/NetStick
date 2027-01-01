@@ -2,6 +2,28 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.20.0
+
+- There is a Settings window in the Account menu. It shows the folder with your files, and you can choose another one there
+- With Docker, set the folder with `NETSTICK_FOLDER`
+
+## 0.19.0
+
+- There are installers for Windows, Mac and Linux, so you don't need Docker anymore
+- In Windows, NetStick has an icon next to the clock. You can open and stop NetStick there
+- After you install NetStick, you only have to choose a password. You don't need a setup code
+
+## 0.18.0
+
+- The server uses port 7842, and 7843 for https, because other programs often use the old ports. Open the dashboard on the new port and pair your sticks again
+- Sticks get the certificate of the server when you pair them. From then on, their connection is encrypted. This needs firmware 0.12.0
+- The Library and the Sticks tab show when there is new firmware for your sticks
+- The firmware has its own "What's new" page. There is a link to it on the page of the server
+
+## 0.17.1
+
+- On the secure page, the dashboard shows the right server address when you add a stick
+
 ## 0.17.0
 
 - Sticks download new firmware from GitHub themselves, so a stick needs internet for an update

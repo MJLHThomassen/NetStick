@@ -3,10 +3,12 @@
 import { computed, onBeforeUnmount } from "vue";
 import { count } from "../lib/format.ts";
 import { stateOf } from "../lib/stick-state.ts";
-import { page, sticks, watchSticks } from "../store.ts";
+import { page, sticks, sticksWithOldFirmware, watchSticks } from "../store.ts";
 
 const failed = computed(() => sticks.value.filter((stick) => stateOf(stick).type === "bad").length);
 const problem = computed(() => `${count(failed.value, "stick")} with a problem`);
+const updates = computed(() => sticksWithOldFirmware.value.length);
+const news = computed(() => `New firmware for ${count(updates.value, "stick")}`);
 onBeforeUnmount(watchSticks());
 </script>
 
@@ -15,6 +17,7 @@ onBeforeUnmount(watchSticks());
     <a href="#library" :aria-current="page.name === 'library' || page.name === 'deleted' ? 'page' : undefined">Library</a>
     <a href="#sticks" :aria-current="page.name === 'sticks' ? 'page' : undefined">
       Sticks<span v-if="failed" class="badge is-bad" role="img" :title="problem" :aria-label="problem">{{ failed }}</span>
+      <span v-if="updates" class="badge is-new" role="img" :title="news" :aria-label="news">{{ updates }}</span>
     </a>
   </nav>
 </template>

@@ -137,5 +137,6 @@ bool sync_forget_server(void)
 {
     // The stick is not paired anymore when the token is gone, so that one is first.
     return settings_remove(SETTINGS_KEY_TOKEN) && settings_remove(SETTINGS_KEY_NEW_CODE) &&
-           settings_remove(SETTINGS_KEY_NEW_SERVER) && settings_remove(SETTINGS_KEY_SERVER);
+           settings_remove(SETTINGS_KEY_NEW_SERVER) && settings_remove(SETTINGS_KEY_SERVER) &&
+           settings_remove(SETTINGS_KEY_SECURE_SERVER) && settings_remove(SETTINGS_KEY_CERTIFICATE);
 }
