@@ -6,7 +6,7 @@
 /**
  * @brief Start the status light. It shows the state of the stick by itself.
  *
- * The colors are explained in firmware/README.md.
+ * The colors are explained in docs/manual.md.
  */
 void status_light_start(void);
 
