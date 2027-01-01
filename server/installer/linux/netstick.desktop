@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NetStick
+Comment=Send files to your USB sticks over Wi-Fi
+Exec=netstick
+Icon=netstick
+Categories=Utility;

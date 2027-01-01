@@ -1,0 +1,160 @@
+# Builds the installers of the server and tries them on real Windows, Mac and Linux machines.
+# On main it also makes a release if the version is higher than the newest release.
+name: Installers
+on:
+  # GitHub refuses a release if a merge changes a workflow during the build. That merge starts this
+  # again, and then it works. So don't limit this to changes in server/.
+  push:
+    branches: [main]
+  pull_request:
+    paths: [server/**, .github/workflows/installers.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+    working-directory: server
+jobs:
+  linux:
+    strategy:
+      matrix:
+        include:
+          - { architecture: amd64, runner: ubuntu-latest }
+          - { architecture: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    env:
+      ADDRESS: /var/lib/netstick/address.txt
+      PACKAGE: ./installer/build/netstick-linux-${{ matrix.architecture }}.deb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build && node installer/build.ts linux-${{ matrix.architecture }}
+      - name: Install
+        run: sudo apt-get install -y "$PACKAGE" && node installer/check.ts "$ADDRESS" new && netstick
+      - name: Update
+        run: sudo apt-get install -y --reinstall "$PACKAGE" && node installer/check.ts "$ADDRESS" used
+      - name: Remove, and install again
+        run: |
+          sudo apt-get remove -y netstick
+          test ! -e /usr/lib/netstick
+          sudo apt-get install -y "$PACKAGE"
+          node installer/check.ts "$ADDRESS" used
+      - name: Remove with all files
+        run: sudo apt-get purge -y netstick && test ! -e /var/lib/netstick
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux-${{ matrix.architecture }}
+          path: server/installer/build/*.deb
+          if-no-files-found: error
+  mac:
+    runs-on: macos-latest
+    env:
+      DATA: /Library/Application Support/NetStick
+      PACKAGE: installer/build/NetStick-Mac.pkg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build && node installer/build.ts mac
+      - name: Check that there is a program for both kinds of Mac
+        run: lipo installer/build/root/Library/NetStick/node -verify_arch arm64 x86_64
+      - name: Install
+        run: sudo installer -pkg "$PACKAGE" -target / && node installer/check.ts "$DATA/address.txt" new
+      - name: Update
+        run: sudo installer -pkg "$PACKAGE" -target / && node installer/check.ts "$DATA/address.txt" used
+      - name: Remove, and install again
+        run: |
+          sudo "/Applications/Remove NetStick.app/Contents/MacOS/run" --as-root
+          test ! -e /Library/NetStick && test ! -e /Applications/NetStick.app
+          sudo installer -pkg "$PACKAGE" -target /
+          node installer/check.ts "$DATA/address.txt" used
+      - name: Remove with all files
+        run: sudo "/Applications/Remove NetStick.app/Contents/MacOS/run" --as-root --delete-files && test ! -e "$DATA"
+      - if: failure()
+        run: cat "$DATA/netstick.log"; tail -50 /var/log/install.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-mac
+          path: server/installer/build/NetStick-Mac.pkg
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    env:
+      DATA: C:\ProgramData\NetStick
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: choco install innosetup --no-progress -y
+      - run: npm ci && npm run build && node installer/build.ts windows
+      - name: Install
+        shell: pwsh
+        run: |
+          Start-Process -Wait installer\build\NetStick-Windows.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=install.log'
+          node installer/check.ts "$env:DATA\address.txt" new
+      - name: Update
+        shell: pwsh
+        run: |
+          Start-Process -Wait installer\build\NetStick-Windows.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=install.log'
+          node installer/check.ts "$env:DATA\address.txt" used
+      - name: Check the firewall, and that only the server can read the data
+        shell: pwsh
+        run: |
+          netsh advfirewall firewall show rule name=NetStick
+          if ($LASTEXITCODE) { exit 1 }
+          icacls "$env:DATA\data"
+          if (icacls "$env:DATA\data" | Select-String 'BUILTIN\\Users') { exit 1 }
+      - name: Remove, and install again
+        shell: pwsh
+        run: |
+          Start-Process -Wait 'C:\Program Files\NetStick\unins000.exe' '/VERYSILENT /SUPPRESSMSGBOXES'
+          if (Test-Path 'C:\Program Files\NetStick\node.exe') { exit 1 }
+          Start-Process -Wait installer\build\NetStick-Windows.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=install.log'
+          node installer/check.ts "$env:DATA\address.txt" used
+      - if: failure()
+        run: cat install.log "$DATA/netstick.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: server/installer/build/NetStick-Windows.exe
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [linux, mac, windows]
+    runs-on: ubuntu-latest
+    concurrency: release-installers
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the version with the newest release
+        id: compare
+        run: |
+          version=$(installer/release_notes.sh --version)
+          released=$(gh release list --limit 1000 --json tagName --jq '.[].tagName | select(startswith("server-v")) | ltrimstr("server-v")' | sort -V | tail -n 1)
+          echo "Version on main: $version. Newest release: ${released:-none}."
+          highest=$(printf '%s\n' "$version" "$released" | sort -V | tail -n 1)
+          if [ "$version" != "$released" ] && [ "$version" = "$highest" ]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.compare.outputs.version
+        uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: server/release
+      # Sticks look for firmware in the "latest" release, so a server release must never be that one.
+      - name: Publish
+        if: steps.compare.outputs.version
+        run: |
+          installer/release_notes.sh > notes.md
+          gh release create "server-v$VERSION" release/* --latest=false --target "$GITHUB_SHA" --title "NetStick server $VERSION" --notes-file notes.md
+        env:
+          VERSION: ${{ steps.compare.outputs.version }}

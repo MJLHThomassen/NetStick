@@ -33,17 +33,36 @@ See [firmware](firmware/README.md) to put it on a board. You can also try the se
 
 ## Install
 
-You need Docker with Compose.
+Use a computer that is on when you use your sticks. Download the newest installer from the [releases](https://github.com/MJLHThomassen/NetStick/releases?q=%22NetStick+server%22&expanded=true) and open it:
 
-### With Portainer
+| System | File |
+| --- | --- |
+| Windows 10 and 11 | `NetStick-Windows.exe` |
+| Mac with macOS 13.5 or later | `NetStick-Mac.pkg` |
+| Ubuntu, Debian and Linux Mint | `netstick-linux-amd64.deb` |
+| Raspberry Pi OS (64-bit) | `netstick-linux-arm64.deb` |
 
-1. Choose **Stacks**, then **Add stack**, and name it `netstick`.
-2. Choose **Repository** and enter `https://github.com/MJLHThomassen/NetStick`. Leave the compose path at `docker-compose.yml`. The reference is `refs/heads/main`.
-3. Choose **Deploy the stack**. The first time takes a few minutes to build.
-4. Open `http://<your server>:7842`.
-5. Enter the setup code from the container **Logs** and choose a password.
+After that, the dashboard opens in your browser and you choose a password. On Linux, open NetStick from your apps. NetStick starts together with the computer.
 
-### With the command line
+The installers are not signed, so your system warns you the first time:
+
+- **Windows:** click **More info** and then **Run anyway**. If Smart App Control is on, Windows blocks the installer completely.
+- **Mac:** close the message, open **System Settings**, **Privacy & Security** and click **Open Anyway**.
+
+On a Linux computer without a screen:
+
+```sh
+sudo apt install ./netstick-linux-arm64.deb
+netstick    # shows the address to open
+```
+
+To update, run the newest installer. Your files, sticks and password stay.
+
+To remove NetStick, use the list of apps in Windows, **Remove NetStick** in your apps on a Mac, or `sudo apt remove netstick` on Linux. Your files stay, unless you choose to delete them. On Linux, `sudo apt purge netstick` deletes them too.
+
+## Install with Docker Compose
+
+For a NAS, a cloud server or another Linux system. You need Docker with Compose.
 
 ```sh
 git clone https://github.com/MJLHThomassen/NetStick
@@ -52,20 +71,20 @@ docker compose up -d --build
 docker compose logs netstick    # shows the setup code
 ```
 
-### Update
+Open `http://<your server>:7842`, enter the setup code and choose a password.
 
-In Portainer, open the stack and choose **Pull and redeploy**. On the command line:
+### Update
 
 ```sh
 git pull
-docker compose up -d
+docker compose up -d --build
 ```
 
 This builds the new version. Your files and sticks are kept.
 
 ### Settings
 
-Set these as environment variables in Portainer, or in a `.env` file next to `docker-compose.yml`.
+Set these in a `.env` file next to `docker-compose.yml`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -74,6 +93,8 @@ Set these as environment variables in Portainer, or in a `.env` file next to `do
 | `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 | `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
+
+## Use it
 
 ### Flash a stick via USB
 
@@ -89,14 +110,40 @@ Don't open port 7842 or 7843 to the internet. Port 7842 is not encrypted, and br
 
 ### Backup
 
-All data is in the `netstick-data` volume. Stop the container before you copy it.
+Stop NetStick before you copy its data. The data is in:
+
+- Windows: `C:\ProgramData\NetStick`
+- Mac: `/Library/Application Support/NetStick`
+- Linux: `/var/lib/netstick`
+- Docker: the `netstick-data` volume
 
 ### Reset your password
 
-Run this command and open the dashboard. You can find a new setup code in the logs. Your files and sticks are kept.
+Your files and sticks are kept. If the dashboard asks for a setup code after this, open NetStick from your apps once more, and it fills in the code.
+
+With Docker, run this command and open the dashboard. You can find a new setup code in the logs.
 
 ```sh
 docker compose exec netstick node src/reset-password.ts
+```
+
+On Linux, run this command and open NetStick again:
+
+```sh
+sudo -u netstick NETSTICK_DATA=/var/lib/netstick/data /usr/lib/netstick/node /usr/lib/netstick/server/src/reset-password.ts
+```
+
+On a Mac, run this command in Terminal and open NetStick again:
+
+```sh
+sudo -u daemon NETSTICK_DATA="/Library/Application Support/NetStick/data" /Library/NetStick/node /Library/NetStick/server/src/reset-password.ts
+```
+
+On Windows, open PowerShell as administrator, run these commands and open NetStick again:
+
+```powershell
+$env:NETSTICK_DATA = "$env:ProgramData\NetStick\data"
+& "$env:ProgramFiles\NetStick\node.exe" "$env:ProgramFiles\NetStick\server\src\reset-password.ts"
 ```
 
 ## File names
@@ -141,6 +188,7 @@ The files are synced to `data/sim/drive`. You only need the code the first time.
 | `server/src` | Server code |
 | `server/dashboard` | Dashboard. Add support for other file types in `src/lib/previews.ts` |
 | `server/tools/sim-stick.ts` | The sync of the mock stick, also used by the tests |
+| `server/installer` | The installers for Windows, Mac and Linux |
 | `server/tools/mock-stick` | The page and the screen of the mock stick, and the script that makes the download |
 | `firmware` | Stick firmware, see [its README](firmware/README.md) |
 | `docs/sync-protocol.md` | Protocol between the sticks and the server |

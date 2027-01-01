@@ -2,6 +2,11 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.19.0
+
+- There are installers for Windows, Mac and Linux, so you don't need Docker anymore
+- After you install NetStick, you only have to choose a password. You don't need a setup code
+
 ## 0.18.0
 
 - The server uses port 7842, and 7843 for https, because other programs often use the old ports. Open the dashboard on the new port and pair your sticks again

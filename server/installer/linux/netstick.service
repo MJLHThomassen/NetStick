@@ -1,0 +1,19 @@
+[Unit]
+Description=NetStick
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=netstick
+ExecStart=/usr/lib/netstick/node --disable-warning=ExperimentalWarning /usr/lib/netstick/server/src/installed.ts /var/lib/netstick
+Restart=always
+RestartSec=5
+StateDirectory=netstick
+StateDirectoryMode=0755
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

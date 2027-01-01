@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# The files of the user stay, unless they choose to delete them with "apt purge".
+if [ "$1" = "remove" ]; then rm -f /var/lib/netstick/address.txt; fi
+if [ "$1" = "purge" ]; then rm -rf /var/lib/netstick; fi
+if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi

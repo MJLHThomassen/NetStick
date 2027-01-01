@@ -4,7 +4,9 @@ import { messageOf } from "../lib/format.ts";
 import { api, session, start } from "../store.ts";
 
 const form = useTemplateRef("form");
-const fields = reactive({ code: "", password: "" });
+// The installer opens the dashboard with the setup code in the link.
+const linkCode = new URLSearchParams(location.hash.slice(1)).get("setup") ?? "";
+const fields = reactive({ code: linkCode, password: "" });
 const problem = shallowRef("");
 onMounted(() => form.value!.querySelector("input")!.focus());
 
@@ -22,8 +24,9 @@ async function submit() {
   <form ref="form" class="card stack sign-in" @submit.prevent="submit">
     <template v-if="session.setupNeeded">
       <h2>Set up NetStick</h2>
-      <p class="muted">You can find the setup code in the container logs. In Portainer, open the netstick container and click Logs.</p>
-      <label class="field">
+      <p v-if="linkCode" class="muted">NetStick is installed. Choose a password for your dashboard.</p>
+      <p v-else class="muted">Open NetStick on the computer where you installed it. Then you don't need a code. With Docker, the setup code is in the container logs.</p>
+      <label v-if="!linkCode" class="field">
         Setup code
         <input v-model="fields.code" autocomplete="off" placeholder="ABCD-EFGH" required>
       </label>

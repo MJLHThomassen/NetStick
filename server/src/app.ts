@@ -159,6 +159,8 @@ export async function buildApp(
   config: Config,
   options: {
     logger?: boolean;
+    /** The file for the log. Without it, the log goes to the output. */
+    logFile?: string;
     announceSetupCode: (code: string) => void;
     /** The certificate of our own https address. Leave it out if there is none. */
     certificate?: string;
@@ -176,7 +178,7 @@ export async function buildApp(
   const pairFailures = new FailureLimiter();
 
   const app = Fastify({
-    logger: options.logger ? { level: "warn" } : false,
+    logger: options.logger ? { level: "warn", ...(options.logFile && { file: options.logFile }) } : false,
     trustProxy: (_address, hop) => hop < config.trustProxyHops,
     bodyLimit: 64 * 1024,
   });

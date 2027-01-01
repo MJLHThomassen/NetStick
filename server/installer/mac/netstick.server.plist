@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>netstick.server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Library/NetStick/node</string>
+    <string>--disable-warning=ExperimentalWarning</string>
+    <string>/Library/NetStick/server/src/installed.ts</string>
+    <string>/Library/Application Support/NetStick</string>
+  </array>
+  <key>UserName</key><string>daemon</string>
+  <key>GroupName</key><string>daemon</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict>
+</plist>
