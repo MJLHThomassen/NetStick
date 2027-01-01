@@ -153,6 +153,9 @@ jobs:
           $icon = Start-Process 'C:\Program Files\NetStick\NetStick.exe' -PassThru
           Start-Sleep 8
           if ($icon.HasExited) { throw "It stopped with code $($icon.ExitCode)" }
+      - name: Screenshots
+        shell: powershell
+        run: installer\windows\screens.ps1
       - name: Remove, and install again
         shell: pwsh
         run: |
