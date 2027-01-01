@@ -6,6 +6,8 @@ The dashboard shows these lines on its "What's new" page. Write them for people 
 
 - The server uses port 7842, and 7843 for https, because other programs often use the old ports. Open the dashboard on the new port and pair your sticks again
 - Sticks get the certificate of the server when you pair them. From then on, their connection is encrypted. This needs firmware 0.12.0
+- The Library and the Sticks tab show when there is new firmware for your sticks
+- The firmware has its own "What's new" page. There is a link to it on the page of the server
 
 ## 0.17.1
 

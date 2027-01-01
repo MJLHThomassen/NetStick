@@ -980,8 +980,9 @@ test("a stick that can't reach GitHub doesn't update", async () => {
 
 test("download the newest firmware for the cable", async () => {
   const s = await startWithFirmware();
-  const { cable } = (await s.call("GET", "/api/firmware")).json;
+  const { cable, notes } = (await s.call("GET", "/api/firmware")).json;
   assert.equal(cable.version, "0.3.0");
+  assert.deepEqual(notes.map((note: { version: string }) => note.version), ["0.3.0", "0.2.0", "0.1.0"]);
   assert.deepEqual(cable.files.map((file: { board: string }) => file.board), ["t_dongle_s3", "generic_8mb"]);
   assert.equal((await s.call("GET", "/api/firmware/t_dongle_s3")).text, s.releases.firmwareOf("0.3.0").toString());
   assert.equal((await s.call("GET", "/api/firmware/s3_zero")).status, 404);
@@ -990,7 +991,7 @@ test("download the newest firmware for the cable", async () => {
   assert.equal((await s.call("GET", "/api/firmware/t_dongle_s3")).status, 502);
 
   const without = await startServer();
-  assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null, httpsPort: 7843 });
+  assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null, notes: [], httpsPort: 7843 });
 });
 
 test("use the dashboard over https", async () => {

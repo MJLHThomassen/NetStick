@@ -1,6 +1,6 @@
 // The state of the dashboard, and the functions that change it.
 import { computed, nextTick, reactive, readonly, shallowRef } from "vue";
-import type { CableFirmware, Folder, LibraryFile, Selection, ServerStorage, Stick, StickSettings } from "../../src/types.ts";
+import type { CableFirmware, Folder, LibraryFile, NewFirmware, Selection, ServerStorage, Stick, StickSettings } from "../../src/types.ts";
 import { fileFromLink, isFileLink } from "./lib/file-link.ts";
 import { messageOf } from "./lib/format.ts";
 import { toggle } from "../../src/selection.ts";
@@ -47,7 +47,8 @@ export const page = computed(() => {
   const [name, text] = state.hash.slice(1).split("/");
   const id = Number(text);
   if (name === "sticks") return { name, stick: sticks.value.find((stick) => stick.id === id), folder: undefined } as const;
-  if (name === "deleted" || name === "changelog") return { name, stick: undefined, folder: undefined } as const;
+  if (name === "changelog") return { name, part: text === "firmware" ? "firmware" : "server", stick: undefined, folder: undefined } as const;
+  if (name === "deleted") return { name, stick: undefined, folder: undefined } as const;
   return { name: "library", stick: undefined, folder: tree.value.folder(id) } as const;
 });
 
@@ -258,16 +259,23 @@ export function changeDevice(stick: Stick, change: Omit<StickSettings, "name">, 
 export const GITHUB = "https://github.com/MJLHThomassen/NetStick";
 export const INSTALL_HELP = `${GITHUB}/blob/main/firmware/README.md#put-it-on-a-board`;
 
+/** The changes in the newest firmware versions, newest first. */
+export const firmwareNotes = shallowRef<NewFirmware["notes"]>([]);
 /** The newest firmware to install with the cable, or null if there is none. */
 export const cableFirmware = shallowRef<CableFirmware | null>(null);
 /** The port of the server for https, or null if it has none. */
 export const httpsPort = shallowRef<number | null>(null);
 
 export async function loadCableFirmware(): Promise<void> {
-  const answer = await api<{ cable: CableFirmware | null; httpsPort: number | null }>("GET", "/api/firmware");
+  const answer = await api<{ cable: CableFirmware | null; notes: NewFirmware["notes"]; httpsPort: number | null }>("GET", "/api/firmware");
   cableFirmware.value = answer.cable;
+  firmwareNotes.value = answer.notes;
   httpsPort.value = answer.httpsPort;
 }
+
+/** The sticks with older firmware that are not updating now. */
+export const sticksWithOldFirmware = computed(() =>
+  sticks.value.filter(({ newFirmware, firmwareUpdate }) => newFirmware && (!firmwareUpdate || firmwareUpdate.state === "failed")));
 
 /** Check if the firmware of a stick can be updated now. */
 export const canUpdateFirmware = ({ newFirmware, firmwareUpdate, online }: Stick): boolean =>

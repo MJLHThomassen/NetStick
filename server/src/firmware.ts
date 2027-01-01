@@ -131,6 +131,14 @@ export class Firmware {
   }
 
   /**
+   * Get the changes in the newest versions.
+   * @returns The versions, newest first
+   */
+  notes(): Release["notes"] {
+    return this.#release?.notes ?? [];
+  }
+
+  /**
    * Get the newest firmware as files to install with the cable.
    * @returns The files, or null if there is no release
    */

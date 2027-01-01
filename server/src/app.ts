@@ -399,7 +399,7 @@ export async function buildApp(
         library.restore(idFrom(request.params.id)),
       );
 
-      signedIn.get("/api/firmware", async () => ({ cable: firmware.forCable(), httpsPort: config.publicHttpsPort || null }));
+      signedIn.get("/api/firmware", async () => ({ cable: firmware.forCable(), notes: firmware.notes(), httpsPort: config.publicHttpsPort || null }));
       signedIn.get<{ Params: { board: string } }>("/api/firmware/:board", async (request, reply) =>
         reply.type("application/octet-stream").send(await firmware.cableFile(request.params.board)),
       );
