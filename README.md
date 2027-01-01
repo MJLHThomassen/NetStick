@@ -86,7 +86,7 @@ docker compose logs netstick    # shows the setup code
 
 Open `http://<your server>:7842`, enter the setup code and choose a password. To update, run the first command again.
 
-See [Docker](docs/manual.md#docker) in the manual for settings and your own folder.
+See [Docker](docs/manual.md#docker) in the manual for settings and for keeping the data storage in your own folder.
 
 ### Behind a reverse proxy
 

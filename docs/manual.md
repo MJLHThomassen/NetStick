@@ -2,7 +2,7 @@
 
 Everything NetStick can do. Is this your first time? Start with the [guide](guide.md). To install the server, see the [README](../README.md#install).
 
-- [The server](#the-server): folder, updates, Docker, internet, backup, password
+- [The server](#the-server): updates, data storage, Docker, internet, backup, password
 - [The dashboard](#the-dashboard): files, previews, sticks
 - [The stick](#the-stick): setup, web page, syncing, updates, button, screen, light
 - [File names](#file-names)
@@ -32,15 +32,21 @@ To remove NetStick, use the list of apps in Windows, **Remove NetStick** in your
 
 With Docker, see [Docker](#docker).
 
-### Choose the folder for your files
+### Data storage
 
-Open **Account** and **Settings** in the dashboard, or **Settings** in the menu of the Windows icon, and click **Change folder**. NetStick makes a folder `NetStick` in the folder you choose and moves your files, sticks and password to it.
+NetStick keeps all its data in one folder: your files, sticks and password. This is not a folder with the files that you uploaded. Your files are in there, but not under their own names and not in your own folders. Files that you put in there yourself don't show up in the Library.
+
+So use the Library in the dashboard to add, open and download files. Don't change, rename or delete anything in the data storage itself.
+
+#### Choose another folder for the data storage
+
+Open **Account** and **Settings** in the dashboard, or **Settings** in the menu of the Windows icon, and click **Change folder**. NetStick makes a folder `NetStick` in the folder you choose and moves the data storage to it.
 
 NetStick runs in the background with its own account, so it can't use a folder that only you can open, like your Documents. A network drive doesn't work either. On Linux, give NetStick access to the folder first:
 
 ```sh
-sudo mkdir /mnt/disk/designs
-sudo chown netstick /mnt/disk/designs
+sudo mkdir /mnt/disk/server
+sudo chown netstick /mnt/disk/server
 ```
 
 With Docker, see [Use your own folder with Docker](#use-your-own-folder-with-docker).
@@ -64,7 +70,7 @@ Without Compose, add them to the `docker run` command, like `-e NETSTICK_MAX_UPL
 | --- | --- | --- |
 | `NETSTICK_PUBLISH` | `7842` | Port on your server |
 | `NETSTICK_PUBLISH_HTTPS` | `7843` | Port for https on your server. Change it if another program uses port 7843 |
-| `NETSTICK_FOLDER` | Empty | The folder that the dashboard shows in **Settings**. See [Use your own folder with Docker](#use-your-own-folder-with-docker) |
+| `NETSTICK_FOLDER` | Empty | The folder of the data storage that the dashboard shows in **Settings**. See [Use your own folder with Docker](#use-your-own-folder-with-docker) |
 | `NETSTICK_MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 | `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
@@ -73,6 +79,8 @@ To use another port, change the first number of the port and set the variable to
 
 #### Use your own folder with Docker
 
+You can keep the [data storage](#data-storage) in a folder on your server instead of a Docker volume. It's not a folder to put your designs in.
+
 The server in the container runs as user 1000, so that user needs access to the folder:
 
 ```sh
@@ -80,7 +88,7 @@ sudo mkdir -p /srv/netstick
 sudo chown 1000:1000 /srv/netstick
 ```
 
-Do you already have files in NetStick? They don't move by themselves. Copy them first:
+Do you already use NetStick? The data doesn't move by itself. Copy it first:
 
 ```sh
 docker stop netstick
@@ -202,13 +210,13 @@ Stop NetStick before you copy its data. The data is in:
 - Linux: `/var/lib/netstick`
 - Docker: the `netstick-data` volume, or your own folder
 
-If you chose another folder in the dashboard, copy that one too.
+If you chose another folder for the data storage, copy that one too. To get a file back from a backup, you need the whole folder, because the files in it don't have their own names.
 
 ### Reset your password
 
 Your files and sticks are kept. If the dashboard asks for a setup code after this, open NetStick from your apps once more, and it fills in the code.
 
-If you chose another folder for your files, use that folder for `NETSTICK_DATA` in the commands below.
+If you chose another folder for the data storage, use that folder for `NETSTICK_DATA` in the commands below.
 
 With Docker, run this command and open the dashboard. You can find a new setup code in the logs.
 
