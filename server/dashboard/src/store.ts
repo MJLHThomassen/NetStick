@@ -261,6 +261,7 @@ export function changeDevice(stick: Stick, change: Omit<StickSettings, "name">, 
 /** How to install firmware with the cable. */
 export const GITHUB = "https://github.com/MJLHThomassen/NetStick";
 export const INSTALL_HELP = `${GITHUB}/blob/main/firmware/README.md#put-it-on-a-board`;
+export const DOCKER_FOLDER_HELP = `${GITHUB}/blob/main/docs/manual.md#use-your-own-folder-with-docker`;
 
 /** The changes in the newest firmware versions, newest first. */
 export const firmwareNotes = shallowRef<NewFirmware["notes"]>([]);

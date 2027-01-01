@@ -3,7 +3,7 @@
 import { onMounted, shallowRef } from "vue";
 import type { DataFolder, FolderChoices, ServerStorage } from "../../../src/types.ts";
 import { formatBytes, messageOf } from "../lib/format.ts";
-import { api, refresh, showToast } from "../store.ts";
+import { api, DOCKER_FOLDER_HELP, refresh, showToast } from "../store.ts";
 import BaseDialog from "./BaseDialog.vue";
 import FormDialog from "./FormDialog.vue";
 import IconButton from "./IconButton.vue";
@@ -99,7 +99,7 @@ function close() {
         <p class="small muted">{{ formatBytes(settings.storage.freeBytes) }} free of {{ formatBytes(settings.storage.totalBytes) }}, your files use {{ formatBytes(settings.storage.fileBytes) }}</p>
         <p v-if="settings.dataFolder.problem" class="error" role="alert">{{ settings.dataFolder.problem }}</p>
         <div v-if="settings.dataFolder.setIn === 'dashboard'" class="row"><button type="button" @click="attempt(() => browse())">Change folder</button></div>
-        <p v-else-if="settings.dataFolder.setIn === 'docker'" class="small">NetStick runs in Docker. To change the folder, set <code>NETSTICK_FOLDER</code> in the <code>.env</code> file next to <code>docker-compose.yml</code>.</p>
+        <p v-else-if="settings.dataFolder.setIn === 'docker'" class="small">NetStick runs in Docker. The <a :href="DOCKER_FOLDER_HELP" target="_blank" rel="noopener">manual</a> explains how to change the folder.</p>
         <p v-else class="small">To change the folder, start NetStick with another <code>NETSTICK_DATA</code>.</p>
       </section>
       <p class="error" role="alert">{{ problem }}</p>
