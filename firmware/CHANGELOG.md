@@ -2,6 +2,11 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.15.0
+
+- The dashboard can also put your Wi-Fi on a new stick, so you don't need your phone to set it up
+- When your phone is connected to the stick, the screen shows a second QR code that opens the setup page. Not every phone opens that page by itself
+
 ## 0.14.0
 
 - The dashboard can set up a new stick when it puts the firmware on it. The stick then connects to your server by itself, with an encrypted connection

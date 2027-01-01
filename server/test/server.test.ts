@@ -19,6 +19,7 @@ import { Library } from "../src/library.ts";
 import { startPairing } from "../src/pairing.ts";
 import { Sticks } from "../src/sticks.ts";
 import { isNewer } from "../src/versions.ts";
+import { isThisComputer, namesFromNetsh, namesFromNetworksetup, namesFromNmcli } from "../src/wifi-networks.ts";
 import { loadAssets } from "../tools/mock-stick/assets.ts";
 import { buildScreen } from "../tools/mock-stick/build-screen.ts";
 import { StickPage } from "../tools/mock-stick/page.ts";
@@ -121,7 +122,7 @@ test("private routes need a session", async () => {
     ["POST", "/api/sticks/1/pair-code"], ["PUT", "/api/sticks/1/folders/1"], ["DELETE", "/api/sticks/1/files/1"],
     ["PUT", "/api/sticks/1/root"], ["DELETE", "/api/sticks/1/root"],
     ["PUT", "/api/sticks/1/contents"], ["PUT", "/api/sticks/1/left-out"], ["POST", "/api/sticks/1/restore"], ["GET", "/api/sticks/1/own-files"],
-    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["GET", "/api/firmware"], ["GET", "/api/firmware/x"], ["GET", "/api/mock-stick"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
+    ["PATCH", "/api/sticks/1/device"], ["POST", "/api/sticks/1/open"], ["GET", "/api/firmware"], ["GET", "/api/firmware/x"], ["GET", "/api/wifi-networks"], ["GET", "/api/mock-stick"], ["POST", "/api/sticks/1/firmware"], ["DELETE", "/api/sticks/1/firmware"], ["POST", "/api/sticks/1/copies"], ["GET", "/api/copies/1"], ["GET", "/api/copies/1/content"], ["POST", "/api/copies/1/library"], ["DELETE", "/api/copies/1"],
     ["GET", "/api/device/tasks"], ["POST", "/api/device/tasks/1"], ["POST", "/api/device/tasks/1/start"], ["POST", "/api/device/tasks/1/progress"], ["POST", "/api/device/files?path=a"], ["POST", "/api/device/settings"],
     ["GET", "/api/trash"], ["DELETE", "/api/trash"], ["POST", "/api/trash/1/restore"],
     ["POST", "/api/password"], ["GET", "/api/device/manifest"], ["GET", "/api/device/files/x"], ["POST", "/api/device/status"], ["POST", "/api/device/own-files"], ["POST", "/api/device/progress"],
@@ -1324,4 +1325,21 @@ test("open the page of a stick with a code that works once", async () => {
   assert.equal(sim.useOpenCode("0".repeat(32)), null);
   assert.ok(sim.useOpenCode(answer.json.code));
   assert.equal(sim.useOpenCode(answer.json.code), null);
+});
+
+test("read the Wi-Fi networks that a computer has saved", async () => {
+  const english = "\nProfiles on interface Wi-Fi:\n\nGroup policy profiles (read only)\n---------------------------------\n    <None>\n\nUser profiles\n-------------\n    All User Profile     : Home\n    All User Profile     : Café: upstairs\n";
+  assert.deepEqual(namesFromNetsh(english), ["Home", "Café: upstairs"]);
+  assert.deepEqual(namesFromNetsh("Profils utilisateurs\n    Profil Tous les utilisateurs    : Maison\n"), ["Maison"]);
+  assert.deepEqual(namesFromNetsh("The Wireless AutoConfig Service (wlansvc) is not running.\n"), []);
+  assert.deepEqual(namesFromNetworksetup("Preferred networks on en0:\n\tHome\n\tHome guests\n"), ["Home", "Home guests"]);
+  assert.deepEqual(namesFromNmcli("802-3-ethernet:Wired\n802-11-wireless:Home\\: 2\n"), ["Home: 2"]);
+
+  assert.equal(isThisComputer("127.0.0.1"), true);
+  assert.equal(isThisComputer("::ffff:127.0.0.1"), true);
+  assert.equal(isThisComputer("192.0.2.7"), false);
+
+  // Without an installer, the server can be on any computer.
+  const s = await startServer();
+  assert.deepEqual((await s.call("GET", "/api/wifi-networks")).json, { networks: [] });
 });

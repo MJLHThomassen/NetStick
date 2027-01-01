@@ -80,13 +80,14 @@ You do this once, on your computer. After that, the stick gets updates over Wi-F
 1. Open the dashboard in Chrome or Edge, on the computer where you installed the server. Choose **Sticks** and **Flash via USB**.
 2. Keep **Set up a new stick** selected and choose your board in the list.
 3. Enter a name for the stick, like "Sewing room". The address of the server is filled in. If it's empty, enter `https://`, [the IP address of your server](#find-the-address-of-the-server) and `:7843`, like `https://192.168.1.10:7843`.
-4. Hold the button on the stick while you plug it into your computer. Then let go.
-5. Click **Connect**, choose **USB JTAG/serial debug unit** in the list, and wait until it's done. Don't unplug the stick while it's busy.
-6. Unplug the stick and plug it in again, without holding the button.
+4. Choose your Wi-Fi, or type its name, and enter the password. It has to be a 2.4 GHz network. You can also leave it empty and do this later with your phone.
+5. Hold the button on the stick while you plug it into your computer. Then let go.
+6. Click **Connect**, choose **USB JTAG/serial debug unit** in the list, and wait until it's done. Don't unplug the stick while it's busy.
+7. Unplug the stick and plug it in again, without holding the button.
 
 On another computer, the dashboard first asks you to open a secure page. Your browser shows a warning there, because your server made its own certificate. For your own server, that's fine. Choose **Advanced** and then **Proceed** or **Continue**.
 
-<img src="guide/flash.png" width="560" alt="The window to flash a stick via USB, with the name of the new stick and the address of the server">
+<img src="guide/flash.png" width="560" alt="The window to flash a stick via USB, with the name of the new stick, the address of the server and the Wi-Fi">
 
 ### Without a server
 
@@ -99,10 +100,12 @@ On another computer, the dashboard first asks you to open a secure page. Your br
 
 ## Connect the stick to your Wi-Fi
 
+Did you already enter your Wi-Fi in the dashboard? Then you can skip this part. If the stick can't connect, it makes its own Wi-Fi network again, and you can do these steps after all.
+
 Leave the stick in your computer. It only needs the power, so a USB charger works too.
 
 1. The screen of the stick shows a QR code. Scan it with the camera of your phone to connect to the Wi-Fi network of the stick. You can also choose the network that starts with `NetStick` in the Wi-Fi settings of your phone. It has no password.
-2. The setup page opens by itself. If it doesn't, open `http://192.168.4.1` on your phone. If your phone says that this network has no internet, stay connected.
+2. The setup page opens by itself on most phones. If it doesn't, scan the second QR code on the screen of the stick, or open `http://192.168.4.1` on your phone. If your phone says that this network has no internet, stay connected.
 3. Choose your own Wi-Fi network and enter its password.
 4. Do you see **Your server**? Then the stick already knows your server, and you don't have to do anything here. Otherwise, choose **Without a server** and enter a name.
 5. Choose **Save**. The stick restarts and connects to your Wi-Fi.

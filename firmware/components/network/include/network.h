@@ -1,6 +1,7 @@
 #ifndef NETWORK_H
 #define NETWORK_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 // Room for an IP address as text, like "192.168.100.200".
@@ -76,6 +77,13 @@ const char* network_set_hostname(const char* hostname);
  * @return For example "NetStick-A1B2"
  */
 const char* network_get_setup_name(void);
+
+/**
+ * @brief Check if a phone is connected to the setup network.
+ *
+ * @return true if there is one
+ */
+bool network_has_phone(void);
 
 /**
  * @brief Get the IP address of the stick.

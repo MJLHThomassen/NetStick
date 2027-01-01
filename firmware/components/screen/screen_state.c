@@ -43,6 +43,7 @@ static void read_network(screen_state_t* state)
     network_get_ip(state->ip, sizeof(state->ip));
     strlcpy(state->hostname, network_get_hostname(), sizeof(state->hostname));
     strlcpy(state->setup_name, network_get_setup_name(), sizeof(state->setup_name));
+    state->has_phone = network_has_phone();
 
     if (state->network == NETWORK_STATE_ONLINE)
     {

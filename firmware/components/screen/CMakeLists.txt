@@ -20,6 +20,7 @@ if(CONFIG_NETSTICK_SCREEN)
         "screen_page_wifi.c"
         "screen_panel.c"
         "screen_qr.c"
+        "screen_setup.c"
         "screen_signal.c"
         "screen_state.c"
         "screen_text.c"

@@ -7,6 +7,7 @@
 #include "screen_icon.h"
 #include "screen_message_update.h"
 #include "screen_qr.h"
+#include "screen_setup.h"
 #include "screen_text.h"
 #include "screen_text_block.h"
 
@@ -161,22 +162,33 @@ static void draw_joining(const char* wifi_name, int64_t time_ms, bool is_upright
 }
 
 /**
- * @brief Draw a QR code that connects a phone to the setup network.
+ * @brief Draw a QR code that connects a phone to the setup network, and then one that opens the
+ *        setup page. Not every phone opens that page by itself.
  */
-static void draw_setup(const char* setup_name, bool is_upright)
+static void draw_setup(const screen_state_t* state, bool is_upright)
 {
-    char text[QR_TEXT_SIZE];
-    snprintf(text, sizeof(text), "WIFI:T:nopass;S:%s;;", setup_name);
-
     screen_canvas_clear(is_upright, SCREEN_COLOR_BLUE);
-    screen_qr_draw(text, SCREEN_QR_LARGE);
+    screen_setup_draw_qr(state, SCREEN_QR_LARGE);
 
     int x = is_upright ? 1 : 80;
     int y = is_upright ? 90 : 10;
-    screen_icon_draw(SCREEN_ICON_PHONE, x, y + 2, SCREEN_COLOR_INK);
-    screen_icon_draw_wifi(x + 32, y - 1, 3, SCREEN_COLOR_INK, SCREEN_COLOR_INK);
+    if (state->has_phone)
+    {
+        screen_icon_draw(SCREEN_ICON_PHONE, x + 20, y + 2, SCREEN_COLOR_INK);
+    }
+    else
+    {
+        screen_icon_draw(SCREEN_ICON_PHONE, x, y + 2, SCREEN_COLOR_INK);
+        screen_icon_draw_wifi(x + 32, y - 1, 3, SCREEN_COLOR_INK, SCREEN_COLOR_INK);
+    }
+
     screen_text_draw(
-        SCREEN_FONT_THIN_15, x + 39, y + 61, SCREEN_ALIGN_CENTER, SCREEN_COLOR_INK, setup_name
+        SCREEN_FONT_THIN_15,
+        x + 39,
+        y + 61,
+        SCREEN_ALIGN_CENTER,
+        SCREEN_COLOR_INK,
+        screen_setup_get_text(state)
     );
 }
 
@@ -219,7 +231,7 @@ void screen_message_draw(
             draw_joining(state->wifi_name, moment->time_ms, is_upright);
             break;
         case SCREEN_MESSAGE_SETUP:
-            draw_setup(state->setup_name, is_upright);
+            draw_setup(state, is_upright);
             break;
     }
 }
