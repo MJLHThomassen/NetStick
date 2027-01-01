@@ -269,7 +269,7 @@ To change a password that you still know, choose **Account** and **Change passwo
 - Make folders with **New folder**. Drag files and folders to move them, or use the move button.
 - Show your files as a list, icons or large pictures.
 - At the top of the library you see how much space the server has left.
-- Deleted files and folders stay in **Recently deleted** for 30 days. **Restore** puts them back. **Delete all for good** can't be undone.
+- Deleted files and folders stay in the **Trash** for 30 days. **Restore** puts them back. **Empty Trash** deletes them for good.
 
 ### Open a file
 

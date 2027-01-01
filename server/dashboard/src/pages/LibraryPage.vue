@@ -92,6 +92,7 @@ function drop(event: DragEvent) {
         <strong v-else>Library</strong>
       </div>
       <span class="spacer"></span>
+      <LayoutButtons v-if="folder && !sticks.length && !isNarrow" />
       <template v-if="isNarrow">
         <IconButton icon="new-folder" label="New folder" @click="newFolder = ''" />
         <LibraryMenu />
@@ -102,15 +103,19 @@ function drop(event: DragEvent) {
     </div>
     <div v-if="folder && isNarrow" class="crumbs folder-title"><ItemTitle :key="folder.id" kind="folder" :item="folder" /></div>
     <ServerSpace v-if="isNarrow && !folder && library.storage" :storage="library.storage" />
-    <div v-if="!isNarrow" class="row tools-row">
-      <ServerSpace v-if="!folder && library.storage" :storage="library.storage" />
+    <div v-if="!isNarrow && !folder" class="row">
+      <ServerSpace v-if="library.storage" :storage="library.storage" />
       <span class="spacer"></span>
-      <a v-if="!folder" class="button" href="#deleted"><LineIcon name="delete" />Recently deleted<span v-if="library.trashCount" class="muted">{{ library.trashCount }}</span></a>
+      <a class="button" href="#trash"><LineIcon name="delete" />Trash<span v-if="library.trashCount" class="muted">{{ library.trashCount }}</span></a>
       <LayoutButtons />
     </div>
     <div v-if="folder && sticks.length" class="row on-sticks">
       <span class="muted">{{ usesStickMenu ? "On" : "Sticks:" }}<template v-if="usesStickMenu">: <StickNames :place="{ kind: 'folder', id: folder.id }" /></template></span>
       <StickToggles :place="{ kind: 'folder', id: folder.id }" :name="folder.name" />
+      <template v-if="!isNarrow">
+        <span class="spacer"></span>
+        <LayoutButtons />
+      </template>
     </div>
     <WhatsNew v-if="!folder && (tree.files.length || sticks.length)" />
     <FirmwareNews v-if="!folder && (tree.files.length || sticks.length)" />

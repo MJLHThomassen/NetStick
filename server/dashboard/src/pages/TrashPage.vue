@@ -26,9 +26,9 @@ async function restore(item: TrashItem) {
   await load();
 }
 
-async function deleteAll() {
+async function emptyTrash() {
   confirming.value = false;
-  await act(() => api("DELETE", "/api/trash"), "Deleted for good");
+  await act(() => api("DELETE", "/api/trash"), "Trash emptied");
   await load();
 }
 </script>
@@ -36,13 +36,13 @@ async function deleteAll() {
 <template>
   <div class="stack page">
     <div class="row">
-      <div class="crumbs"><a href="#library">Library</a><span aria-hidden="true">/</span><strong>Recently deleted</strong></div>
+      <div class="crumbs"><a href="#library">Library</a><span aria-hidden="true">/</span><strong>Trash</strong></div>
       <span class="spacer"></span>
-      <button v-if="items.length" type="button" class="danger" @click="confirming = true">Delete all for good</button>
+      <button v-if="items.length" type="button" class="danger" @click="confirming = true">Empty Trash</button>
     </div>
-    <p class="muted">Deleted files and folders are kept for 30 days. Restore them to put them back in the library.</p>
+    <p class="muted">Files and folders stay here for 30 days. Restore them to put them back in the library.</p>
     <div v-if="items.length" class="folders">
-      <div v-for="item in items" :key="item.id" class="folder deleted">
+      <div v-for="item in items" :key="item.id" class="folder in-trash">
         <ItemIcon :file="item.kind === 'file' ? item.name : undefined" />
         <span class="label">
           <span class="name strong" :title="item.name">{{ item.name }}</span>
@@ -51,21 +51,21 @@ async function deleteAll() {
         <button type="button" :aria-label="`Restore ${item.name}`" @click="restore(item)">Restore</button>
       </div>
     </div>
-    <EmptyBox v-else-if="loaded" icon="check">There are no deleted files.</EmptyBox>
+    <EmptyBox v-else-if="loaded" icon="check">The trash is empty.</EmptyBox>
 
-    <BaseDialog v-if="confirming" label="Delete these for good?" @close="confirming = false">
-      <h2>Delete these for good?</h2>
-      <p>This deletes {{ count(items.length, "item") }}. You can't undo this.</p>
+    <BaseDialog v-if="confirming" label="Are you sure?" @close="confirming = false">
+      <h2>Are you sure?</h2>
+      <p>This deletes {{ count(items.length, "item") }} for good. You can't undo this.</p>
       <div class="row">
         <span class="spacer"></span>
         <button type="button" @click="confirming = false">Cancel</button>
-        <button type="button" class="danger" @click="deleteAll">Delete</button>
+        <button type="button" class="danger" @click="emptyTrash">Empty Trash</button>
       </div>
     </BaseDialog>
   </div>
 </template>
 
 <style>
-.folder.deleted { flex-direction: row; align-items: center; }
-.folder.deleted .label { flex: 1; }
+.folder.in-trash { flex-direction: row; align-items: center; }
+.folder.in-trash .label { flex: 1; }
 </style>

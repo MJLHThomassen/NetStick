@@ -8,7 +8,7 @@ import ToastMessage from "./components/ToastMessage.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import { messageOf } from "./lib/format.ts";
 import ChangelogPage from "./pages/ChangelogPage.vue";
-import DeletedPage from "./pages/DeletedPage.vue";
+import TrashPage from "./pages/TrashPage.vue";
 import LibraryPage from "./pages/LibraryPage.vue";
 import SignIn from "./pages/SignIn.vue";
 import StickFilesPage from "./pages/StickFilesPage.vue";
@@ -36,7 +36,7 @@ onMounted(() => start().catch((error) => (problem.value = messageOf(error))));
     <template v-if="session.signedIn">
       <StickFilesPage v-if="page.stick" :key="page.stick.id" :stick="page.stick" />
       <SticksPage v-else-if="page.name === 'sticks'" />
-      <DeletedPage v-else-if="page.name === 'deleted'" />
+      <TrashPage v-else-if="page.name === 'trash'" />
       <ChangelogPage v-else-if="page.name === 'changelog'" />
       <LibraryPage v-else :folder="page.folder" />
     </template>
