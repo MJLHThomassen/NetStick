@@ -53,7 +53,25 @@ With Docker, see [Use your own folder with Docker](#use-your-own-folder-with-doc
 
 ### Docker
 
-To update with Docker Compose, run `docker compose up -d --build` again. To update without Compose, run the `docker build` command from the [README](../README.md#docker) again. Then remove the container with `docker rm -f netstick`, and run the `docker run` command again. Your files and sticks are kept in the volume.
+To update with Docker Compose, run these commands in the folder with your `docker-compose.yml`:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Without Compose, download the newest image and remove the container:
+
+```sh
+docker pull ghcr.io/mjlhthomassen/netstick:latest
+docker rm -f netstick
+```
+
+Then run the `docker run` command from the [README](../README.md#docker) again. If you added settings to that command, add them again. Your files and sticks are kept in the volume.
+
+With Portainer, use **Pull and redeploy** and turn on **Re-pull image**.
+
+To stay on one version, use its number instead of `latest`. The [releases](https://github.com/MJLHThomassen/NetStick/releases?q=%22NetStick+server%22&expanded=true) show all versions.
 
 #### Settings for Docker
 
@@ -132,9 +150,7 @@ The [README](../README.md#behind-a-reverse-proxy) has an example with Traefik an
 ```yaml
 services:
   netstick:
-    build:
-      context: https://github.com/MJLHThomassen/NetStick.git#main
-      dockerfile: server/Dockerfile
+    image: ghcr.io/mjlhthomassen/netstick:latest
     container_name: netstick
     init: true
     restart: unless-stopped

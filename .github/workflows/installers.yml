@@ -1,5 +1,5 @@
-# Builds the installers of the server and tries them on real Windows, Mac and Linux machines.
-# On main it also makes a release if the version is higher than the newest release.
+# Builds the installers and the Docker image of the server, and tries them on real machines.
+# On main it also publishes them if the version is higher than the newest release.
 name: Installers
 on:
   # GitHub refuses a release if a merge changes a workflow during the build. That merge starts this
@@ -167,13 +167,38 @@ jobs:
           name: installer-windows
           path: server/installer/build/NetStick-Windows.exe
           if-no-files-found: error
+  docker:
+    strategy:
+      matrix:
+        include:
+          - { architecture: amd64, runner: ubuntu-latest }
+          - { architecture: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --provenance=false -t netstick:${{ matrix.architecture }} -f Dockerfile ..
+      - name: Start the server
+        run: |
+          docker run -d --name netstick --init -p 7842:7842 -p 7843:7843 netstick:${{ matrix.architecture }}
+          timeout 60 sh -c 'until docker inspect --format "{{.State.Health.Status}}" netstick | grep -qx healthy; do sleep 1; done'
+          curl --fail http://localhost:7842/ | grep assets
+          curl --fail --insecure https://localhost:7843/api/health
+      - if: failure()
+        run: docker logs netstick
+      - run: docker save netstick:${{ matrix.architecture }} | gzip > netstick-docker-${{ matrix.architecture }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docker-${{ matrix.architecture }}
+          path: server/netstick-docker-${{ matrix.architecture }}.tar.gz
+          if-no-files-found: error
   release:
     if: github.ref == 'refs/heads/main'
-    needs: [linux, mac, windows]
+    needs: [linux, mac, windows, docker]
     runs-on: ubuntu-latest
     concurrency: release-installers
     permissions:
       contents: write
+      packages: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -194,8 +219,22 @@ jobs:
           pattern: installer-*
           merge-multiple: true
           path: server/release
+      - if: steps.compare.outputs.version
+        uses: actions/download-artifact@v4
+        with:
+          pattern: docker-*
+          merge-multiple: true
+          path: server/docker
+      # This comes before the release. If it fails, there is no release yet and the next run tries again.
+      - name: Publish the Docker image
+        if: steps.compare.outputs.version
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          installer/publish_image.sh ghcr.io/mjlhthomassen/netstick "$VERSION" docker
+        env:
+          VERSION: ${{ steps.compare.outputs.version }}
       # Sticks look for firmware in the "latest" release, so a server release must never be that one.
-      - name: Publish
+      - name: Publish the release
         if: steps.compare.outputs.version
         run: |
           installer/release_notes.sh > notes.md
