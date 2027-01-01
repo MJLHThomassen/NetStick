@@ -2,6 +2,12 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.24.0
+
+- **Flash via USB** can put your Wi-Fi on a new stick, so you don't need your phone. If the server is installed on the same computer, you can choose the network from a list
+- **Manually install firmware** is a third choice there, with the file and the steps to do it yourself
+- After flashing, you see the exact name of the stick's own Wi-Fi network, and what to do if the setup page doesn't open
+
 ## 0.23.0
 
 - "Recently deleted" is now called "Trash", and you can empty it with "Empty Trash"

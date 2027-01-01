@@ -4,12 +4,12 @@
 #include "screen_icon.h"
 #include "screen_page_draw.h"
 #include "screen_qr.h"
+#include "screen_setup.h"
 #include "screen_signal.h"
 #include "screen_text.h"
 #include "screen_text_block.h"
 
 #define ADDRESS_SIZE 48
-#define QR_TEXT_SIZE 64
 #define ALL_ARCS     3
 
 static const screen_text_size_t NAME_SIZES[] = {
@@ -162,12 +162,9 @@ void screen_page_draw_wifi(const screen_state_t* state)
 
 void screen_page_draw_setup(const screen_state_t* state)
 {
-    char text[QR_TEXT_SIZE];
-    snprintf(text, sizeof(text), "WIFI:T:nopass;S:%s;;", state->setup_name);
-
     // The code is at the top left. The rest is red, because the stick has no Wi-Fi.
     screen_canvas_clear(screen_canvas_is_upright(), SCREEN_COLOR_RED);
-    screen_qr_draw(text, SCREEN_QR_SMALL);
+    screen_setup_draw_qr(state, SCREEN_QR_SMALL);
 
     bool is_upright = screen_canvas_is_upright();
     int x = is_upright ? 0 : 77;
@@ -181,6 +178,6 @@ void screen_page_draw_setup(const screen_state_t* state)
         is_upright ? 146 : 69,
         SCREEN_ALIGN_CENTER,
         SCREEN_COLOR_INK,
-        state->setup_name
+        screen_setup_get_text(state)
     );
 }

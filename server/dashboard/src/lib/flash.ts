@@ -13,6 +13,12 @@ export interface FlashedServer {
   name: string;
 }
 
+/** The Wi-Fi network for a new stick. The name is empty if the user chooses it later. */
+export interface FlashedWifi {
+  wifiName: string;
+  wifiPassword: string;
+}
+
 /** What a user can do if flashing fails. */
 export class FlashError extends Error {}
 
@@ -41,9 +47,9 @@ export async function chooseBoard(): Promise<SerialPort | null> {
 const SERVER_START = 0xb000;
 const SERVER_SIZE = 0x1000;
 
-/** Add the server to the firmware, so the stick connects to it by itself. */
-export function addServer(firmware: Uint8Array, server: FlashedServer): void {
-  const text = new TextEncoder().encode(JSON.stringify(server));
+/** Add the server and the Wi-Fi to the firmware, so the stick connects by itself. */
+export function addSettings(firmware: Uint8Array, settings: FlashedServer & FlashedWifi): void {
+  const text = new TextEncoder().encode(JSON.stringify(settings));
   // This part of the firmware is empty. Flash memory is 0xff when it's empty.
   const place = firmware.subarray(SERVER_START, SERVER_START + SERVER_SIZE);
   if (text.length > SERVER_SIZE || place.some((byte) => byte !== 0xff)) throw new FlashError("This firmware can't be set up from here. Only install the firmware.");
@@ -54,8 +60,9 @@ export function addServer(firmware: Uint8Array, server: FlashedServer): void {
  * Put firmware on a board. The settings and files of the stick are after the firmware, so they stay.
  * @param flashMb The flash memory that the firmware needs, in MB
  * @param onProgress Gets how much is done, from 0 to 1
+ * @returns The name of the Wi-Fi network that the stick makes for the setup
  */
-export async function flash(port: SerialPort, firmware: Uint8Array, flashMb: number, onProgress: (part: number) => void): Promise<void> {
+export async function flash(port: SerialPort, firmware: Uint8Array, flashMb: number, onProgress: (part: number) => void): Promise<string> {
   // Every image for an ESP32 starts with this byte.
   if (firmware[0] !== 0xe9) throw new FlashError("The firmware arrived damaged. Try again.");
   const { ESPLoader, Transport } = await import("esptool-js");
@@ -77,6 +84,8 @@ export async function flash(port: SerialPort, firmware: Uint8Array, flashMb: num
     if (size && parseInt(size) * (size.endsWith("KB") ? 1 / 1024 : 1) < flashMb) {
       throw new FlashError(`This board has ${size} of memory, and this firmware needs ${flashMb} MB. Choose another board in the list.`);
     }
+    // The stick makes the name in the same way, see firmware/components/network/network_names.c.
+    const address = (await loader.chip.readMac(loader)).replaceAll(":", "").toUpperCase();
     await loader.writeFlash({
       fileArray: [{ data: firmware, address: 0 }],
       flashMode: "keep",
@@ -86,6 +95,7 @@ export async function flash(port: SerialPort, firmware: Uint8Array, flashMb: num
       compress: true,
       reportProgress: (_file, written, total) => onProgress(written / total),
     });
+    return `NetStick-${address.slice(-4)}`;
   } catch (error) {
     if (error instanceof FlashError) throw error;
     console.warn("Can't write the firmware", error);

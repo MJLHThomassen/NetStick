@@ -103,6 +103,11 @@ const char* network_get_setup_name(void)
     return network_names_get_setup_name();
 }
 
+bool network_has_phone(void)
+{
+    return s_state == NETWORK_STATE_SETUP && network_setup_wifi_is_used();
+}
+
 void network_get_ip(char* ip, size_t size)
 {
     ip[0] = '\0';

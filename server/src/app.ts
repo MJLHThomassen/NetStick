@@ -23,6 +23,7 @@ import { StickCopies } from "./stick-copies.ts";
 import { StickTasks } from "./stick-tasks.ts";
 import { Sticks } from "./sticks.ts";
 import { readHostname, readScreen } from "./stick-settings.ts";
+import { isThisComputer, savedWifiNetworks } from "./wifi-networks.ts";
 import type { DataFolder, OwnFile, ScreenSettings, Selection, StickSettings } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -424,6 +425,11 @@ export async function buildApp(
         // In Docker, the server only knows the address inside its own network.
         const host = httpsPort && options.dataFolder?.setIn !== "docker" ? await findLanAddress() : null;
         return { cable: firmware.forCable(), notes: firmware.notes(), httpsPort, httpsAddress: host && `https://${host}:${httpsPort}` };
+      });
+      signedIn.get("/api/wifi-networks", async (request) => {
+        // Only the installers put the server on a computer of the user. Another computer can be on another network.
+        const isHere = options.dataFolder?.setIn === "dashboard" && isThisComputer(request.ip);
+        return { networks: isHere ? await savedWifiNetworks() : [] };
       });
       signedIn.get<{ Params: { board: string } }>("/api/firmware/:board", async (request, reply) =>
         reply.type("application/octet-stream").send(await firmware.cableFile(request.params.board)),

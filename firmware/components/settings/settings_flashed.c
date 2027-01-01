@@ -40,6 +40,21 @@ static bool save_text(const cJSON* json, const char* name, const char* key)
 }
 
 /**
+ * @brief Save the Wi-Fi network, if the user entered one in the dashboard.
+ */
+static bool save_wifi(const cJSON* json)
+{
+    const char* name = cJSON_GetStringValue(cJSON_GetObjectItem(json, "wifiName"));
+    if (name == NULL || name[0] == '\0')
+    {
+        return true; // keep the saved network, or let the user choose one on the setup page
+    }
+
+    return settings_save(SETTINGS_KEY_WIFI_NAME, name) &&
+           save_text(json, "wifiPassword", SETTINGS_KEY_WIFI_PASSWORD);
+}
+
+/**
  * @brief Save the server. The code comes last, because the stick starts to pair when there is one.
  */
 static bool save_server(const cJSON* json)
@@ -74,7 +89,7 @@ void settings_flashed_use(void)
 
     // The code only works once, so don't keep it here. After a power cut before this, the stick
     // does it all again.
-    if (save_server(json))
+    if (save_wifi(json) && save_server(json))
     {
         ESP_LOGI(TAG, "using the server that came with the firmware");
         esp_partition_erase_range(partition, 0, partition->size);

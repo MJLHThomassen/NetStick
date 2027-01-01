@@ -27,6 +27,7 @@ typedef struct screen_state_s
     char wifi_name[SETTINGS_WIFI_NAME_SIZE];
     char hostname[SETTINGS_HOSTNAME_SIZE];
     char setup_name[SETTINGS_WIFI_NAME_SIZE]; // of the setup network
+    bool has_phone;                           // on the setup network
     char ip[NETWORK_IP_SIZE];
     int signal_dbm;
 

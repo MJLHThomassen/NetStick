@@ -32,8 +32,10 @@ The name in this certificate is always `NetStick`, because the server doesn't kn
 The dashboard can put the server on a new stick when it flashes the firmware over USB. It writes this as JSON in the partition `server`, at `0xb000`. The rest of that partition stays `0xff`.
 
 ```json
-{"server": "https://192.168.1.10:7843", "certificate": "-----BEGIN CERTIFICATE-----...", "code": "ABCDEFGHJKMNPQRSTUVWXYZ2", "name": "Sewing room"}
+{"server": "https://192.168.1.10:7843", "certificate": "-----BEGIN CERTIFICATE-----...", "code": "ABCDEFGHJKMNPQRSTUVWXYZ2", "name": "Sewing room", "wifiName": "Home", "wifiPassword": "..."}
 ```
+
+`wifiName` is empty if the user wants to choose the Wi-Fi on the setup page. The dashboard adds the Wi-Fi itself, so the password never goes to the server.
 
 The stick moves this to its settings if it isn't paired yet, and erases the partition. It pairs when it has Wi-Fi. If there is a `certificate`, it only accepts that one. This code stays valid until it is used, replaced, or until the user removes the stick in the dashboard.
 
