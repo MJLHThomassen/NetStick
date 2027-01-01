@@ -78,14 +78,15 @@ You do this once, on your computer. After that, the stick gets updates over Wi-F
 ### With a server
 
 1. Open the dashboard in Chrome or Edge, on the computer where you installed the server. Choose **Sticks** and **Flash via USB**.
-2. Choose your board in the list.
-3. Hold the button on the stick while you plug it into your computer. Then let go.
-4. Click **Connect**, choose **USB JTAG/serial debug unit** in the list, and wait until it's done. Don't unplug the stick while it's busy.
-5. Unplug the stick and plug it in again, without holding the button.
+2. Keep **Set up a new stick** selected and choose your board in the list.
+3. Enter a name for the stick, like "Sewing room". The address of the server is filled in. If it's empty, enter `https://`, [the IP address of your server](#find-the-address-of-the-server) and `:7843`, like `https://192.168.1.10:7843`.
+4. Hold the button on the stick while you plug it into your computer. Then let go.
+5. Click **Connect**, choose **USB JTAG/serial debug unit** in the list, and wait until it's done. Don't unplug the stick while it's busy.
+6. Unplug the stick and plug it in again, without holding the button.
 
 On another computer, the dashboard first asks you to open a secure page. Your browser shows a warning there, because your server made its own certificate. For your own server, that's fine. Choose **Advanced** and then **Proceed** or **Continue**.
 
-<img src="guide/flash.png" width="560" alt="The window to flash a stick via USB, with the choice of the board">
+<img src="guide/flash.png" width="560" alt="The window to flash a stick via USB, with the name of the new stick and the address of the server">
 
 ### Without a server
 
@@ -100,21 +101,29 @@ On another computer, the dashboard first asks you to open a secure page. Your br
 
 Leave the stick in your computer. It only needs the power, so a USB charger works too.
 
-1. Do you have a server? Then open **Sticks** in the dashboard, choose **Add stick** and give it a name, like "Sewing room". You now see an address and a pairing code. The code works for 15 minutes. If the address starts with `http://localhost`, use [the address with the IP address](#find-the-address-of-the-server) on the stick.
+1. The screen of the stick shows a QR code. Scan it with the camera of your phone to connect to the Wi-Fi network of the stick. You can also choose the network that starts with `NetStick` in the Wi-Fi settings of your phone. It has no password.
+2. The setup page opens by itself. If it doesn't, open `http://192.168.4.1` on your phone. If your phone says that this network has no internet, stay connected.
+3. Choose your own Wi-Fi network and enter its password.
+4. Do you see **Your server**? Then the stick already knows your server, and you don't have to do anything here. Otherwise, choose **Without a server** and enter a name.
+5. Choose **Save**. The stick restarts and connects to your Wi-Fi.
 
-   <img src="guide/pairing-code.png" width="500" alt="A new stick in the dashboard, with the server address and the pairing code">
+<img src="guide/stick-setup.png" width="640" alt="The setup page on a phone, without a server on the left and with a server that the stick already knows on the right">
 
-2. The screen of the stick shows a QR code. Scan it with the camera of your phone to connect to the Wi-Fi network of the stick. You can also choose the network that starts with `NetStick` in the Wi-Fi settings of your phone. It has no password.
-3. The setup page opens by itself. If it doesn't, open `http://192.168.4.1` on your phone. If your phone says that this network has no internet, stay connected.
-4. Choose your own Wi-Fi network and enter its password.
-5. Choose **Without a server** and enter a name, or choose **With a server** and enter the address of the server and the pairing code.
-6. Choose **Save**. The stick restarts and connects to your Wi-Fi.
-
-<img src="guide/stick-setup.png" width="640" alt="The setup page on a phone, without a server on the left and with a server on the right">
+Did you put NetStick on the stick without the dashboard, and do you have a server? Then [connect it with a pairing code](#connect-to-a-server-with-a-pairing-code).
 
 Your phone may stay on the network of the stick for a moment. Connect it to your own Wi-Fi again. The setup page shows the address of the stick, like `http://netstick-1a2b.local`. Save it as a bookmark.
 
 The screen now shows a green block for each connection that works.
+
+### Connect to a server with a pairing code
+
+You only need this for a stick that doesn't know your server yet.
+
+1. Open **Sticks** in the dashboard, choose **Add stick** and give it a name. You now see an address and a pairing code. The code works for 15 minutes. If the address has `localhost` in it, use [the IP address of your server](#find-the-address-of-the-server) instead of that word.
+
+   <img src="guide/pairing-code.png" width="500" alt="A new stick in the dashboard, with the server address and the pairing code">
+
+2. On the setup page of the stick, choose **With a server** and enter the address and the code. Is the stick already on your Wi-Fi? Then open its page, and choose **Connect** under **Settings**.
 
 ## Put designs on the stick
 

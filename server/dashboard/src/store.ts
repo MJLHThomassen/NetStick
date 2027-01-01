@@ -25,17 +25,24 @@ interface Library {
   maxUploadBytes: number;
   storage: ServerStorage | null;
   trashCount: number;
-  /** The http port for sticks, if this page uses https with the certificate of the server itself. */
-  stickPort: number | null;
+  /** The ports of the server, if it has its own certificate and there is no reverse proxy. */
+  ports: { http: number; https: number } | null;
+  inDocker: boolean;
 }
 export const library = shallowRef<Library>({
-  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0, stickPort: null,
+  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0, ports: null, inDocker: false,
 });
 export const sticks = shallowRef<Stick[]>([]);
-/** The address of the server for sticks. */
-export const stickServer = computed(() =>
-  library.value.stickPort ? new URL(`http://${location.hostname}:${library.value.stickPort}`).origin : location.origin,
-);
+/** The http address of the server, or the address of the reverse proxy. */
+export const httpServer = computed(() => {
+  const { ports } = library.value;
+  return ports ? `http://${location.hostname}:${ports.http}` : location.origin;
+});
+/** The address of the server for sticks. At home that's http. Sticks find the https address themselves. */
+export const stickServer = computed(() => {
+  const { ports, inDocker } = library.value;
+  return ports && inDocker ? `https://${location.hostname}:${ports.https}` : httpServer.value;
+});
 export const tree = computed(() => new Tree(library.value.folders, library.value.files));
 
 // Pages
@@ -269,12 +276,15 @@ export const firmwareNotes = shallowRef<NewFirmware["notes"]>([]);
 export const cableFirmware = shallowRef<CableFirmware | null>(null);
 /** The port of the server for https, or null if it has none. */
 export const httpsPort = shallowRef<number | null>(null);
+/** The https address of the server in the home network, or null if the server doesn't know it. */
+export const httpsAddress = shallowRef<string | null>(null);
 
 export async function loadCableFirmware(): Promise<void> {
-  const answer = await api<{ cable: CableFirmware | null; notes: NewFirmware["notes"]; httpsPort: number | null }>("GET", "/api/firmware");
+  const answer = await api<{ cable: CableFirmware | null; notes: NewFirmware["notes"]; httpsPort: number | null; httpsAddress: string | null }>("GET", "/api/firmware");
   cableFirmware.value = answer.cable;
   firmwareNotes.value = answer.notes;
   httpsPort.value = answer.httpsPort;
+  httpsAddress.value = answer.httpsAddress;
 }
 
 /** The sticks with older firmware that are not updating now. */

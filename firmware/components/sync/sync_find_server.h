@@ -5,7 +5,8 @@
 
 #include "settings.h"
 
-// Finds out how to reach the server that the user entered, with HTTPS if the server has it.
+// Finds out how to reach the server that the user entered. The stick uses exactly that address. If
+// it has no "http://" or "https://", the stick tries HTTPS first.
 //
 // A certificate proves which server the stick talks to, and HTTPS uses it to encrypt everything.
 // A server on the internet has one from a provider that the stick knows. Other NetStick servers make
@@ -16,8 +17,7 @@
  */
 typedef struct sync_found_server_s
 {
-    char address[SETTINGS_SERVER_SIZE];          // for the requests of the stick
-    char link[SETTINGS_SERVER_SIZE];             // for the user
+    char address[SETTINGS_SERVER_SIZE];          // with "http://" or "https://"
     char certificate[SETTINGS_CERTIFICATE_SIZE]; // the server's own, or an empty text
     bool has_wrong_certificate; // the server answered, but its certificate is not valid
 } sync_found_server_t;

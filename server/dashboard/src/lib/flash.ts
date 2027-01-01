@@ -4,6 +4,15 @@
 const MAKERS = [0x303a, 0x10c4, 0x1a86, 0x0403];
 const ESPRESSIF = 0x303a;
 
+/** What the dashboard puts on a new stick, next to the firmware. */
+export interface FlashedServer {
+  server: string;
+  /** The server's own certificate, or an empty text. */
+  certificate: string;
+  code: string;
+  name: string;
+}
+
 /** What a user can do if flashing fails. */
 export class FlashError extends Error {}
 
@@ -26,6 +35,19 @@ export async function chooseBoard(): Promise<SerialPort | null> {
     if ((error as Error).name === "NotFoundError") return null;
     throw error;
   }
+}
+
+/** The partition "server" in firmware/partitions_*.csv. */
+const SERVER_START = 0xb000;
+const SERVER_SIZE = 0x1000;
+
+/** Add the server to the firmware, so the stick connects to it by itself. */
+export function addServer(firmware: Uint8Array, server: FlashedServer): void {
+  const text = new TextEncoder().encode(JSON.stringify(server));
+  // This part of the firmware is empty. Flash memory is 0xff when it's empty.
+  const place = firmware.subarray(SERVER_START, SERVER_START + SERVER_SIZE);
+  if (text.length > SERVER_SIZE || place.some((byte) => byte !== 0xff)) throw new FlashError("This firmware can't be set up from here. Only install the firmware.");
+  place.set(text);
 }
 
 /**

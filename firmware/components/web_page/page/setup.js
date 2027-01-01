@@ -9,7 +9,7 @@ import { makeForm, networkFields, pairingFields, passwordField } from "./setting
 const CODE_HINT = "In the dashboard, open Sticks and choose Add stick to get a code. It works for 15 minutes.";
 
 /** @returns true if the stick has a server that it can keep */
-const isPaired = (status) => Boolean(status.server) && !["alone", "not_paired", "removed"].includes(status.state);
+const isPaired = (status) => Boolean(status.server) && !status.newServer && !["alone", "not_paired", "removed"].includes(status.state);
 
 /**
  * Make the choice between a stick with and without a server.
@@ -46,16 +46,25 @@ function useFields(status) {
   };
 }
 
+/** Show the server that the stick connects to after this, with a button to choose something else. */
+function flashedFields(server, onChange) {
+  return h("div", { class: "flashed" }, h("div", {}, h("span", { class: "address" }, server.startsWith("https://") && icon("lock", 16), server),
+    h("span", { class: "small" }, "The stick connects to your server by itself. You don't need a code.")),
+  h("button", { type: "button", onclick: onChange }, "Change"));
+}
+
 /** Show the form for the first setup, or for a stick that can't connect to its Wi-Fi. */
 export function showSetup(view, status) {
   const network = networkFields(status.ssid);
   const password = passwordField();
   const use = useFields(status);
+  const choices = h("section", { class: "card panel stack" }, h("h2", {}, icon("usb", 24), "How do you want to use the stick?"), use.fields);
+  const flashed = status.newServer && h("section", { class: "card panel stack" }, h("h2", {}, icon("server", 24), "Your server"), flashedFields(status.newServer, () => flashed.replaceWith(choices)));
   const form = makeForm([
     h("section", { class: "card panel stack" }, h("h2", {}, icon("wifi", 24), "Wi-Fi"), network.fields, password.element),
-    h("section", { class: "card panel stack" }, h("h2", {}, icon("usb", 24), "How do you want to use the stick?"), use.fields),
+    flashed || choices,
   ], async () => {
-    await saveSetup({ ...use.getUse(), ssid: network.getNetwork(), pass: password.input.value });
+    await saveSetup({ ...(flashed && flashed.isConnected ? {} : use.getUse()), ssid: network.getNetwork(), pass: password.input.value });
     showRestart(view, status.hostname, [
       h("ol", {}, h("li", {}, `Connect your phone to your own Wi-Fi, ${network.getNetwork()}.`), h("li", {}, "Open the page of the stick to see if it worked.")),
       h("p", { class: "small" }, "Doesn't it open? Then look for the network of the stick again. The page there tells you what went wrong."),

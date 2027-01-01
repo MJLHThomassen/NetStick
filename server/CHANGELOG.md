@@ -2,6 +2,12 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.22.0
+
+- **Flash via USB** can set up a new stick. You only enter your Wi-Fi on the stick, and then it connects to your server by itself, with an encrypted connection
+- You can copy the pairing code and the address of the server with a button
+- With Docker, the address for a new stick starts with `https://`
+
 ## 0.21.1
 
 - Every version of the server also comes as a ready-made Docker image, for normal PCs and for ARM computers like a Raspberry Pi

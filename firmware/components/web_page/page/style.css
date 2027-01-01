@@ -281,3 +281,6 @@ aside .menu { top: auto; bottom: 100%; }
 @media (max-width: 359px) {
   h1#name { display: none; }
 }
+.flashed { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.flashed > div { display: grid; gap: 6px; min-width: 0; }
+.flashed .address { display: flex; align-items: center; gap: 6px; font-weight: 600; overflow-wrap: anywhere; }

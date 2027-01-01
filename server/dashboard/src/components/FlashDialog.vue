@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Puts the newest firmware on a board that is plugged into this computer.
 import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
-import type { CableFirmware } from "../../../src/types.ts";
-import { chooseBoard, flash, hasUsb } from "../lib/flash.ts";
-import { httpsPort, INSTALL_HELP } from "../store.ts";
+import type { CableFirmware, Stick } from "../../../src/types.ts";
+import { addServer, chooseBoard, flash, type FlashedServer, hasUsb } from "../lib/flash.ts";
+import { api, httpsAddress, httpsPort, INSTALL_HELP } from "../store.ts";
 import BaseDialog from "./BaseDialog.vue";
 import LineIcon from "./LineIcon.vue";
 import NoticeBox from "./NoticeBox.vue";
@@ -17,6 +17,13 @@ const emit = defineEmits<{ close: [] }>();
 const { version, files } = props.firmware;
 const file = shallowRef(files[0]!);
 const state = shallowRef<"start" | "busy" | "done">("start");
+const isNew = shallowRef(true);
+const name = shallowRef("");
+// A stick can't use localhost.
+const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const address = shallowRef(isLocal ? (httpsAddress.value ?? "") : location.origin);
+/** The new stick in the dashboard. Keep it if flashing fails, so the next try doesn't add another one. */
+let stickId: number | null = null;
 const problem = shallowRef("");
 const part = shallowRef(0);
 const percent = computed(() => Math.floor(part.value * 100));
@@ -26,13 +33,16 @@ const securePage = computed(() => httpsPort.value && `https://${location.hostnam
 async function start() {
   problem.value = "";
   try {
+    if (isNew.value && !name.value.trim()) throw new Error("Enter a name for the stick.");
     const board = await chooseBoard();
     if (!board) return;
     part.value = 0;
     state.value = "busy";
     const response = await fetch(`/api/firmware/${file.value.board}`);
     if (!response.ok) throw new Error((await response.json()).error);
-    await flash(board, new Uint8Array(await response.arrayBuffer()), file.value.flashMb, (done) => (part.value = done));
+    const image = new Uint8Array(await response.arrayBuffer());
+    if (isNew.value) addServer(image, await addStick());
+    await flash(board, image, file.value.flashMb, (done) => (part.value = done));
     state.value = "done";
   } catch (error) {
     problem.value = (error as Error).message;
@@ -40,9 +50,29 @@ async function start() {
   }
 }
 
+/**
+ * Add the new stick to the dashboard.
+ * @returns What to put on the stick
+ */
+async function addStick(): Promise<FlashedServer> {
+  if (stickId === null) stickId = (await api<{ stick: Stick }>("POST", "/api/sticks", { name: name.value })).stick.id;
+  else await api("PATCH", `/api/sticks/${stickId}`, { name: name.value });
+  return api<FlashedServer>("POST", `/api/sticks/${stickId}/flash`, { server: address.value });
+}
+
+/** Start again with an empty window. */
+function startAgain() {
+  stickId = null;
+  name.value = "";
+  state.value = "start";
+}
+
 /** Close the window, but not while the firmware is being written. */
 function close() {
-  if (state.value !== "busy") emit("close");
+  if (state.value === "busy") return;
+  // Don't leave a stick in the dashboard that was never flashed.
+  if (state.value === "start" && stickId !== null) void api("DELETE", `/api/sticks/${stickId}`).catch(() => {});
+  emit("close");
 }
 
 /** Let the browser ask before leaving the page while the firmware is being written. */
@@ -87,16 +117,23 @@ onBeforeUnmount(() => removeEventListener("beforeunload", askToStay));
     </template>
     <template v-else-if="state === 'start'">
       <NoticeBox v-if="problem" type="bad">{{ problem }}</NoticeBox>
-      <p>This puts firmware {{ version }} on the board. A stick that you already use keeps its Wi-Fi, server, name and files.</p>
+      <div class="kinds" role="radiogroup" aria-label="What do you want to do?">
+        <label><input v-model="isNew" type="radio" name="kind" :value="true"><span><strong>Set up a new stick</strong><span class="small muted">It connects to this server by itself, and the connection is encrypted.</span></span></label>
+        <label><input v-model="isNew" type="radio" name="kind" :value="false"><span><strong>Only install firmware {{ version }}</strong><span class="small muted">For a stick that you already use, or one without a server. It keeps its settings and files.</span></span></label>
+      </div>
       <label class="stack tight">Board
         <select v-model="file"><option v-for="one in files" :key="one.board" :value="one">{{ one.name }}</option></select>
       </label>
+      <template v-if="isNew">
+        <label class="stack tight">Name of the stick<input v-model="name" maxlength="32" placeholder="For example Sewing room" autocomplete="off"></label>
+        <label class="stack tight">Address of the server<input v-model="address" placeholder="https://192.168.1.10:7843" autocomplete="off" spellcheck="false"></label>
+      </template>
       <ol class="flash">
         <li>Hold the BOOT button of the board while you plug it into this computer. On the T-Dongle-S3 it's the only button.</li>
         <li>Click <strong>{{ problem ? "Try again" : "Connect" }}</strong> and choose <strong>USB JTAG/serial debug unit</strong> in the list.</li>
       </ol>
       <div class="row">
-        <a class="button" :href="file.url" download><LineIcon name="download" />Download file</a>
+        <a v-if="!isNew" class="button" :href="file.url" download><LineIcon name="download" />Download file</a>
         <span class="spacer"></span>
         <button type="button" @click="close">Cancel</button>
         <button type="button" class="primary" @click="start">{{ problem ? "Try again" : "Connect" }}</button>
@@ -112,10 +149,15 @@ onBeforeUnmount(() => removeEventListener("beforeunload", askToStay));
     </template>
     <template v-else>
       <div class="flashing is-good row" role="status"><SolidIcon name="check" /><strong>Firmware {{ version }} is on the stick</strong></div>
-      <p>Unplug the stick and plug it in again to start it.</p>
-      <p>Is it a new stick? Then connect your phone to its Wi-Fi network, which starts with "NetStick", to set it up.</p>
+      <p v-if="!isNew">Unplug the stick and plug it in again to start it.</p>
+      <ol v-else class="flash">
+        <li>Unplug the stick and plug it in again.</li>
+        <li>Connect your phone to its Wi-Fi network, which starts with <strong>NetStick</strong>.</li>
+        <li>Choose your own Wi-Fi on the page that opens.</li>
+      </ol>
+      <p v-if="isNew">After that, {{ name || "the stick" }} connects to this server by itself. You don't need a pairing code.</p>
       <div class="row">
-        <button type="button" @click="state = 'start'">Flash another stick</button>
+        <button type="button" @click="startAgain">Flash another stick</button>
         <span class="spacer"></span>
         <button type="button" class="primary" @click="close">Done</button>
       </div>
@@ -124,6 +166,11 @@ onBeforeUnmount(() => removeEventListener("beforeunload", askToStay));
 </template>
 
 <style>
+.kinds { display: grid; gap: var(--space-2); }
+.kinds label { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--control); cursor: pointer; }
+.kinds label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.kinds label > span { display: grid; }
+.kinds input { flex: none; margin-top: 4px; accent-color: var(--accent); }
 .stack.tight { gap: var(--space-2); }
 .flash { display: grid; gap: var(--space-3); margin: 0; padding-left: 22px; }
 .flashing { padding: var(--space-4); background: var(--tint); }

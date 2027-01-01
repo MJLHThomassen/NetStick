@@ -8,6 +8,7 @@
 #include "network.h"
 #include "screen.h"
 #include "settings.h"
+#include "settings_flashed.h"
 #include "status_light.h"
 #include "storage.h"
 #include "sync.h"
@@ -28,6 +29,7 @@ void app_main(void)
     );
 
     settings_start();
+    settings_flashed_use();
     firmware_update_start();
 
     // The stick has the drive now. It cleans up after a power cut, before the machine sees anything.

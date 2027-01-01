@@ -8,14 +8,16 @@
 // Every setting has a key (its name) and a size (the longest text, plus 1 for the '\0' at the end).
 // Add a new key to settings_factory_reset() too.
 
-#define SETTINGS_KEY_WIFI_NAME        "ssid"
-#define SETTINGS_KEY_WIFI_PASSWORD    "pass"
-#define SETTINGS_KEY_SERVER           "server"
-#define SETTINGS_KEY_SECURE_SERVER    "sec_server"  // where the stick sends its requests
-#define SETTINGS_KEY_CERTIFICATE      "certificate" // the server's own, if it has one
-#define SETTINGS_KEY_TOKEN            "token"
-#define SETTINGS_KEY_STICK_NAME       "name"
-#define SETTINGS_KEY_NEW_SERVER       "new_server" // to pair with, not paired yet
+#define SETTINGS_KEY_WIFI_NAME     "ssid"
+#define SETTINGS_KEY_WIFI_PASSWORD "pass"
+#define SETTINGS_KEY_SERVER        "server"
+#define SETTINGS_KEY_SECURE_SERVER "sec_server"  // only from firmware before 0.14.0
+#define SETTINGS_KEY_CERTIFICATE   "certificate" // the server's own, if it has one
+#define SETTINGS_KEY_TOKEN         "token"
+#define SETTINGS_KEY_STICK_NAME    "name"
+#define SETTINGS_KEY_NEW_SERVER    "new_server" // to pair with, not paired yet
+#define SETTINGS_KEY_NEW_CERTIFICATE                                                               \
+    "new_cert" // the certificate of new_server, if the dashboard gave it
 #define SETTINGS_KEY_NEW_CODE         "new_code"   // the pairing code for new_server
 #define SETTINGS_KEY_ACCESS_KEY       "access_key" // browsers with this key can use the web page
 #define SETTINGS_KEY_HOSTNAME         "hostname"   // only exists if the user chose another name
@@ -32,7 +34,7 @@
 #define SETTINGS_TOKEN_SIZE            129
 #define SETTINGS_CERTIFICATE_SIZE      1500
 #define SETTINGS_STICK_NAME_SIZE       129
-#define SETTINGS_CODE_SIZE             21
+#define SETTINGS_CODE_SIZE             33
 #define SETTINGS_HOSTNAME_SIZE         33
 #define SETTINGS_FORMATTED_SIZE        12
 #define SETTINGS_ACCESS_KEY_SIZE       33

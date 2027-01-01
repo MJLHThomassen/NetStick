@@ -1,11 +1,15 @@
 # There are two places (slots) for the firmware. The stick runs from one, and an update goes to the
 # other one. "otadata" remembers which one to start.
 #
+# The dashboard can write its address in "server" when it puts the firmware on the stick, see
+# settings_flashed.h.
+#
 # Don't move "nvs" (the settings) and "storage" (the user's files). New firmware that is written over
 # USB ends before them.
 #
 # Name,   Type, SubType, Offset,   Size
 otadata,  data, ota,     0x9000,   0x2000
+server,   data, 0x40,    0xb000,   0x1000
 ota_0,    app,  ota_0,   0x10000,  0x170000
 ota_1,    app,  ota_1,   0x180000, 0x170000
 nvs,      data, nvs,     0x300000, 0x10000

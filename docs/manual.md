@@ -11,7 +11,7 @@ Everything NetStick can do. Is this your first time? Start with the [guide](guid
 
 The server keeps your files and sends them to your sticks. It has to be on to sync. Without the server, the files on your sticks keep working.
 
-The installers are for Windows, Mac and Linux. NetStick starts together with the computer and uses ports 7842 (http) and 7843 (https). If one of them is already in use, the installed server chooses the next two free ports. The sticks need both ports.
+The installers are for Windows, Mac and Linux. NetStick starts together with the computer and uses ports 7842 (http) and 7843 (https). If one of them is already in use, the installed server chooses the next two free ports. The sticks use these ports too.
 
 ### The icon in Windows
 
@@ -93,7 +93,7 @@ Without Compose, add them to the `docker run` command, like `-e NETSTICK_MAX_UPL
 | `NETSTICK_TRUST_PROXY` | `0` | Number of reverse proxies in front of NetStick |
 | `NETSTICK_FIRMWARE_URL` | The releases of NetStick | Where the server looks for new stick firmware. It looks every 2 minutes while the dashboard is open, and otherwise every hour. Leave it empty to turn that off |
 
-To use another port, change the first number of the port and set the variable to the same number. For example, use `"9000:7842"` under `ports:` with `NETSTICK_PUBLISH: 9000`. Without Compose that is `-p 9000:7842 -e NETSTICK_PUBLISH=9000`. The sticks use the https port too, so pairing fails if `NETSTICK_PUBLISH_HTTPS` is wrong.
+To use another port, change the first number of the port and set the variable to the same number. For example, use `"9000:7842"` under `ports:` with `NETSTICK_PUBLISH: 9000`. Without Compose that is `-p 9000:7842 -e NETSTICK_PUBLISH=9000`. Sticks get the wrong address if `NETSTICK_PUBLISH_HTTPS` is wrong.
 
 #### Use your own folder with Docker
 
@@ -296,7 +296,7 @@ The dashboard warns you if the files don't fit on the stick, and shows which fil
 
 Every stick has a card with its state, how far it is with syncing, its free space and its firmware.
 
-- **Add stick** makes a pairing code for a new stick. The code works for 15 minutes.
+- **Add stick** makes a pairing code for a new stick. The code works for 15 minutes. It also shows the address to enter on the stick. With an installer that is the http address, with Docker the https address, and behind a reverse proxy the address of the proxy.
 - **Open stick** opens the page of the stick. You don't have to press the button on the stick for this.
 - Use the pencils to change the name, the `.local` address and the screen.
 - **Folder on the stick** puts all files in a folder on the stick, like `EMB/Embf`. You only need this if your machine reads files from a fixed folder.
@@ -322,9 +322,12 @@ The button at the top right switches between light and dark mode, or follows you
 
 Choose **Sticks** and **Flash via USB** in the dashboard, on a computer in Chrome, Edge or Firefox.
 
+- **Set up a new stick** also puts the address of your server, its certificate and a code on the stick. After you choose a Wi-Fi network on the setup page, the stick pairs by itself and only trusts your server. The code works once, and stops working if you remove the stick in the dashboard. A stick that is already paired keeps its server.
+- **Only install firmware** is for a stick that you already use, or one without a server.
+
 Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:7843`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
 
-Sticks get this certificate when you pair them. After that they only connect to your server, and the connection is encrypted. The page of the stick shows a lock next to the address of the server.
+Sticks can use this address too. They then only connect to your server, and the connection is encrypted. The page of the stick shows a lock next to the address of the server. The links on that page open the https address, so your browser shows the same warning there.
 
 If you open the dashboard on the computer where the server is installed, with an address that starts with `http://localhost`, USB works right away.
 
@@ -334,7 +337,7 @@ See [Put it on a board](../firmware/README.md#put-it-on-a-board) to do it withou
 
 You can use the stick with or without a server.
 
-1. Do you have a server? Open **Sticks** in the dashboard, add a stick and copy the pairing code. It works for 15 minutes.
+1. Do you have a server? Open **Sticks** in the dashboard, add a stick and copy the address and the pairing code. The code works for 15 minutes.
 2. Connect your phone to the Wi-Fi network `NetStick-XXXX`. The setup page opens by itself. If it doesn't, open `http://192.168.4.1`.
 3. Choose your Wi-Fi network. It has to be 2.4 GHz.
 4. Choose **Without a server** and give the stick a name, or choose **With a server** and enter the server address and the pairing code.
@@ -375,7 +378,7 @@ Without a server, all files on the stick are your own. You put them on the stick
 - If you change a synced file on the machine, the stick keeps your version under a new name, like `Rose 2.pes`, before it copies a new version from the server. If your version has a different size, this also happens with the next change of another file.
 - The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
 - The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.
-- You can enter the address of your server with or without `http://` or `https://`. If the server has an encrypted address, the stick uses that. Enter `https://` if you never want to use a connection that is not encrypted.
+- The stick uses exactly the address that you enter. With `https://` the connection is encrypted. With `http://` it isn't, so others on your network can read your files. If you leave it out, the stick tries `https://` first.
 - The stick accepts the certificate that your server makes itself. Certificates from small, rarely used providers may not work.
 
 ### Update over Wi-Fi

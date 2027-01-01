@@ -80,8 +80,7 @@ export const banner = (look, title, text, ...more) => h("section", { class: "ban
 
 /** @returns A link to the server. There is no link if the stick still has to find out if the address needs http or https. */
 export function makeServerLink(server) {
-  const name = server.replace(/^https?:\/\//, "");
-  return name === server ? name : h("a", { href: server, target: "_blank", rel: "noopener", title: "Open the server" }, name);
+  return /^https?:\/\//.test(server) ? h("a", { href: server, target: "_blank", rel: "noopener", title: "Open the server" }, server) : server;
 }
 
 /** @returns A text that says if others can read what the stick and the server send */

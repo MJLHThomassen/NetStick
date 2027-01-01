@@ -242,6 +242,7 @@ export class StickPage {
       progress: this.#stick.progress,
       name: settings.name,
       server: this.#stick.server,
+      newServer: "",
       encrypted: this.#stick.server.startsWith("https://"),
       mayPair: this.#mayPair(),
       setup: false,
