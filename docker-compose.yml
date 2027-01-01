@@ -15,7 +15,8 @@ services:
       # The https address, which browsers need to flash a stick via USB.
       - "${NETSTICK_PUBLISH_HTTPS:-8443}:8443"
     environment:
-      # The dashboard links to this port.
+      # The dashboard shows these ports.
+      NETSTICK_PUBLISH: ${NETSTICK_PUBLISH:-8080}
       NETSTICK_PUBLISH_HTTPS: ${NETSTICK_PUBLISH_HTTPS:-8443}
       # Largest file you can upload, in MB.
       NETSTICK_MAX_UPLOAD_MB: ${NETSTICK_MAX_UPLOAD_MB:-100}

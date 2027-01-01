@@ -25,11 +25,17 @@ interface Library {
   maxUploadBytes: number;
   storage: ServerStorage | null;
   trashCount: number;
+  /** The http port for sticks, if this page uses https with the certificate of the server itself. */
+  stickPort: number | null;
 }
 export const library = shallowRef<Library>({
-  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0,
+  folders: [], files: [], maxUploadBytes: 0, storage: null, trashCount: 0, stickPort: null,
 });
 export const sticks = shallowRef<Stick[]>([]);
+/** The address of the server for sticks. */
+export const stickServer = computed(() =>
+  library.value.stickPort ? new URL(`http://${location.hostname}:${library.value.stickPort}`).origin : location.origin,
+);
 export const tree = computed(() => new Tree(library.value.folders, library.value.files));
 
 // Pages

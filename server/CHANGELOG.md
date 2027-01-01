@@ -2,6 +2,10 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.17.1
+
+- On the secure page, the dashboard shows the right server address when you add a stick
+
 ## 0.17.0
 
 - Sticks download new firmware from GitHub themselves, so a stick needs internet for an update
