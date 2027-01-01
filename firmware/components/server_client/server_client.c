@@ -140,10 +140,10 @@ static void set_error_from_answer(int status, const char* text)
     cJSON_Delete(json);
 }
 
-void server_client_set_server(const char* address, const char* token)
+void server_client_set_server(const char* address, const char* token, const char* certificate)
 {
     server_client_close();
-    server_client_connection_set_server(address, token);
+    server_client_connection_set_server(address, token, certificate);
 }
 
 int server_client_send(const server_client_request_t* request)

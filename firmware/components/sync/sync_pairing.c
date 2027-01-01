@@ -9,6 +9,7 @@
 #include "server_client.h"
 #include "settings.h"
 #include "sync_about.h"
+#include "sync_certificate.h"
 #include "sync_own_files.h"
 #include "sync_report.h"
 #include "sync_retry.h"
@@ -105,9 +106,13 @@ static bool parse_answer(const char* text, pair_result_t* result)
 /**
  * @brief Save the server. The token comes last, because the stick is paired when there is a token.
  */
-static bool save_result(const char* server, const pair_result_t* result)
+static bool save_result(
+    const char* server, const sync_certificate_t* certificate, const pair_result_t* result
+)
 {
     return settings_save(SETTINGS_KEY_SERVER, server) &&
+           settings_save(SETTINGS_KEY_SECURE_SERVER, certificate->address) &&
+           settings_save(SETTINGS_KEY_CERTIFICATE, certificate->text) &&
            settings_save(SETTINGS_KEY_STICK_NAME, result->stick_name) &&
            settings_save(SETTINGS_KEY_TOKEN, result->token);
 }
@@ -116,6 +121,17 @@ bool sync_pairing_is_requested(void)
 {
     char code[SETTINGS_CODE_SIZE];
     return settings_read(SETTINGS_KEY_NEW_CODE, code, sizeof(code));
+}
+
+/**
+ * @brief Show that the server doesn't answer.
+ *
+ * @return Seconds until the next try
+ */
+static int try_again_later(const char* address)
+{
+    sync_state_set(SYNC_STATE_NO_ANSWER, "The stick can't reach %s. It will try again.", address);
+    return RETRY_WAIT_S;
 }
 
 int sync_pairing_run(void)
@@ -129,23 +145,27 @@ int sync_pairing_run(void)
         sync_state_set(SYNC_STATE_PAIRING, "Pairing with %s", server);
     }
 
+    sync_certificate_t certificate;
+    if (!sync_certificate_get(server, &certificate))
+    {
+        return try_again_later(server);
+    }
+
+    const char* address = certificate.address[0] != '\0' ? certificate.address : server;
     pair_answer_t answer = {0};
-    server_client_set_server(server, "");
+    server_client_set_server(address, "", certificate.text);
     int status = send_code(&answer);
 
     if (status == SERVER_CLIENT_NO_ANSWER)
     {
-        sync_state_set(
-            SYNC_STATE_NO_ANSWER, "The stick can't reach %s. It will try again.", server
-        );
-        return RETRY_WAIT_S;
+        return try_again_later(address);
     }
 
     settings_remove(SETTINGS_KEY_NEW_CODE); // a code only works once
 
     pair_result_t result;
     bool ok = status == SERVER_CLIENT_OK && parse_answer(answer.text, &result) &&
-              save_result(server, &result);
+              save_result(server, &certificate, &result);
     sync_pairing_use_saved_server();
 
     if (!ok)
@@ -169,7 +189,14 @@ void sync_pairing_use_saved_server(void)
 {
     char server[SETTINGS_SERVER_SIZE];
     char token[SETTINGS_TOKEN_SIZE];
-    settings_read(SETTINGS_KEY_SERVER, server, sizeof(server));
+    char certificate[SETTINGS_CERTIFICATE_SIZE];
+
+    if (!settings_read(SETTINGS_KEY_SECURE_SERVER, server, sizeof(server)))
+    {
+        settings_read(SETTINGS_KEY_SERVER, server, sizeof(server));
+    }
+
     settings_read(SETTINGS_KEY_TOKEN, token, sizeof(token));
-    server_client_set_server(server, token);
+    settings_read(SETTINGS_KEY_CERTIFICATE, certificate, sizeof(certificate));
+    server_client_set_server(server, token, certificate);
 }

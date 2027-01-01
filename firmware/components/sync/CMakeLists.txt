@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "sync.c"
         "sync_about.c"
+        "sync_certificate.c"
         "sync_change_settings.c"
         "sync_clock.c"
         "sync_conflicts.c"

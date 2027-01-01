@@ -157,7 +157,12 @@ function ownFilesFrom(text: unknown): { files: OwnFile[]; more: number } {
 
 export async function buildApp(
   config: Config,
-  options: { logger?: boolean; announceSetupCode: (code: string) => void },
+  options: {
+    logger?: boolean;
+    announceSetupCode: (code: string) => void;
+    /** The certificate of our own https address. Leave it out if there is none. */
+    certificate?: string;
+  },
 ): Promise<FastifyInstance> {
   const db = openDatabase(config.dataDir);
   const auth = new Auth(db, options.announceSetupCode);
@@ -333,7 +338,7 @@ export async function buildApp(
         maxUploadBytes: config.maxUploadBytes,
         storage: library.storage(),
         trashCount: library.trashCount(),
-        // Sticks don't accept the certificate of the server itself, so they need the http address.
+        // Sticks start with the http address. There they get the certificate of the server.
         stickPort: isOwnHttps(request) && !request.headers["x-forwarded-for"] ? config.publicPort : null,
       }));
 
@@ -513,6 +518,13 @@ export async function buildApp(
   });
 
   // Sticks, see docs/sync-protocol.md
+
+  // The stick asks this over http before it pairs, and uses https from then on.
+  app.get("/api/device/certificate", async (request) => {
+    // Behind a reverse proxy, the stick can't reach our own https port.
+    if (!options.certificate || request.headers["x-forwarded-for"]) throw new HttpError(404, "This server has no certificate of its own.");
+    return { port: config.publicHttpsPort, certificate: options.certificate };
+  });
 
   app.post("/api/device/pair", async (request) => {
     pairFailures.check(request.ip);

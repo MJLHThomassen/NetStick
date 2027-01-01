@@ -11,7 +11,9 @@
 /**
  * @brief Set the server. Closes the old connection.
  */
-void server_client_connection_set_server(const char* address, const char* token);
+void server_client_connection_set_server(
+    const char* address, const char* token, const char* certificate
+);
 
 /**
  * @brief Send a request and read the headers of the answer. Connects first if that is needed.

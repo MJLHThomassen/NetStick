@@ -6,5 +6,5 @@ export default defineConfig({
   plugins: [vue()],
   build: { outDir: "../dist", emptyOutDir: true },
   // While developing, the API comes from "npm run dev".
-  server: { proxy: { "/api": "http://localhost:8080" } },
+  server: { proxy: { "/api": "http://localhost:7842" } },
 });

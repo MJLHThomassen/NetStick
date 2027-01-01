@@ -44,7 +44,7 @@ async function startServer(options: { signIn?: boolean; maxUploadBytes?: number;
   const dataDir = tempDir();
   let setupCode = "";
   const app = await buildApp(
-    { port: 0, publicPort: 8090, httpsPort: 0, publicHttpsPort: 8443, host: "127.0.0.1", dataDir, maxUploadBytes: options.maxUploadBytes ?? 1 << 20, trustProxyHops: 0, pollSeconds: 30, firmwareUrl: options.firmwareUrl ?? "" },
+    { port: 0, publicPort: 8090, httpsPort: 0, publicHttpsPort: 7843, host: "127.0.0.1", dataDir, maxUploadBytes: options.maxUploadBytes ?? 1 << 20, trustProxyHops: 0, pollSeconds: 30, firmwareUrl: options.firmwareUrl ?? "" },
     { announceSetupCode: (code) => (setupCode = code) },
   );
   cleanups.push(() => app.close());
@@ -990,23 +990,23 @@ test("download the newest firmware for the cable", async () => {
   assert.equal((await s.call("GET", "/api/firmware/t_dongle_s3")).status, 502);
 
   const without = await startServer();
-  assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null, httpsPort: 8443 });
+  assert.deepEqual((await without.call("GET", "/api/firmware")).json, { cable: null, httpsPort: 7843 });
 });
 
 test("use the dashboard over https", async () => {
-  const dataDir = tempDir();
+  const dataDir = join(tempDir(), "new"); // the server makes this folder
   const certificate = await getCertificate(dataDir);
   assert.deepEqual(await getCertificate(dataDir), certificate);
   assert.equal(statSync(join(dataDir, "https.pem")).mode & 0o777, 0o600);
 
   let code = "";
   const app = await buildApp(
-    { port: 0, publicPort: 8090, httpsPort: 0, publicHttpsPort: 0, host: "127.0.0.1", dataDir, maxUploadBytes: 1 << 20, trustProxyHops: 1, pollSeconds: 30, firmwareUrl: "" },
-    { announceSetupCode: (value) => (code = value) },
+    { port: 0, publicPort: 8090, httpsPort: 7843, publicHttpsPort: 9443, host: "127.0.0.1", dataDir, maxUploadBytes: 1 << 20, trustProxyHops: 1, pollSeconds: 30, firmwareUrl: "" },
+    { announceSetupCode: (value) => (code = value), certificate: certificate.cert },
   );
   cleanups.push(() => app.close());
   const httpUrl = await app.listen({ port: 0, host: "127.0.0.1" });
-  const server = await startHttps(app, dataDir, 0, "127.0.0.1");
+  const server = await startHttps(app, certificate, 0, "127.0.0.1");
   cleanups.push(() => void server.close());
 
   await fetch(`${httpUrl}/api/session`);
@@ -1025,7 +1025,7 @@ test("use the dashboard over https", async () => {
   // The http address uses the same cookie, so it can't be "secure".
   assert.match(setCookie, /netstick_session=/);
   assert.doesNotMatch(setCookie, /Secure/);
-  // Sticks don't accept this certificate, so the dashboard shows them the http port.
+  // Sticks start with the http address, so the dashboard shows that one.
   const cookie = setCookie.split(";")[0]!;
   const overHttps = await new Promise<string>((resolve, reject) => {
     const { port } = server.address() as AddressInfo;
@@ -1035,6 +1035,14 @@ test("use the dashboard over https", async () => {
   assert.equal(JSON.parse(overHttps).stickPort, 8090);
   const overHttp = await fetch(`${httpUrl}/api/library`, { headers: { cookie } });
   assert.equal(((await overHttp.json()) as { stickPort: number | null }).stickPort, null);
+
+  // A stick gets the certificate, but never the private key.
+  const forStick = await (await fetch(`${httpUrl}/api/device/certificate`)).json();
+  assert.deepEqual(forStick, { port: 9443, certificate: certificate.cert });
+  assert.match(certificate.cert, /^-----BEGIN CERTIFICATE-----/);
+  assert.doesNotMatch(certificate.cert, /PRIVATE/);
+  const behindProxy = await fetch(`${httpUrl}/api/device/certificate`, { headers: { "x-forwarded-for": "10.0.0.1" } });
+  assert.equal(behindProxy.status, 404);
 
   const session = await fetch(`${httpUrl}/api/session`, { headers: { cookie } });
   assert.equal(((await session.json()) as { signedIn: boolean }).signedIn, true);
