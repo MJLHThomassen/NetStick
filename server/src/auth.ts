@@ -12,14 +12,15 @@ export const newToken = (): string => randomBytes(32).toString("base64url");
 
 // Without 0/O and 1/I/L, because people have to type these codes over.
 const CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-export function newCode(): string {
+export function newCode(length = 8): string {
   let code = "";
-  for (let i = 0; i < 8; i++) code += CODE_LETTERS[randomInt(CODE_LETTERS.length)];
+  for (let i = 0; i < length; i++) code += CODE_LETTERS[randomInt(CODE_LETTERS.length)];
   return code;
 }
 export const cleanCode = (input: unknown): string =>
   typeof input === "string" ? input.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
-export const showCode = (code: string): string => `${code.slice(0, 4)}-${code.slice(4)}`;
+/** @returns The code in groups of 4, like "ABCD-EFGH" */
+export const showCode = (code: string): string => code.replace(/(.{4})(?=.)/g, "$1-");
 
 /** Block an address after too many wrong passwords or codes. */
 export class FailureLimiter {

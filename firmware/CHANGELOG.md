@@ -2,6 +2,11 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.13.0
+
+- You can enter the address of your server with or without `http://` or `https://`. The stick uses an encrypted connection if the server has one
+- The pairing code never leaves the stick anymore. The stick uses it to check that it is talking to your own server
+
 ## 0.12.0
 
 - The connection between the stick and your own server is encrypted. This starts when you pair the stick, so pair it again if you already use it

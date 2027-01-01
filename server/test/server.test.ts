@@ -16,6 +16,7 @@ import { FirmwareUpdates } from "../src/firmware-updates.ts";
 import { Firmware } from "../src/firmware.ts";
 import { getCertificate, startHttps } from "../src/https.ts";
 import { Library } from "../src/library.ts";
+import { startPairing } from "../src/pairing.ts";
 import { Sticks } from "../src/sticks.ts";
 import { isNewer } from "../src/versions.ts";
 import { loadAssets } from "../tools/mock-stick/assets.ts";
@@ -340,7 +341,7 @@ test("a stick can only download its own files", async () => {
   const s = await startServer();
   const file = (await s.upload("secret.pes", "secret")).json;
   const { json } = await s.call("POST", "/api/sticks", { name: "One" });
-  const token = (await s.call("POST", "/api/device/pair", { code: json.pairCode })).json.token;
+  const token = (await s.call("POST", "/api/device/pair", { ...(await startPairing(json.pairCode)).request })).json.token;
   const headers = { authorization: `Bearer ${token}` };
   assert.equal((await s.call("GET", `/api/device/files/${file.sha256}`, undefined, headers)).status, 404);
   await s.call("PUT", `/api/sticks/${json.stick.id}/files/${file.id}`);
@@ -355,13 +356,13 @@ test("a stick can only download its own files", async () => {
 test("pairing codes work once and replace the old pairing", async () => {
   const s = await startServer();
   const { json } = await s.call("POST", "/api/sticks", { name: "One" });
-  const first = await s.call("POST", "/api/device/pair", { code: json.pairCode });
+  const first = await s.call("POST", "/api/device/pair", { ...(await startPairing(json.pairCode)).request });
   assert.equal(first.status, 200);
-  assert.equal((await s.call("POST", "/api/device/pair", { code: json.pairCode })).status, 403);
+  assert.equal((await s.call("POST", "/api/device/pair", { ...(await startPairing(json.pairCode)).request })).status, 403);
   const old = { authorization: `Bearer ${first.json.token}` };
   const again = await s.call("POST", `/api/sticks/${json.stick.id}/pair-code`);
   assert.equal((await s.call("GET", "/api/device/manifest", undefined, old)).status, 200, "works until the new code is used");
-  assert.equal((await s.call("POST", "/api/device/pair", { code: again.json.pairCode })).status, 200);
+  assert.equal((await s.call("POST", "/api/device/pair", { ...(await startPairing(again.json.pairCode)).request })).status, 200);
   assert.equal((await s.call("GET", "/api/device/manifest", undefined, old)).status, 401);
 });
 
@@ -370,7 +371,7 @@ test("a stick disconnects itself and is paired again", async () => {
   const folder = (await s.call("POST", "/api/folders", { name: "Flowers" })).json.id;
   const { json } = await s.call("POST", "/api/sticks", { name: "One" });
   await s.call("PUT", `/api/sticks/${json.stick.id}/folders/${folder}`);
-  const { token } = (await s.call("POST", "/api/device/pair", { code: json.pairCode })).json;
+  const { token } = (await s.call("POST", "/api/device/pair", { ...(await startPairing(json.pairCode)).request })).json;
   const auth = { authorization: `Bearer ${token}` };
   assert.equal((await s.call("POST", "/api/device/disconnect", {}, auth)).status, 204);
   assert.equal((await s.call("POST", "/api/device/disconnect", {}, auth)).status, 401);
@@ -380,7 +381,7 @@ test("a stick disconnects itself and is paired again", async () => {
   assert.ok(gone.lastSeenAt);
   assert.deepEqual(gone.folderIds, [folder]);
   const { pairCode } = (await s.call("POST", `/api/sticks/${json.stick.id}/pair-code`)).json;
-  assert.equal((await s.call("POST", "/api/device/pair", { code: pairCode })).status, 200);
+  assert.equal((await s.call("POST", "/api/device/pair", { ...(await startPairing(pairCode)).request })).status, 200);
   assert.deepEqual((await find()).folderIds, [folder]);
 });
 
@@ -558,7 +559,7 @@ test("a stick sends the files that NetStick didn't put there", async () => {
 test("a wrong list of own files is refused", async () => {
   const s = await startServer();
   const { stick, pairCode } = (await s.call("POST", "/api/sticks", { name: "One" })).json;
-  const { token } = (await s.call("POST", "/api/device/pair", { code: pairCode })).json;
+  const { token } = (await s.call("POST", "/api/device/pair", { ...(await startPairing(pairCode)).request })).json;
   const send = async (text: string, auth = token) =>
     (await fetch(`${s.url}/api/device/own-files`, {
       method: "POST",
@@ -675,7 +676,7 @@ test("show the progress of a sync", async () => {
   await s.upload("b.pes", "b".repeat(500));
   const { stick, pairCode } = (await s.call("POST", "/api/sticks", { name: "One" })).json;
   await s.call("PATCH", `/api/sticks/${stick.id}`, { mirror: true });
-  const { token } = (await s.call("POST", "/api/device/pair", { code: pairCode })).json;
+  const { token } = (await s.call("POST", "/api/device/pair", { ...(await startPairing(pairCode)).request })).json;
   const device = (path: string, body?: unknown, headers = {}) =>
     fetch(`${s.url}/api/device/${path}`, {
       method: body ? "POST" : "GET",
@@ -926,7 +927,7 @@ test("a stick sends the progress of its own firmware download", async () => {
   const s = await startWithFirmware();
   await s.sim.disconnect();
   const { pairCode } = (await s.call("POST", `/api/sticks/${s.id}/pair-code`)).json;
-  const { token } = (await s.call("POST", "/api/device/pair", { code: pairCode, board: "T-Dongle-S3", firmware: "0.1.0" })).json;
+  const { token } = (await s.call("POST", "/api/device/pair", { ...(await startPairing(pairCode)).request, board: "T-Dongle-S3", firmware: "0.1.0" })).json;
   const headers = { authorization: `Bearer ${token}` };
   const firmware = { board: "t_dongle_s3", version: "0.1.0" };
   await s.call("POST", "/api/device/settings", { name: "t_dongle_s3", ip: "10.0.0.5", hostname: "a", firmware }, headers);
@@ -1044,6 +1045,26 @@ test("use the dashboard over https", async () => {
   assert.doesNotMatch(certificate.cert, /PRIVATE/);
   const behindProxy = await fetch(`${httpUrl}/api/device/certificate`, { headers: { "x-forwarded-for": "10.0.0.1" } });
   assert.equal(behindProxy.status, 404);
+
+  // A stick only pairs if the certificate that it got is the one of this server.
+  const headers = { cookie, "x-netstick": "1", "content-type": "application/json" };
+  const made = await fetch(`${httpUrl}/api/sticks`, { method: "POST", headers, body: JSON.stringify({ name: "One" }) });
+  const { stick, pairCode } = (await made.json()) as { stick: { id: number }; pairCode: string };
+  assert.match(pairCode, /^\w{4}-\w{4}-\w{4}$/);
+  const pair = async (seen: string, newCode = pairCode, more = {}) => {
+    const pairing = await startPairing(newCode, seen);
+    assert.doesNotMatch(JSON.stringify(pairing.request), new RegExp(newCode));
+    const response = await fetch(`${httpUrl}/api/device/pair`, { method: "POST", headers: { "content-type": "application/json", ...more }, body: JSON.stringify(pairing.request) });
+    return { status: response.status, isServer: response.ok && pairing.isServer((await response.json()) as { token: string; proof: string }) };
+  };
+  const other = await getCertificate(join(tempDir(), "other"));
+  assert.equal((await pair(other.cert)).status, 403, "somebody in between has another certificate");
+  assert.equal((await pair(certificate.cert + other.cert)).status, 403);
+  assert.equal((await pair("")).status, 403, "the stick must use https if the server has it");
+  assert.deepEqual(await pair(certificate.cert), { status: 200, isServer: true });
+  const again = await fetch(`${httpUrl}/api/sticks/${stick.id}/pair-code`, { method: "POST", headers, body: "{}" });
+  const next = ((await again.json()) as { pairCode: string }).pairCode;
+  assert.deepEqual(await pair("", next, { "x-forwarded-for": "10.0.0.1" }), { status: 200, isServer: true }, "a reverse proxy has its own certificate");
 
   const session = await fetch(`${httpUrl}/api/session`, { headers: { cookie } });
   assert.equal(((await session.json()) as { signedIn: boolean }).signedIn, true);
@@ -1252,7 +1273,7 @@ test("draw the screen of a mock stick", async () => {
 test("a stick that comes back with the old firmware", async () => {
   const s = await startWithFirmware();
   const { json } = await s.call("POST", "/api/sticks", { name: "Old" });
-  const { token } = (await s.call("POST", "/api/device/pair", { code: json.pairCode, board: "T-Dongle-S3", firmware: "0.0.9" })).json;
+  const { token } = (await s.call("POST", "/api/device/pair", { ...(await startPairing(json.pairCode)).request, board: "T-Dongle-S3", firmware: "0.0.9" })).json;
   const headers = { authorization: `Bearer ${token}` };
   await s.call("POST", s.url);
   const settings = { name: "Old", ip: "10.0.0.5", hostname: "a", firmware: { board: "t_dongle_s3", version: "0.0.9" } };

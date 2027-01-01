@@ -2,7 +2,6 @@ idf_component_register(
     SRCS
         "sync.c"
         "sync_about.c"
-        "sync_certificate.c"
         "sync_change_settings.c"
         "sync_clock.c"
         "sync_conflicts.c"
@@ -10,6 +9,7 @@ idf_component_register(
         "sync_download.c"
         "sync_error.c"
         "sync_file.c"
+        "sync_find_server.c"
         "sync_firmware.c"
         "sync_firmware_download.c"
         "sync_list.c"
@@ -22,6 +22,7 @@ idf_component_register(
         "sync_own_change.c"
         "sync_own_files.c"
         "sync_own_files_writer.c"
+        "sync_pair_proof.c"
         "sync_pairing.c"
         "sync_path.c"
         "sync_plan.c"

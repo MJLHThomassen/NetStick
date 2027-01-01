@@ -8,21 +8,47 @@ Errors look like this: `{"error": "Message for the user"}`.
 
 ## 1. Pair: `POST /api/device/pair`
 
-If the user enters an address that starts with `http://`, first ask for the certificate of the server with `GET /api/device/certificate`:
+The dashboard shows a pairing code that is valid for 15 minutes and works once. The user enters the server address and the code on the stick.
+
+### Find the server
+
+The user can leave out `http://` and `https://`. Then try `https://` first, and after that `http://`.
+
+Ask for the server's own certificate with `GET /api/device/certificate`:
 
 ```json
 {"port": 7843, "certificate": "-----BEGIN CERTIFICATE-----..."}
 ```
 
-Use `https://<the same host>:<port>` for pairing and for everything after that, and only accept this certificate. The name in it is always `NetStick`, because the server doesn't know its own address. With a `404` the server has no certificate of its own, so keep using the address of the user. The mock stick skips this step and always uses the address of the user.
+With an `http://` address:
 
-The dashboard shows a pairing code that is valid for 15 minutes and works once. The user enters the server address and the code on the stick.
+- `200`: use `https://<the same host>:<port>` for pairing and for everything after that, and only accept this certificate. The name in it is always `NetStick`, because the server doesn't know its own address.
+- A redirect to `https://` with the same host: use that address.
+- `404`: the server has no HTTPS address. Keep using the address of the user.
+
+With an `https://` address:
+
+- The certificate is from a known provider: use the address of the user.
+- It isn't: ask again without checking the certificate. Then only accept the certificate in the answer. Don't send anything secret before that.
+
+### Prove that you know the code
+
+Never send the code. Both sides prove that they know it, and the proof includes the certificate. Somebody in between has another certificate, so their proof is wrong.
 
 ```json
-{"code": "ABCD-EFGH", "board": "T-Dongle-S3", "firmware": "1.0.0"}
+{"nonce": "5f0c...", "proof": "9b1d...", "board": "T-Dongle-S3", "firmware": "1.0.0"}
 ```
 
-The answer is `{"token": "...", "name": "Sewing room"}`. Store the token. You get a `403` if the code is wrong or expired, and a `429` after too many wrong codes. In that case, wait 15 minutes.
+- `nonce` is 16 random bytes as 32 hex letters. Make a new one for every try.
+- The key is PBKDF2 with HMAC-SHA256, 10000 rounds and 32 bytes. The password is the SHA-256 of the code in hex letters, and the salt is the `nonce` as text. Before you hash the code, make it uppercase and only keep letters and numbers.
+- `proof` is the HMAC-SHA256 with that key, in hex letters, of this text: `netstick-stick\n<certificate hash>\n`.
+- The certificate hash is the SHA-256 of the text in `certificate`, in hex letters. Leave it empty if you don't use the server's own certificate.
+
+The answer is `{"token": "...", "name": "Sewing room", "proof": "c04a..."}`. This proof is made with the text `netstick-server\n<certificate hash>\n<token>`. Check it, and only store the token if it is right.
+
+You get a `403` if the code is wrong or expired, or if the certificate is not from this server. After too many wrong codes you get a `429`. In that case, wait 15 minutes.
+
+The mock stick does the same, but it always uses the address of the user.
 
 ### Disconnect: `POST /api/device/disconnect`
 

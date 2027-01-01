@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { cleanCode, newCode, newToken, sha256, showCode } from "./auth.ts";
+import { newCode, newToken, sha256, showCode } from "./auth.ts";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import type { FirmwareUpdates } from "./firmware-updates.ts";
@@ -13,6 +13,8 @@ import { Tree } from "./tree.ts";
 import type { Folder, LibraryFile, OwnFile, Progress, Selection, Stick, StickDevice } from "./types.ts";
 
 const PAIR_MS = 15 * 60 * 1000;
+/** Long enough that nobody can guess the code from a proof in that time. */
+const PAIR_CODE_LENGTH = 12;
 
 interface StickRow {
   id: number;
@@ -246,7 +248,7 @@ export class Sticks {
   /** Create a new pairing code. The old pairing works until the new code is used. */
   newPairCode(id: number): { pairCode: string; pairExpiresAt: number } {
     this.#row(id);
-    const code = newCode();
+    const code = newCode(PAIR_CODE_LENGTH);
     const expires = Date.now() + PAIR_MS;
     this.#db
       .prepare("UPDATE sticks SET pair_code_hash = ?, pair_expires_at = ? WHERE id = ?")
@@ -254,14 +256,20 @@ export class Sticks {
     return { pairCode: showCode(code), pairExpiresAt: expires };
   }
 
+  /** @returns The sticks that can be paired now, with the SHA-256 of their code */
+  waitingForPairing(): { id: number; codeHash: string }[] {
+    return this.#db
+      .prepare("SELECT id, pair_code_hash FROM sticks WHERE pair_code_hash IS NOT NULL AND pair_expires_at > ? AND deleted_at IS NULL")
+      .all(Date.now())
+      .map((row) => ({ id: Number(row.id), codeHash: String(row.pair_code_hash) }));
+  }
+
   /**
-   * Pair a stick with a pairing code.
-   * @returns The token and name of the stick, or null if the code is wrong or expired
+   * Pair a stick that knows its pairing code.
+   * @returns The token and name of the stick, or null if the code was used or replaced in the meantime
    */
-  pair(code: unknown, about: { board?: string; firmware?: string }): { token: string; name: string } | null {
-    const row = this.#db
-      .prepare("SELECT id, name FROM sticks WHERE pair_code_hash = ? AND pair_expires_at > ? AND deleted_at IS NULL")
-      .get(sha256(cleanCode(code)), Date.now());
+  pair({ id, codeHash }: { id: number; codeHash: string }, about: { board?: string; firmware?: string }): { token: string; name: string } | null {
+    const row = this.#db.prepare("SELECT id, name FROM sticks WHERE id = ? AND pair_code_hash = ? AND deleted_at IS NULL").get(id, codeHash);
     if (!row) return null;
     const token = newToken();
     this.#progress.delete(Number(row.id));

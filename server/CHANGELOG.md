@@ -2,6 +2,11 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.21.0
+
+- Pairing codes have 12 letters now, so nobody can guess them. To pair a stick, it needs firmware 0.13.0 or newer. Sticks that are already paired keep working
+- You can pair a stick with the `https://` address of your server too
+
 ## 0.20.0
 
 - There is a Settings window in the Account menu. It shows the folder with your files, and you can choose another one there
