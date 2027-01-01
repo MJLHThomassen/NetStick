@@ -146,6 +146,12 @@ void server_client_set_server(const char* address, const char* token, const char
     server_client_connection_set_server(address, token, certificate);
 }
 
+void server_client_accept_any_certificate(void)
+{
+    server_client_close();
+    server_client_connection_accept_any_certificate();
+}
+
 int server_client_send(const server_client_request_t* request)
 {
     s_can_replace = false;

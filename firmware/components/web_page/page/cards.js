@@ -33,7 +33,8 @@ function serverTile(status) {
   const { done, total } = status.progress;
   const line = status.state === "updating" && total ? `${done} of ${total} ${total === 1 ? "file" : "files"} copied`
     : status.synced >= 0 ? `Synced ${status.synced < 60 ? "just now" : formatTime(status.synced) + " ago"}` : "Not synced since the stick started";
-  const address = status.server && h("a", { class: "small", href: status.server, target: "_blank", rel: "noopener", title: "Open the server" }, status.server.replace(/^https?:\/\//, ""));
+  const lock = status.encrypted && h("span", { class: "lock", title: "Encrypted" }, icon("lock", 14));
+  const address = status.server && h("div", { class: "small" }, lock, makeServerLink(status.server));
   return tile(icon("server", 40), look, "Server", text, small(line), address);
 }
 
@@ -76,6 +77,15 @@ export function makeServerState(status) {
  */
 export const banner = (look, title, text, ...more) => h("section", { class: "banner " + look, role: "status" }, icon(STATE_ICONS[look], 24),
   h("div", { class: "text" }, h("strong", {}, title), text && h("div", {}, text)), more);
+
+/** @returns A link to the server. There is no link if the stick still has to find out if the address needs http or https. */
+export function makeServerLink(server) {
+  const name = server.replace(/^https?:\/\//, "");
+  return name === server ? name : h("a", { href: server, target: "_blank", rel: "noopener", title: "Open the server" }, name);
+}
+
+/** @returns A text that says if others can read what the stick and the server send */
+export const makeConnection = ({ encrypted }) => h("span", { class: "state " + (encrypted ? "is-good" : "is-warn") }, icon(encrypted ? "lock" : "warning"), encrypted ? "Encrypted" : "Not encrypted");
 
 /** @returns One piece for every file, or a bar if there are a lot of files */
 function fileProgress({ done, total }) {

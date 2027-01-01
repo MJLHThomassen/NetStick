@@ -16,6 +16,7 @@ import { FirmwareUpdates } from "./firmware-updates.ts";
 import { Firmware } from "./firmware.ts";
 import { Library, type UploadLimits } from "./library.ts";
 import { checkStickPath } from "./names.ts";
+import { checkStick } from "./pairing.ts";
 import { sendFile } from "./send-file.ts";
 import { StickCopies } from "./stick-copies.ts";
 import { StickTasks } from "./stick-tasks.ts";
@@ -545,16 +546,17 @@ export async function buildApp(
 
   app.post("/api/device/pair", async (request) => {
     pairFailures.check(request.ip);
-    const { code, board, firmware } = body(request);
-    const paired = sticks.pair(code, {
-      board: shortText(board, 60) ?? undefined,
-      firmware: shortText(firmware, 60) ?? undefined,
-    });
-    if (!paired) {
-      pairFailures.fail(request.ip);
-      throw new HttpError(403, "The pairing code is wrong or expired.");
+    const { nonce, proof, board, firmware } = body(request);
+    if (typeof nonce !== "string" || !/^[0-9a-f]{32}$/.test(nonce)) throw new HttpError(400, "The stick didn't send a nonce.");
+    // A reverse proxy has its own certificate, which we don't know.
+    const certificate = request.headers["x-forwarded-for"] ? "" : (options.certificate ?? "");
+    for (const waiting of sticks.waitingForPairing()) {
+      const makeServerProof = await checkStick(waiting.codeHash, certificate, nonce, proof);
+      const paired = makeServerProof && sticks.pair(waiting, { board: shortText(board, 60) ?? undefined, firmware: shortText(firmware, 60) ?? undefined });
+      if (paired) return { ...paired, proof: makeServerProof(paired.token) };
     }
-    return paired;
+    pairFailures.fail(request.ip);
+    throw new HttpError(403, "The pairing code is wrong or expired.");
   });
 
   await app.register(async (device) => {

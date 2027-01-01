@@ -1,6 +1,6 @@
 // The page with the settings of the stick.
 import { getKeyLink, getNetworks, reconnectDrive, saveHostname, saveName, savePairing, saveSetup, syncNow } from "./api.js";
-import { disconnect, isAlone, makeServerState } from "./cards.js";
+import { disconnect, isAlone, makeConnection, makeServerLink, makeServerState } from "./cards.js";
 import { field, formatSignal, formatTime, h, toast } from "./dom.js";
 import { icon } from "./icons.js";
 import { showRestart } from "./restart.js";
@@ -49,8 +49,8 @@ export function passwordField() {
 
 /** @returns The fields for the server address and the pairing code */
 export function pairingFields(server) {
-  const address = h("input", { inputmode: "url", placeholder: "http://192.168.1.10:7842", value: server, autocapitalize: "none", spellcheck: "false" });
-  const code = h("input", { maxlength: 20, placeholder: "ABCD-EFGH", autocomplete: "off", autocapitalize: "characters", spellcheck: "false" });
+  const address = h("input", { inputmode: "url", placeholder: "netstick.example.com or 192.168.1.10:7842", value: server, autocapitalize: "none", spellcheck: "false" });
+  const code = h("input", { maxlength: 20, placeholder: "ABCD-EFGH-JKMN", autocomplete: "off", autocapitalize: "characters", spellcheck: "false" });
   return { fields: [field("Server address", address), field("Pairing code", code)], getPairing: () => ({ server: address.value, code: code.value.trim() }) };
 }
 
@@ -145,9 +145,9 @@ const values = {}; // texts that change while the page is open
 function serverPanel() {
   const form = open === "server" ? serverForm() : open === "disconnect" && disconnectForm();
   if (isAlone(status)) return panel("server", "Server", row("State", "No Server Connected", button("Connect", toggle("server"))), form);
-  const link = h("a", { href: status.server, target: "_blank", rel: "noopener", title: "Open the server" }, status.server.replace(/^http:\/\//, ""));
   return panel("server", "Server", [
-    row("Address", status.server ? link : "None", button("Change", toggle("server"))),
+    row("Address", status.server ? makeServerLink(status.server) : "None", button("Change", toggle("server"))),
+    !["pairing", "not_paired"].includes(status.state) && row("Connection", [makeConnection(status), !status.encrypted && h("div", { class: "small" }, "Others on the network can read your files. Use an https address if your server has one.")]),
     row("State", values.state, button("Disconnect", toggle("disconnect"))),
     row("Last synced", values.synced, button("Sync now", ask(syncNow, "The stick asks the server for changes."))),
   ], form);

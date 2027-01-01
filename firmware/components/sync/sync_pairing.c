@@ -9,8 +9,9 @@
 #include "server_client.h"
 #include "settings.h"
 #include "sync_about.h"
-#include "sync_certificate.h"
+#include "sync_find_server.h"
 #include "sync_own_files.h"
+#include "sync_pair_proof.h"
 #include "sync_report.h"
 #include "sync_retry.h"
 #include "sync_state.h"
@@ -52,17 +53,21 @@ static bool receive_answer(void* argument, const char* data, size_t size)
 }
 
 /**
- * @brief Send the code to the server.
+ * @brief Send the proof that the stick knows the code.
  *
  * @return The HTTP status code
  */
-static int send_code(pair_answer_t* answer)
+static int send_proof(const sync_pair_proof_t* proof, pair_answer_t* answer)
 {
-    char code[SETTINGS_CODE_SIZE];
-    settings_read(SETTINGS_KEY_NEW_CODE, code, sizeof(code));
+    char proof_text[SYNC_PAIR_PROOF_TEXT_SIZE];
+    if (!sync_pair_proof_make(proof, proof_text))
+    {
+        return SERVER_CLIENT_NO_ANSWER;
+    }
 
     cJSON* json = cJSON_CreateObject();
-    cJSON_AddStringToObject(json, "code", code);
+    cJSON_AddStringToObject(json, "nonce", proof->nonce);
+    cJSON_AddStringToObject(json, "proof", proof_text);
     cJSON_AddStringToObject(json, "board", CONFIG_NETSTICK_BOARD_NAME);
     cJSON_AddStringToObject(json, "firmware", esp_app_get_description()->version);
     char* text = cJSON_PrintUnformatted(json);
@@ -85,18 +90,21 @@ static int send_code(pair_answer_t* answer)
 }
 
 /**
- * @brief Read the token and the name from the answer.
+ * @brief Read the token and the name from the answer, and check the proof of the server.
  *
- * @return false if there is no token
+ * @return false if this is not the server that made the code
  */
-static bool parse_answer(const char* text, pair_result_t* result)
+static bool parse_answer(const char* text, const sync_pair_proof_t* proof, pair_result_t* result)
 {
     cJSON* json = cJSON_Parse(text);
     const char* token = cJSON_GetStringValue(cJSON_GetObjectItem(json, "token"));
     const char* stick_name = cJSON_GetStringValue(cJSON_GetObjectItem(json, "name"));
 
-    bool ok = token != NULL && token[0] != '\0' &&
-              strlcpy(result->token, token, sizeof(result->token)) < sizeof(result->token);
+    const char* server_proof = cJSON_GetStringValue(cJSON_GetObjectItem(json, "proof"));
+
+    bool ok = token != NULL && token[0] != '\0' && server_proof != NULL &&
+              strlcpy(result->token, token, sizeof(result->token)) < sizeof(result->token) &&
+              sync_pair_proof_is_right(proof, token, server_proof);
     strlcpy(result->stick_name, stick_name != NULL ? stick_name : "", sizeof(result->stick_name));
 
     cJSON_Delete(json);
@@ -106,13 +114,11 @@ static bool parse_answer(const char* text, pair_result_t* result)
 /**
  * @brief Save the server. The token comes last, because the stick is paired when there is a token.
  */
-static bool save_result(
-    const char* server, const sync_certificate_t* certificate, const pair_result_t* result
-)
+static bool save_result(const sync_found_server_t* server, const pair_result_t* result)
 {
-    return settings_save(SETTINGS_KEY_SERVER, server) &&
-           settings_save(SETTINGS_KEY_SECURE_SERVER, certificate->address) &&
-           settings_save(SETTINGS_KEY_CERTIFICATE, certificate->text) &&
+    return settings_save(SETTINGS_KEY_SERVER, server->link) &&
+           settings_save(SETTINGS_KEY_SECURE_SERVER, server->address) &&
+           settings_save(SETTINGS_KEY_CERTIFICATE, server->certificate) &&
            settings_save(SETTINGS_KEY_STICK_NAME, result->stick_name) &&
            settings_save(SETTINGS_KEY_TOKEN, result->token);
 }
@@ -124,54 +130,62 @@ bool sync_pairing_is_requested(void)
 }
 
 /**
- * @brief Show that the server doesn't answer.
+ * @brief Show why the stick can't reach the server.
  *
  * @return Seconds until the next try
  */
-static int try_again_later(const char* address)
+static int try_again_later(const char* address, bool has_wrong_certificate)
 {
-    sync_state_set(SYNC_STATE_NO_ANSWER, "The stick can't reach %s. It will try again.", address);
+    const char* message = has_wrong_certificate
+                              ? "The certificate of %s is not valid. The stick will try again."
+                              : "The stick can't reach %s. It will try again.";
+    sync_state_set(SYNC_STATE_NO_ANSWER, message, address);
     return RETRY_WAIT_S;
 }
 
 int sync_pairing_run(void)
 {
-    char server[SETTINGS_SERVER_SIZE];
-    settings_read(SETTINGS_KEY_NEW_SERVER, server, sizeof(server));
+    char entered[SETTINGS_SERVER_SIZE];
+    char code[SETTINGS_CODE_SIZE];
+    settings_read(SETTINGS_KEY_NEW_SERVER, entered, sizeof(entered));
+    settings_read(SETTINGS_KEY_NEW_CODE, code, sizeof(code));
 
     // After a try without an answer, keep saying that until there is one.
     if (sync_get_state() != SYNC_STATE_NO_ANSWER)
     {
-        sync_state_set(SYNC_STATE_PAIRING, "Pairing with %s", server);
+        sync_state_set(SYNC_STATE_PAIRING, "Pairing with %s", entered);
     }
 
-    sync_certificate_t certificate;
-    if (!sync_certificate_get(server, &certificate))
+    sync_found_server_t server;
+    if (!sync_find_server(entered, &server))
     {
-        return try_again_later(server);
+        return try_again_later(entered, server.has_wrong_certificate);
     }
 
-    const char* address = certificate.address[0] != '\0' ? certificate.address : server;
+    sync_pair_proof_t proof;
     pair_answer_t answer = {0};
-    server_client_set_server(address, "", certificate.text);
-    int status = send_code(&answer);
+    server_client_set_server(server.address, "", server.certificate);
+    int status = sync_pair_proof_start(code, server.certificate, &proof)
+                     ? send_proof(&proof, &answer)
+                     : SERVER_CLIENT_NO_ANSWER;
 
     if (status == SERVER_CLIENT_NO_ANSWER)
     {
-        return try_again_later(address);
+        return try_again_later(server.address, false);
     }
 
     settings_remove(SETTINGS_KEY_NEW_CODE); // a code only works once
 
     pair_result_t result;
-    bool ok = status == SERVER_CLIENT_OK && parse_answer(answer.text, &result) &&
-              save_result(server, &certificate, &result);
+    bool ok = status == SERVER_CLIENT_OK && parse_answer(answer.text, &proof, &result) &&
+              save_result(&server, &result);
     sync_pairing_use_saved_server();
 
     if (!ok)
     {
-        const char* reason = status == SERVER_CLIENT_OK ? "This is not a NetStick server."
-                                                        : server_client_get_error();
+        const char* reason = status == SERVER_CLIENT_OK
+                                 ? "This is not the server that made the code."
+                                 : server_client_get_error();
         sync_state_set(SYNC_STATE_NOT_PAIRED, "Pairing failed. %s", reason);
         return 0;
     }

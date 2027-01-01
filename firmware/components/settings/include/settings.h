@@ -8,12 +8,11 @@
 // Every setting has a key (its name) and a size (the longest text, plus 1 for the '\0' at the end).
 // Add a new key to settings_factory_reset() too.
 
-#define SETTINGS_KEY_WIFI_NAME     "ssid"
-#define SETTINGS_KEY_WIFI_PASSWORD "pass"
-#define SETTINGS_KEY_SERVER        "server"
-#define SETTINGS_KEY_SECURE_SERVER                                                                 \
-    "sec_server" // the https address, if the server has its own certificate
-#define SETTINGS_KEY_CERTIFICATE      "certificate" // the only one that the stick accepts there
+#define SETTINGS_KEY_WIFI_NAME        "ssid"
+#define SETTINGS_KEY_WIFI_PASSWORD    "pass"
+#define SETTINGS_KEY_SERVER           "server"
+#define SETTINGS_KEY_SECURE_SERVER    "sec_server"  // where the stick sends its requests
+#define SETTINGS_KEY_CERTIFICATE      "certificate" // the server's own, if it has one
 #define SETTINGS_KEY_TOKEN            "token"
 #define SETTINGS_KEY_STICK_NAME       "name"
 #define SETTINGS_KEY_NEW_SERVER       "new_server" // to pair with, not paired yet

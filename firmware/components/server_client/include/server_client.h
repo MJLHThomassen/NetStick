@@ -78,6 +78,13 @@ typedef struct server_client_request_s
 void server_client_set_server(const char* address, const char* token, const char* certificate);
 
 /**
+ * @brief Accept any certificate, until the next server_client_set_server(). Also forgets the token.
+ *
+ * Somebody else can pretend to be the server then, so only use this to ask for the certificate.
+ */
+void server_client_accept_any_certificate(void);
+
+/**
  * @brief Send a request and wait for the answer.
  *
  * @param[in] request The request
@@ -102,6 +109,13 @@ bool server_client_write(const char* data, size_t size);
  * @return The ETag, or an empty text
  */
 const char* server_client_get_etag(void);
+
+/**
+ * @brief Get the address where the server sent the stick in the last answer.
+ *
+ * @return The address, or an empty text
+ */
+const char* server_client_get_location(void);
 
 /**
  * @brief Get the reason why the last request failed.

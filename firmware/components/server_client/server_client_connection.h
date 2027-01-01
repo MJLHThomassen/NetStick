@@ -16,6 +16,11 @@ void server_client_connection_set_server(
 );
 
 /**
+ * @brief Accept any certificate, until the next server is set. Also forgets the token.
+ */
+void server_client_connection_accept_any_certificate(void);
+
+/**
  * @brief Send a request and read the headers of the answer. Connects first if that is needed.
  *
  * @return true if the server answered
