@@ -116,8 +116,8 @@ class TrayIcon : ApplicationContext
         menu.ShowImageMargin = false;
 
         icon.ContextMenuStrip = menu;
-        icon.MouseUp += ShowMenuOnLeftClick;
-        icon.DoubleClick += delegate { menu.Close(); OpenDashboard(""); };
+        // Windows shows the menu itself, with the right button.
+        icon.MouseClick += delegate(object sender, MouseEventArgs click) { if (click.Button == MouseButtons.Left) OpenDashboard(""); };
         Show(Server.IsRunning());
         icon.Visible = true;
 
@@ -198,13 +198,6 @@ class TrayIcon : ApplicationContext
                 if (!ok) MessageBox.Show(problem + " You can find the reason in " + Server.LogFile, "NetStick", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }, null);
         });
-    }
-
-    /// <summary>Show the menu with the left button too. Windows only does that for the right one.</summary>
-    void ShowMenuOnLeftClick(object sender, MouseEventArgs click)
-    {
-        if (click.Button != MouseButtons.Left) return;
-        typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(icon, null);
     }
 }
 

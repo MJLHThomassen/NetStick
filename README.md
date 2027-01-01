@@ -42,7 +42,7 @@ Use a computer that is on when you use your sticks. Download the newest installe
 | Ubuntu, Debian and Linux Mint | `netstick-linux-amd64.deb` |
 | Raspberry Pi OS (64-bit) | `netstick-linux-arm64.deb` |
 
-After that, the dashboard opens in your browser and you choose a password. On Linux, open NetStick from your apps. NetStick starts together with the computer. In Windows, the icon next to the clock opens NetStick, and stops or starts the server. **Quit** stops the server and removes the icon. Open NetStick from the Start menu to start both again.
+After that, the dashboard opens in your browser and you choose a password. On Linux, open NetStick from your apps. NetStick starts together with the computer. In Windows, click the icon next to the clock to open NetStick. Right-click it to stop or start the server. **Quit** stops the server and removes the icon. Open NetStick from the Start menu to start both again.
 
 The installers are not signed, so your system warns you the first time:
 
