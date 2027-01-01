@@ -322,6 +322,9 @@ The button at the top right switches between light and dark mode, or follows you
 
 Choose **Sticks** and **Flash via USB** in the dashboard, on a computer in Chrome, Edge or Firefox.
 
+- **Set up a new stick** also puts the address of your server, its certificate and a code on the stick. After you choose a Wi-Fi network on the setup page, the stick pairs by itself and only trusts your server. The code works once, and stops working if you remove the stick in the dashboard. A stick that is already paired keeps its server.
+- **Only install firmware** is for a stick that you already use, or one without a server.
+
 Browsers only allow USB on a secure page. That's why the server also has an https address, `https://<your server>:7843`. It makes the certificate itself, so your browser shows a warning the first time. Choose **Advanced** and then **Proceed** or **Continue**. You don't need this address if you already use a reverse proxy with HTTPS.
 
 Sticks can use this address too. They then only connect to your server, and the connection is encrypted. The page of the stick shows a lock next to the address of the server. The links on that page open the https address, so your browser shows the same warning there.

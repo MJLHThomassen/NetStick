@@ -276,12 +276,15 @@ export const firmwareNotes = shallowRef<NewFirmware["notes"]>([]);
 export const cableFirmware = shallowRef<CableFirmware | null>(null);
 /** The port of the server for https, or null if it has none. */
 export const httpsPort = shallowRef<number | null>(null);
+/** The https address of the server in the home network, or null if the server doesn't know it. */
+export const httpsAddress = shallowRef<string | null>(null);
 
 export async function loadCableFirmware(): Promise<void> {
-  const answer = await api<{ cable: CableFirmware | null; notes: NewFirmware["notes"]; httpsPort: number | null }>("GET", "/api/firmware");
+  const answer = await api<{ cable: CableFirmware | null; notes: NewFirmware["notes"]; httpsPort: number | null; httpsAddress: string | null }>("GET", "/api/firmware");
   cableFirmware.value = answer.cable;
   firmwareNotes.value = answer.notes;
   httpsPort.value = answer.httpsPort;
+  httpsAddress.value = answer.httpsAddress;
 }
 
 /** The sticks with older firmware that are not updating now. */

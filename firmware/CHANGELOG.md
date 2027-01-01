@@ -4,6 +4,7 @@ The dashboard shows these lines when a new version is ready. Write them for peop
 
 ## 0.14.0
 
+- The dashboard can set up a new stick when it puts the firmware on it. The stick then connects to your server by itself, with an encrypted connection
 - The stick uses exactly the address of the server that you enter. With `https://` the connection is encrypted, and with `http://` it isn't
 - The page and the screen show the address that the stick really uses
 
