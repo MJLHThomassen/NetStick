@@ -7,6 +7,7 @@ import type { FirmwareUpdates } from "./firmware-updates.ts";
 import type { Firmware } from "./firmware.ts";
 import type { Library } from "./library.ts";
 import type { Upload } from "./library.ts";
+import type { Log } from "./log.ts";
 import { checkStickPath, cleanBasePath, cleanName, nameKey, pathProblem } from "./names.ts";
 import { toggle } from "./selection.ts";
 import { Tree } from "./tree.ts";
@@ -88,6 +89,9 @@ export class Sticks {
   #firmware: Firmware;
   #updates: FirmwareUpdates;
   #pollSeconds: number;
+  #log: Log;
+  /** The sticks that were online the last time we looked. */
+  #online = new Set<number>();
   /** Downloads that are going on, by stick id. */
   #progress = new Map<number, Downloads>();
   /** The revision of the last file list that each stick got. */
@@ -95,8 +99,9 @@ export class Sticks {
   /** The last name that was sent to each stick, and the name that the stick reported after that. */
   #sentNames = new Map<number, { name: string; reported: string | null }>();
 
-  constructor(db: DatabaseSync, library: Library, firmware: Firmware, updates: FirmwareUpdates, pollSeconds: number) {
+  constructor(db: DatabaseSync, library: Library, firmware: Firmware, updates: FirmwareUpdates, pollSeconds: number, log: Log) {
     this.#db = db;
+    this.#log = log;
     this.#library = library;
     this.#firmware = firmware;
     this.#updates = updates;
@@ -130,6 +135,22 @@ export class Sticks {
     return { ...this.#selection(row, "chosen"), mirror: row.mirror === 1, leftOut: this.#selection(row, "leftOut") };
   }
 
+  /** Check if a stick is online. It can miss two syncs, because Wi-Fi can drop out. */
+  #isOnline(row: Pick<StickRow, "id" | "last_seen_at">): boolean {
+    return this.#progressOf(row.id) !== null || (row.last_seen_at !== null && Date.now() - row.last_seen_at < this.#pollSeconds * 3000);
+  }
+
+  /** Log which sticks went online or offline since the last time. */
+  logOnline(): void {
+    const rows = this.#db.prepare("SELECT id, last_seen_at FROM sticks WHERE token_hash IS NOT NULL AND deleted_at IS NULL").all() as unknown as StickRow[];
+    const online = new Set(rows.filter((row) => this.#isOnline(row)).map(({ id }) => id));
+    for (const { id } of rows) {
+      if (online.has(id) && !this.#online.has(id)) this.#log.stick(id, "Online");
+      if (!online.has(id) && this.#online.has(id)) this.#log.stick(id, "Offline");
+    }
+    this.#online = online;
+  }
+
   list(): Stick[] {
     const library = { folders: this.#library.folders(), files: this.#library.files() };
     const rows = this.#db.prepare("SELECT * FROM sticks WHERE deleted_at IS NULL ORDER BY id").all() as unknown as StickRow[];
@@ -151,8 +172,7 @@ export class Sticks {
       basePath: row.base_path,
       paired: row.token_hash !== null,
       pairing: row.pair_expires_at !== null && row.pair_expires_at > Date.now(),
-      // Allow two missed syncs, because Wi-Fi can drop out.
-      online: progress !== null || (row.last_seen_at !== null && Date.now() - row.last_seen_at < this.#pollSeconds * 3000),
+      online: this.#isOnline(row),
       board: row.board,
       firmware: row.firmware,
       lastSeenAt: row.last_seen_at,
@@ -175,6 +195,7 @@ export class Sticks {
 
   create(name: unknown) {
     const { lastInsertRowid } = this.#db.prepare("INSERT INTO sticks (name) VALUES (?)").run(cleanName(name));
+    this.#log.stick(Number(lastInsertRowid), "Added to the dashboard");
     return { stick: this.get(Number(lastInsertRowid)), ...this.newPairCode(Number(lastInsertRowid)) };
   }
 
@@ -188,17 +209,23 @@ export class Sticks {
         change.mirror === undefined ? row.mirror : change.mirror === true ? 1 : 0,
         id,
       );
-    return this.get(id);
+    const stick = this.get(id);
+    if (stick.name !== row.name) this.#log.stick(id, `Was called ${row.name} before`);
+    if (stick.basePath !== row.base_path) this.#log.stick(id, stick.basePath ? `Files go in the folder ${stick.basePath}` : "Files don't go in a folder anymore");
+    if (stick.mirror !== (row.mirror === 1)) this.#log.stick(id, stick.mirror ? "Gets the whole library" : "Gets only the chosen files");
+    return stick;
   }
 
   /** Remove a stick. It can be restored until it is deleted for good. */
   remove(id: number): void {
     this.#row(id);
     this.#db.prepare("UPDATE sticks SET deleted_at = ? WHERE id = ?").run(Date.now(), id);
+    this.#log.stick(id, "Removed from the dashboard");
   }
 
   restore(id: number) {
     this.#db.prepare("UPDATE sticks SET deleted_at = NULL WHERE id = ?").run(id);
+    this.#log.stick(id, "Restored");
     return this.get(id);
   }
 
@@ -210,8 +237,7 @@ export class Sticks {
   /** Put a file or folder on a stick, or take it off. On a mirroring stick this changes what is left out. */
   assign(id: number, kind: "folder" | "file", itemId: number, on: boolean): Stick {
     const mirror = this.#row(id).mirror === 1;
-    if (kind === "folder") this.#library.folder(itemId);
-    else this.#library.file(itemId);
+    const { name } = kind === "folder" ? this.#library.folder(itemId) : this.#library.file(itemId);
     const table = `stick_${kind}s${TABLE_END[mirror ? "leftOut" : "chosen"]}`;
     this.#db
       .prepare(
@@ -220,7 +246,12 @@ export class Sticks {
           : `DELETE FROM ${table} WHERE stick_id = ? AND ${kind}_id = ?`,
       )
       .run(id, itemId);
+    this.#logChoice(id, name, on);
     return this.get(id);
+  }
+
+  #logChoice(id: number, name: string, on: boolean): void {
+    this.#log.stick(id, on ? `${name} chosen for this stick` : `${name} taken off this stick`);
   }
 
   /** Replace the choice of a stick, or what it leaves out. Items that are in the trash stay in the list. */
@@ -239,6 +270,7 @@ export class Sticks {
         for (const itemId of ids) add.run(id, itemId);
       }
     });
+    this.#log.stick(id, "The choice of files changed");
     return this.get(id);
   }
 
@@ -246,6 +278,7 @@ export class Sticks {
   assignRoot(id: number, on: boolean): Stick {
     const mirror = this.#row(id).mirror === 1;
     this.#db.prepare(`UPDATE sticks SET ${ROOT_COLUMN[mirror ? "leftOut" : "chosen"]} = ? WHERE id = ?`).run(on !== mirror ? 1 : 0, id);
+    this.#logChoice(id, "Root", on);
     return this.get(id);
   }
 
@@ -296,6 +329,7 @@ export class Sticks {
          WHERE id = ?`,
       )
       .run(sha256(token), about.board ?? null, about.firmware ?? null, Date.now(), Number(row.id));
+    this.#log.stick(id, `Paired${about.firmware ? `, with firmware ${about.firmware}` : ""}`);
     return { token, name: String(row.name) };
   }
 
@@ -310,6 +344,7 @@ export class Sticks {
          device = NULL, firmware_update = NULL WHERE id = ?`,
       )
       .run(id);
+    this.#log.stick(id, "Disconnected from this server");
   }
 
   /**
@@ -466,6 +501,7 @@ export class Sticks {
     id: number,
     status: { revision: string | null; totalBytes: number | null; freeBytes: number | null; error: string | null; firmware: string | null },
   ): void {
+    const old = this.#row(id);
     this.#progress.delete(id);
     this.#db
       .prepare("UPDATE sticks SET total_bytes = ?, free_bytes = ?, error = ?, firmware = ifnull(?, firmware) WHERE id = ?")
@@ -475,6 +511,9 @@ export class Sticks {
         .prepare("UPDATE sticks SET synced_revision = ?, synced_at = ? WHERE id = ?")
         .run(status.revision, Date.now(), id);
     }
+    if (status.error && status.error !== old.error) this.#log.stick(id, status.error, "warning");
+    if (status.revision && status.revision !== old.synced_revision) this.#log.stick(id, "Synced");
+    else if (old.error && !status.error) this.#log.stick(id, "The problem is solved");
   }
 }
 

@@ -55,7 +55,7 @@ export const page = computed(() => {
   const id = Number(text);
   if (name === "sticks") return { name, stick: sticks.value.find((stick) => stick.id === id), folder: undefined } as const;
   if (name === "changelog") return { name, part: text === "firmware" ? "firmware" : "server", stick: undefined, folder: undefined } as const;
-  if (name === "trash") return { name, stick: undefined, folder: undefined } as const;
+  if (name === "trash" || name === "logs") return { name, stick: undefined, folder: undefined } as const;
   return { name: "library", stick: undefined, folder: tree.value.folder(id) } as const;
 });
 

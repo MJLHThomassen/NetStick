@@ -171,3 +171,17 @@ export interface TrashItem {
   fileCount: number;
   bytes: number;
 }
+
+export type LogLevel = "info" | "warning" | "error";
+export type LogPart = "Server" | "Account" | "Library" | "Sticks" | "Firmware";
+
+/** Something that happened on the server. */
+export interface LogLine {
+  id: number;
+  at: number;
+  level: LogLevel;
+  part: LogPart;
+  text: string;
+  /** Where a mistake is in the code. */
+  details: string | null;
+}

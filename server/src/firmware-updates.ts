@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { HttpError } from "./errors.ts";
 import type { Build } from "./firmware.ts";
+import type { Log } from "./log.ts";
 import type { Task } from "./stick-tasks.ts";
 import type { FirmwareUpdate } from "./types.ts";
 import { isNewer } from "./versions.ts";
@@ -22,11 +23,13 @@ interface SavedUpdate extends Build {
 /** The firmware updates that people started. */
 export class FirmwareUpdates {
   #db: DatabaseSync;
+  #log: Log;
   /** How much of the firmware each stick has, by stick id. */
   #bytesDone = new Map<number, number>();
 
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, log: Log) {
     this.#db = db;
+    this.#log = log;
   }
 
   #get(stickId: number): SavedUpdate | null {
@@ -40,6 +43,8 @@ export class FirmwareUpdates {
 
   #setState(stickId: number, update: SavedUpdate, state: SavedUpdate["state"], error: string | null = null): void {
     this.#save(stickId, { ...update, state, error, at: Date.now() });
+    if (error) this.#log.stick(stickId, `The update to firmware ${update.version} failed. ${error}`, "warning");
+    if (state === "restarting") this.#log.stick(stickId, `Restarts with firmware ${update.version}`);
   }
 
   /** Get the update of a stick with this task id. */
@@ -71,6 +76,7 @@ export class FirmwareUpdates {
     if (this.#isBusy(stickId)) throw new HttpError(409, "The stick is already updating.");
     this.#bytesDone.delete(stickId);
     this.#save(stickId, { ...build, id: randomBytes(8).toString("hex"), state: "copying", error: null, at: Date.now() });
+    this.#log.stick(stickId, `The update to firmware ${build.version} started`);
   }
 
   /** Stop an update. This is not possible anymore when the stick restarts, unless it doesn't come back. */
@@ -78,6 +84,7 @@ export class FirmwareUpdates {
     if (this.#get(stickId)?.state === "restarting" && !this.describe(stickId)!.isLate) {
       throw new HttpError(409, "The stick is already restarting with the new firmware.");
     }
+    if (this.#isBusy(stickId)) this.#log.stick(stickId, "The firmware update was cancelled");
     this.#save(stickId, null);
   }
 
@@ -120,8 +127,10 @@ export class FirmwareUpdates {
   setVersion(stickId: number, version: string): void {
     const update = this.#get(stickId);
     if (!update) return;
-    if (update.version === version || isNewer(version, update.version)) this.#save(stickId, null);
-    else if (update.state === "restarting") {
+    if (update.version === version || isNewer(version, update.version)) {
+      this.#save(stickId, null);
+      this.#log.stick(stickId, `Updated to firmware ${version}`);
+    } else if (update.state === "restarting") {
       this.#setState(stickId, update, "failed", "The update was interrupted. The stick uses the old firmware again.");
     }
   }

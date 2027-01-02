@@ -16,6 +16,7 @@ import { FirmwareUpdates } from "../src/firmware-updates.ts";
 import { Firmware } from "../src/firmware.ts";
 import { getCertificate, startHttps } from "../src/https.ts";
 import { Library } from "../src/library.ts";
+import { Log } from "../src/log.ts";
 import { startPairing } from "../src/pairing.ts";
 import { Sticks } from "../src/sticks.ts";
 import { isNewer } from "../src/versions.ts";
@@ -40,7 +41,7 @@ function tempDir(): string {
 }
 
 const sticksOf = (db: DatabaseSync, library: Library) =>
-  new Sticks(db, library, new Firmware(db, ""), new FirmwareUpdates(db), 30);
+  new Sticks(db, library, new Firmware(db, ""), new FirmwareUpdates(db, new Log(db)), 30, new Log(db));
 
 async function startServer(options: { signIn?: boolean; maxUploadBytes?: number; firmwareUrl?: string } = {}) {
   const dataDir = tempDir();
@@ -256,7 +257,7 @@ test("deleted files are removed after 30 days", async () => {
   await s.call("DELETE", `/api/files/${recent.id}`);
   const db = new DatabaseSync(join(s.dataDir, "netstick.db"));
   db.prepare("UPDATE trash SET deleted_at = ? WHERE item_id = ?").run(Date.now() - 31 * 24 * 3600 * 1000, old.id);
-  new Library(db, s.dataDir).emptyTrash(Date.now() - 30 * 24 * 3600 * 1000);
+  new Library(db, s.dataDir, new Log(db)).emptyTrash(Date.now() - 30 * 24 * 3600 * 1000);
   db.close();
   assert.deepEqual((await s.call("GET", "/api/trash")).json.map((item: any) => item.name), ["recent.pes"]);
   assert.equal(s.blobs(), 1);
@@ -271,18 +272,49 @@ test("a database from the first version is upgraded", () => {
     ALTER TABLE sticks DROP COLUMN mirror; ALTER TABLE sticks DROP COLUMN deleted_at;
     DROP TABLE stick_folders_left_out; DROP TABLE stick_files_left_out;
     ALTER TABLE sticks DROP COLUMN root_left_out; ALTER TABLE sticks DROP COLUMN own_files; ALTER TABLE sticks DROP COLUMN own_count; ALTER TABLE sticks DROP COLUMN own_at;
-    ALTER TABLE sticks DROP COLUMN device; ALTER TABLE sticks DROP COLUMN firmware_update; PRAGMA user_version = 1;
+    ALTER TABLE sticks DROP COLUMN device; ALTER TABLE sticks DROP COLUMN firmware_update; DROP TABLE logs; PRAGMA user_version = 1;
     CREATE UNIQUE INDEX folder_names ON folders (ifnull(parent_id, 0), name_key);
     CREATE UNIQUE INDEX file_names ON files (ifnull(folder_id, 0), name_key);
     INSERT INTO folders (name, name_key) VALUES ('Roses', 'roses');
     INSERT INTO sticks (name) VALUES ('One'); INSERT INTO stick_folders VALUES (1, 1);`);
   db.close();
   const upgraded = openDatabase(dir);
-  const library = new Library(upgraded, dir);
+  const library = new Library(upgraded, dir, new Log(upgraded));
   assert.equal(library.folders()[0]!.name, "Roses");
   library.restore(library.deleteFolder(1));
   assert.deepEqual(sticksOf(upgraded, library).get(1).folderIds, [1]);
   upgraded.close();
+});
+
+test("log what happens, without passwords and codes", async () => {
+  const s = await startServer();
+  const flowers = await s.folder("Flowers");
+  const rose = (await s.upload("rose.pes", "rose", flowers)).json;
+  await s.call("PATCH", `/api/files/${rose.id}`, { name: "tulip.pes" });
+  await s.call("POST", "/api/login", { password: "a wrong password" });
+  const { id, sim } = await s.pairedStick("Sewing room");
+  await s.call("PUT", `/api/sticks/${id}/folders/${flowers}`);
+  await sim.sync();
+
+  const all = (await s.call("GET", "/api/logs")).json;
+  const texts = all.lines.map((line: any) => line.text);
+  for (const text of ["Folder Flowers made", "Flowers/rose.pes added, 4 B", "Flowers/rose.pes is now Flowers/tulip.pes", "Sewing room: Flowers chosen for this stick", "Sewing room: Synced"]) {
+    assert.ok(texts.includes(text), `${text} is not in ${texts.join("\n")}`);
+  }
+  assert.ok(!JSON.stringify(all).includes("a wrong password"));
+  const problems = (await s.call("GET", "/api/logs?problems=1")).json.lines;
+  assert.deepEqual(problems.map((line: any) => line.text.split(" from ")[0]), ["Wrong password"]);
+  assert.equal((await s.call("GET", "/api/logs?search=TULIP")).json.lines.length, 1);
+  assert.deepEqual((await s.call("GET", `/api/logs?after=${all.lines[0].id}`)).json, { lines: [], hasMore: false });
+
+  const page = await startPage(sim);
+  assert.equal((await page.call("GET", "/api/logs?after=0")).status, 401);
+  await page.call("POST", "/mock/button", { held: 0, released: true });
+  await page.getAccess();
+  const own = (await page.call("GET", "/api/logs?after=1")).data.toString().trimEnd().split("\n").map((line) => JSON.parse(line).text);
+  assert.ok(own.includes("Flowers/tulip.pes saved"), own.join("\n"));
+  const afterRestart = (await page.call("GET", "/api/logs?after=1000")).data.toString();
+  assert.equal(afterRestart, (await page.call("GET", "/api/logs?after=0")).data.toString(), "all lines if the numbers started again");
 });
 
 test("sync the files in the root", async () => {
@@ -470,7 +502,7 @@ test("undo removing a stick", async () => {
 
   await s.call("DELETE", `/api/sticks/${id}`);
   const db = openDatabase(s.dataDir);
-  sticksOf(db, new Library(db, s.dataDir)).emptyTrash(Date.now() + 1);
+  sticksOf(db, new Library(db, s.dataDir, new Log(db))).emptyTrash(Date.now() + 1);
   db.close();
   assert.equal((await s.call("POST", `/api/sticks/${id}/restore`)).status, 404);
 });

@@ -75,6 +75,18 @@ function cleanAddress(address: string): string {
   return (address.includes("://") ? address : `http://${address}`).trim().replace(/\/+$/, "");
 }
 
+/** A line in the log of the stick, as its page gets it. */
+interface StickLogLine {
+  id: number;
+  /** In seconds since 1970. */
+  at: number;
+  level: "info" | "warning" | "error";
+  part: string;
+  text: string;
+}
+
+const MAX_LOG_LINES = 20;
+
 export class SimStick {
   readonly drive: string;
   readonly capacity: number;
@@ -107,6 +119,9 @@ export class SimStick {
   /** Why the last update didn't work. */
   firmwareError = "";
   isInstalling = false;
+  /** The newest log lines, oldest first. */
+  readonly logs: StickLogLine[] = [];
+  #lastLogId = 0;
   #isCopying = false;
 
   constructor(server: string, dir: string, capacity = 64 * 1024 * 1024, board = "simulator", releasesUrl = RELEASES_URL) {
@@ -122,6 +137,12 @@ export class SimStick {
     this.#save();
     if (this.isAlone) this.#setAlone();
     else if (!this.paired) this.#setNotPaired();
+    this.#log("info", "main", `Mock stick started, firmware ${this.firmware}`);
+  }
+
+  #log(level: StickLogLine["level"], part: string, text: string): void {
+    this.logs.push({ id: ++this.#lastLogId, at: Math.floor(Date.now() / 1000), level, part, text });
+    if (this.logs.length > MAX_LOG_LINES) this.logs.shift();
   }
 
   get server(): string {
@@ -251,6 +272,7 @@ export class SimStick {
     this.#sentOwnFiles = "";
     this.syncState = "connecting";
     this.message = "The stick connects to the server.";
+    this.#log("info", "sync", `Paired with ${address}`);
     this.wake();
     return answer.name;
   }
@@ -264,6 +286,7 @@ export class SimStick {
     try {
       const changes = await this.#update();
       if (token !== this.#state.token) return null; // the user disconnected the stick
+      if (changes || this.syncState !== "ok") this.#log("info", "sync", "The files are up to date");
       this.syncState = "ok";
       this.message = "The files are up to date.";
       this.syncedAt = Date.now();
@@ -277,6 +300,7 @@ export class SimStick {
   }
 
   #setFailed(error: unknown): void {
+    const old = this.message;
     this.message = error instanceof Error ? error.message : String(error);
     if (error instanceof AnswerError && error.status === 401) {
       this.syncState = "removed";
@@ -287,6 +311,7 @@ export class SimStick {
     } else {
       this.syncState = "failed";
     }
+    if (this.message !== old) this.#log("error", "sync", this.message);
   }
 
   async #update(): Promise<{ added: string[]; removed: string[] } | null> {
@@ -310,6 +335,7 @@ export class SimStick {
       for (const path of Object.keys(this.#state.files)) {
         if (wanted.has(path)) continue;
         this.#remove(path);
+        this.#log("info", "drive", `${path} deleted`);
         removed.push(path);
       }
       const missing = [...wanted.values()].filter((file) => this.#state.files[file.path] !== file.sha256 || !existsSync(join(this.drive, file.path)));
@@ -332,6 +358,7 @@ export class SimStick {
             throw new Error(`Not enough room for ${file.path}`);
           }
           await this.#download(file, target);
+          this.#log("info", "drive", `${file.path} saved`);
           added.push(file.path);
           this.progress.done++;
         }

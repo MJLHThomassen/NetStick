@@ -1,15 +1,6 @@
-export const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+export { formatBytes } from "../../../src/format.ts";
 
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let i = -1;
-  do {
-    bytes /= 1024;
-    i++;
-  } while (bytes >= 1024 && i < units.length - 1);
-  return `${bytes.toFixed(bytes < 10 ? 1 : 0)} ${units[i]}`;
-}
+export const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Describe how long ago something was, for example "5 minutes ago". */
 export function ago(time: number): string {
