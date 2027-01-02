@@ -18,10 +18,14 @@ static volatile network_state_t s_state = NETWORK_STATE_CONNECTING;
 // Makes sure that two tasks don't change the state at the same time.
 static SemaphoreHandle_t s_lock;
 
+void network_prepare(void)
+{
+    network_names_start();
+}
+
 void network_start(void)
 {
     s_lock = xSemaphoreCreateMutex();
-    network_names_start();
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
