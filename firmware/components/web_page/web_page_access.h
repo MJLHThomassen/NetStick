@@ -19,6 +19,11 @@
 bool web_page_access_is_given(httpd_req_t* request);
 
 /**
+ * @brief Check if a text is the key of this stick.
+ */
+bool web_page_access_is_key(const char* text);
+
+/**
  * @brief Check if the browser sent the right key in the cookie "key".
  *
  * Only use this for requests that don't change anything.

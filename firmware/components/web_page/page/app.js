@@ -4,7 +4,7 @@ import { updateChangelog } from "./changelog.js";
 import { h, toast } from "./dom.js";
 import { getUpdateText, loadFirmware } from "./firmware.js";
 import { clearFiles, updateFiles } from "./files.js";
-import { updateLogs } from "./logs.js";
+import { closeLogs, updateLogs } from "./logs.js";
 import { isRestarting } from "./restart.js";
 import { updateSends } from "./sends.js";
 import { updateSettings } from "./settings.js";
@@ -45,6 +45,7 @@ function showVersion(status, name) {
 
 async function showStatus(status) {
   const name = chooseScreen(status);
+  if (name !== "logs") closeLogs();
   document.title = document.getElementById("name").textContent = status.name || "NetStick";
   tabs.hidden = !status.access || status.setup;
   showVersion(status, name);
@@ -75,6 +76,7 @@ async function refresh() {
     if (isGone) toast("The stick is back.");
     isGone = false;
   } catch (error) {
+    closeLogs();
     if (!(error instanceof TypeError)) console.error(error);
     if (!screen) view.replaceChildren(h("p", { class: "message" }, "The stick doesn't answer. Check if it has power and if you are on the same network."));
     else if (!isGone && error instanceof TypeError) toast("The stick doesn't answer.");

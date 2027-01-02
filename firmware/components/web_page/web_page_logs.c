@@ -49,7 +49,7 @@ static uint32_t get_after(httpd_req_t* request)
     return after <= logs_get_newest_id() ? after : 0;
 }
 
-static bool send_line(httpd_req_t* request, const logs_line_t* line)
+char* web_page_logs_make_json(const logs_line_t* line)
 {
     cJSON* json = cJSON_CreateObject();
     cJSON_AddNumberToObject(json, "id", line->id);
@@ -64,6 +64,12 @@ static bool send_line(httpd_req_t* request, const logs_line_t* line)
 
     char* text = cJSON_PrintUnformatted(json);
     cJSON_Delete(json);
+    return text;
+}
+
+static bool send_line(httpd_req_t* request, const logs_line_t* line)
+{
+    char* text = web_page_logs_make_json(line);
     bool ok = text != NULL && httpd_resp_sendstr_chunk(request, text) == ESP_OK &&
               httpd_resp_sendstr_chunk(request, "\n") == ESP_OK;
     cJSON_free(text);

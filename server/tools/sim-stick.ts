@@ -121,6 +121,8 @@ export class SimStick {
   isInstalling = false;
   /** The newest log lines, oldest first. */
   readonly logs: StickLogLine[] = [];
+  /** Called for every new log line. */
+  onLog: (line: StickLogLine) => void = () => {};
   #lastLogId = 0;
   #isCopying = false;
 
@@ -141,8 +143,10 @@ export class SimStick {
   }
 
   #log(level: StickLogLine["level"], part: string, text: string): void {
-    this.logs.push({ id: ++this.#lastLogId, at: Math.floor(Date.now() / 1000), level, part, text });
+    const line = { id: ++this.#lastLogId, at: Math.floor(Date.now() / 1000), level, part, text };
+    this.logs.push(line);
     if (this.logs.length > MAX_LOG_LINES) this.logs.shift();
+    this.onLog(line);
   }
 
   get server(): string {

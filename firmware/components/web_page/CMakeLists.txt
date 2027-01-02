@@ -13,6 +13,7 @@ idf_component_register(
         "web_page_json.c"
         "web_page_list.c"
         "web_page_logs.c"
+        "web_page_logs_live.c"
         "web_page_media.c"
         "web_page_pairing.c"
         "web_page_range.c"

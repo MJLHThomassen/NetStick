@@ -2,6 +2,13 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.20.0
+
+- New lines in the Logs tab show up right away
+- You can show or hide info, warnings and errors in the Logs tab, and choose a time range
+- You can sort the log by time or severity
+- Every line in the log says if it is info, a warning or an error
+
 ## 0.19.3
 
 - The code is shorter and easier to read. Nothing changes in how the stick works

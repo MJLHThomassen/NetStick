@@ -50,31 +50,33 @@ void web_page_allow_access(void)
     screen_show_access(ALLOW_ACCESS_S);
 }
 
-bool web_page_access_is_given(httpd_req_t* request)
+bool web_page_access_is_key(const char* text)
 {
     char key[SETTINGS_ACCESS_KEY_SIZE];
-    char header[HEADER_SIZE];
+    return settings_read(SETTINGS_KEY_ACCESS_KEY, key, sizeof(key)) &&
+           web_page_code_is_same(text, key);
+}
 
-    if (!settings_read(SETTINGS_KEY_ACCESS_KEY, key, sizeof(key)) ||
-        httpd_req_get_hdr_value_str(request, "Authorization", header, sizeof(header)) != ESP_OK)
+bool web_page_access_is_given(httpd_req_t* request)
+{
+    char header[HEADER_SIZE];
+    if (httpd_req_get_hdr_value_str(request, "Authorization", header, sizeof(header)) != ESP_OK)
     {
         return false;
     }
 
     size_t start_length = strlen(HEADER_START);
     return strncmp(header, HEADER_START, start_length) == 0 &&
-           web_page_code_is_same(&header[start_length], key);
+           web_page_access_is_key(&header[start_length]);
 }
 
 bool web_page_access_is_given_in_cookie(httpd_req_t* request)
 {
-    char key[SETTINGS_ACCESS_KEY_SIZE];
     char cookie[SETTINGS_ACCESS_KEY_SIZE];
     size_t size = sizeof(cookie);
 
-    return settings_read(SETTINGS_KEY_ACCESS_KEY, key, sizeof(key)) &&
-           httpd_req_get_cookie_val(request, "key", cookie, &size) == ESP_OK &&
-           web_page_code_is_same(cookie, key);
+    return httpd_req_get_cookie_val(request, "key", cookie, &size) == ESP_OK &&
+           web_page_access_is_key(cookie);
 }
 
 esp_err_t web_page_access_handle_post(httpd_req_t* request)
