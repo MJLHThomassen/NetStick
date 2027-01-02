@@ -3,8 +3,7 @@
 import { onMounted, shallowRef, useTemplateRef, watch } from "vue";
 import { mediaOf } from "../../../src/media-types.ts";
 import { canDraw, openPreview, openText, type Preview, type Source, viewUrl } from "../lib/previews.ts";
-import StitchCanvas from "./StitchCanvas.vue";
-import StitchPlayer from "./StitchPlayer.vue";
+import StitchViewer from "./StitchViewer.vue";
 
 const props = defineProps<{ source: Source }>();
 const emit = defineEmits<{
@@ -26,10 +25,7 @@ onMounted(async () => {
   if (kind) return;
   try {
     if (canDraw(props.source)) drawing.value = await openPreview(props.source);
-    if (drawing.value) {
-      sewn.value = drawing.value.stitches ?? 0;
-      return emit("facts", drawing.value.facts ?? []);
-    }
+    if (drawing.value) return emit("facts", drawing.value.facts ?? []);
     text.value = await openText(props.source);
     if (text.value) emit("text");
     else problem.value = "There is no preview for this type of file.";
@@ -37,8 +33,6 @@ onMounted(async () => {
     problem.value = "Can't load the preview.";
   }
 });
-/** Number of stitches to show. */
-const sewn = shallowRef(0);
 watch(canvas, () => canvas.value && drawing.value!.draw(canvas.value), { flush: "post" });
 
 function showSize(event: Event) {
@@ -57,7 +51,7 @@ function showSize(event: Event) {
     <div><a class="button" :href="url" target="_blank">Open in a new tab</a></div>
   </template>
   <iframe v-else-if="kind === 'page'" class="preview light" sandbox="" :src="url" :title="`Preview of ${source.name}`"></iframe>
-  <StitchCanvas v-else-if="drawing?.stitches" :drawing="drawing" :sewn="sewn" :label="`Preview of ${source.name}`" />
+  <StitchViewer v-else-if="drawing?.design" :design="drawing.design" :label="`Preview of ${source.name}`" />
   <div v-else-if="drawing" class="preview light">
     <canvas ref="canvas" width="1000" height="750" role="img" :aria-label="`Preview of ${source.name}`"></canvas>
   </div>
@@ -65,10 +59,6 @@ function showSize(event: Event) {
   <div v-else-if="text" class="preview text">
     <pre tabindex="0" :aria-label="`Text of ${source.name}`">{{ text.text }}</pre>
     <p v-if="text.more" class="small muted more">This is only the start of the file. Download it to see the rest.</p>
-  </div>
-  <StitchPlayer v-if="drawing?.stitches" v-model="sewn" :stitches="drawing.stitches" />
-  <div v-if="drawing?.colors" class="threads" role="img" aria-label="Thread colours in sewing order">
-    <i v-for="(color, index) in drawing.colors" :key="index" :style="{ background: color }"></i>
   </div>
 </template>
 
@@ -83,12 +73,12 @@ audio.preview { background: none; }
 iframe.preview { border: 1px solid var(--border); }
 pre { margin: 0; padding: 12px; overflow: auto; font: 14px/20px var(--font-code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .preview .more { padding: var(--space-2) 12px; border-top: 1px solid var(--border); }
-.threads { display: flex; flex-wrap: wrap; gap: 4px; }
-.threads i { width: 24px; height: 24px; border: 1px solid var(--control); }
 
 /* In a window the preview takes all the space. */
 .file-view:not(.on-page) .preview:not(.none, audio) { flex: 1; min-height: 0; }
 .file-view:not(.on-page) .preview :is(img, canvas) { width: 100%; height: 100%; }
+.file-view:not(.on-page) :is(.stitches, .cloth) { flex: 1; min-height: 0; }
+.file-view:not(.on-page) .cloth canvas { height: 100%; aspect-ratio: auto; }
 .file-view:not(.on-page) .preview img { object-fit: scale-down; }
 .preview.text { display: flex; flex-direction: column; }
 .preview.text pre { flex: 1; min-height: 0; }

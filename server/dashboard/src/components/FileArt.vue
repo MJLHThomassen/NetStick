@@ -3,7 +3,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from "vue";
 import type { LibraryFile } from "../../../src/types.ts";
 import { typeOf } from "../lib/file-types.ts";
-import { fabric } from "../lib/fabric.ts";
 import { canDraw, openPreview, sourceOf } from "../lib/previews.ts";
 import SolidIcon from "./SolidIcon.vue";
 
@@ -33,7 +32,7 @@ async function draw() {
   const source = sourceOf(file);
   const preview = canDraw(source) ? await openPreview(source) : null;
   if (!preview || file.sha256 !== props.file.sha256) return;
-  isDesign.value = Boolean(preview.stitches);
+  isDesign.value = Boolean(preview.design);
   drawn.value = true;
   await nextTick();
   if (canvas.value) preview.draw(canvas.value);
@@ -41,7 +40,7 @@ async function draw() {
 </script>
 
 <template>
-  <span ref="art" class="art" :class="{ drawn, small }" :style="{ background: drawn ? (isDesign ? fabric : undefined) : type.color }">
+  <span ref="art" class="art" :class="{ drawn, small }" :style="{ background: drawn ? (isDesign ? 'var(--cloth)' : undefined) : type.color }">
     <canvas v-if="drawn" ref="canvas" width="400" height="300"></canvas>
     <template v-else><SolidIcon :name="type.icon" :size="small ? 28 : 52" />{{ small ? "" : extension }}</template>
   </span>

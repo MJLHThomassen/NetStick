@@ -8,6 +8,10 @@
 //   { blocks: [{ color: "#rrggbb", lines: [[x0, y0, x1, y1, ...], ...] }], stitches: number }
 // Coordinates are in 0.1 mm. A "block" is one thread colour; a "line" is a run of stitches
 // without a jump in between.
+//
+// The dashboard of the server uses this file too.
+
+/** @typedef {{ blocks: { color: string, lines: number[][] }[], stitches: number }} Design */
 
 /** The 64 thread colors of the Brother PEC palette, by index. */
 const PEC_PALETTE = (
@@ -201,7 +205,12 @@ function readDst(bytes) {
 
 export const DESIGN_EXTENSION = /\.(pes|pec|jef|dst|exp)$/i;
 
-/** Reads a design file. Returns null for other files or ones that can't be read. */
+/**
+ * Reads a design file. Returns null for other files or ones that can't be read.
+ * @param {string} name
+ * @param {ArrayBuffer} buffer
+ * @returns {Design | null}
+ */
 export function readDesign(name, buffer) {
   const match = name.match(DESIGN_EXTENSION);
   if (!match) return null;
@@ -225,7 +234,7 @@ export function readDesign(name, buffer) {
 
 
 /** Get the position and size of a design in 0.1 mm. */
-export function measure(design) {
+function measure(design) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const block of design.blocks) {
     for (const line of block.lines) {
@@ -241,20 +250,25 @@ export function measure(design) {
 }
 
 /**
- * Draw a design in the center of a canvas.
- * @param limit Number of stitches to draw, in the order the machine sews them
+ * Draw a design in the center of a canvas, with a + at the needle if the design is not finished.
+ * @param {HTMLCanvasElement} canvas
+ * @param {Design} design
+ * @param {{ stitches?: number, zoom?: number, x?: number, y?: number }} [options] How many stitches to draw, in the order
+ * the machine sews them, how far to zoom in, and how far to move the design in pixels of the canvas
  */
-export function drawDesign(canvas, design, limit = Infinity) {
+export function drawDesign(canvas, design, { stitches = Infinity, zoom = 1, x = 0, y = 0 } = {}) {
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
   const { minX, minY, width, height } = measure(design);
-  const scale = Math.min((W * 0.9) / (width || 1), (H * 0.9) / (height || 1));
-  const offsetX = (W - width * scale) / 2 - minX * scale;
-  const offsetY = (H - height * scale) / 2 - minY * scale;
+  const scale = zoom * Math.min((W * 0.9) / (width || 1), (H * 0.9) / (height || 1));
+  const offsetX = (W * zoom - width * scale) / 2 - minX * scale + x;
+  const offsetY = (H * zoom - height * scale) / 2 - minY * scale + y;
   ctx.clearRect(0, 0, W, H);
   ctx.lineCap = ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(W / 300, scale * 3.5); // roughly the width of a thread
-  let left = limit;
+  let left = stitches;
+  const [firstX, firstY] = design.blocks[0].lines[0];
+  let needle = [firstX * scale + offsetX, firstY * scale + offsetY];
   for (const block of design.blocks) {
     ctx.strokeStyle = block.color;
     ctx.beginPath();
@@ -262,9 +276,37 @@ export function drawDesign(canvas, design, limit = Infinity) {
       if (left <= 0) break;
       ctx.moveTo(line[0] * scale + offsetX, line[1] * scale + offsetY);
       for (let i = 2; i < line.length && left > 0; i += 2, left--) {
-        ctx.lineTo(line[i] * scale + offsetX, line[i + 1] * scale + offsetY);
+        needle = [line[i] * scale + offsetX, line[i + 1] * scale + offsetY];
+        ctx.lineTo(...needle);
       }
     }
     ctx.stroke();
   }
+  if (stitches < design.stitches) drawNeedle(ctx, ...needle);
+}
+
+/** Draw a + with a light edge, so it is visible on every color. */
+function drawNeedle(ctx, x, y) {
+  const size = Math.max(ctx.canvas.width / 45, 10 * devicePixelRatio);
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  ctx.moveTo(x - size, y);
+  ctx.lineTo(x + size, y);
+  ctx.moveTo(x, y - size);
+  ctx.lineTo(x, y + size);
+  for (const [color, width] of [["#fff", size / 2.2], ["#111", size / 5]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
+
+/** @returns {[name: string, value: string][]} What to show about a design */
+export function getDesignFacts(design) {
+  const { width, height } = measure(design);
+  return [
+    ["Design size", `${(width / 10).toFixed(1)} × ${(height / 10).toFixed(1)} mm`],
+    ["Stitches", design.stitches.toLocaleString("en")],
+    ["Thread colours", String(design.blocks.length)],
+  ];
 }

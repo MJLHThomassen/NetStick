@@ -1,0 +1,40 @@
+/* The viewer for embroidery designs. The dashboard of the server uses this file too. */
+.stitches { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.cloth { position: relative; overflow: hidden; color: var(--text); background: var(--cloth); border: 1px solid var(--border); }
+/* One finger still scrolls the page, until the design is zoomed in. */
+.cloth canvas { display: block; width: 100%; aspect-ratio: 4 / 3; touch-action: pan-y; user-select: none; }
+.zoomed canvas { cursor: grab; touch-action: none; }
+.zoomed canvas:active { cursor: grabbing; }
+.cloth-picker, .zoom { position: absolute; right: 8px; display: flex; align-items: center; font-size: 14px; background: var(--surface); border: 1px solid var(--control); }
+.cloth-picker { top: 8px; }
+.zoom { bottom: 8px; }
+.cloth button { min-height: 36px; padding: 0 10px; font-size: 14px; border: 0; }
+.cloth button.icon { padding: 0; }
+.cloth-picker label { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px 0 6px; cursor: pointer; }
+.cloth-picker input { width: 24px; height: 24px; min-height: 0; padding: 0; background: none; border: 1px solid var(--control); cursor: pointer; }
+.cloth-picker input::-webkit-color-swatch-wrapper { padding: 0; }
+.cloth-picker input::-webkit-color-swatch { border: 0; border-radius: 0; }
+.cloth-picker input::-moz-color-swatch { border: 0; border-radius: 0; }
+
+.player { display: flex; align-items: center; gap: 4px; }
+.player .play { flex: none; width: var(--control-size); margin-right: 4px; padding: 0; }
+.player .count { flex: none; min-width: 124px; font-size: 14px; line-height: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.player input[type=range] { flex: 1; min-width: 0; margin: 0; appearance: none; padding: 0; background: none; border: 0; cursor: pointer; }
+.player input::-webkit-slider-runnable-track { height: 8px; background: linear-gradient(to right, var(--accent) calc(var(--part) * 100%), var(--soft) 0); outline: 1px solid var(--control); outline-offset: -1px; }
+.player input::-webkit-slider-thumb { appearance: none; width: 12px; height: 24px; margin-top: -8px; background: var(--accent); border: 0; border-radius: 0; }
+.player input::-moz-range-track { height: 8px; background: var(--soft); outline: 1px solid var(--control); outline-offset: -1px; }
+.player input::-moz-range-progress { height: 8px; background: var(--accent); }
+.player input::-moz-range-thumb { width: 12px; height: 24px; background: var(--accent); border: 0; border-radius: 0; }
+.threads { display: flex; flex-wrap: wrap; gap: 4px; }
+.threads i { width: 24px; height: 24px; border: 1px solid var(--control); }
+
+/* Without much room, the steps and the count go below the bar. */
+@container (max-width: 480px) {
+  .cloth-picker label { padding: 0 6px; }
+  .cloth-picker span { display: none; }
+  .player { display: grid; grid-template-columns: auto auto 1fr auto; }
+  .player input[type=range] { grid-area: 1 / 2 / 2 / 5; }
+  .player .step-back { grid-area: 2 / 1; }
+  .player .count { grid-area: 2 / 2 / 3 / 4; text-align: center; }
+  .player .step-forward { grid-area: 2 / 4; }
+}

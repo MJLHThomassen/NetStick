@@ -351,7 +351,7 @@ You can use the stick with or without a server.
 
 Open `http://netstick-xxxx.local` on a phone or computer in the same network. The first time, press the button on the stick within a minute. You only do this once on each phone or computer. Without it, everyone on your network could change the files. If you open the page from the dashboard, you don't have to press the button.
 
-- You see all files on the stick, with a preview. For embroidery designs you can play the sewing. Pictures, sound, video, PDF files, web pages and text files have previews too, if your browser can show them.
+- You see all files on the stick, with a preview. Embroidery designs have the same viewer as in the dashboard. Pictures, sound, video, PDF files, web pages and text files have previews too, if your browser can show them.
 - Sort the files by name, date or size with the button next to the search box. The arrow turns the order around. The browser remembers your choice. The date of a file from the server is when it last changed there. Files without a date come last.
 - You can upload, rename, move and delete your own files. Files that are synced with the server can only be changed in the dashboard. **Open on Server** in the preview opens the file there.
 - You can put your own files on the server, one file or a whole folder at a time. Keep the page open if you send more than one file. After that they are synced with the server.

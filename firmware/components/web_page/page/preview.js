@@ -1,9 +1,10 @@
 // Shows what is in a file, like an embroidery design, a picture or a song.
 import { getMediaUrl, readFile } from "./api.js";
-import { drawDesign, measure, readDesign } from "./designs.js";
+import { drawDesign, getDesignFacts, readDesign } from "./designs.js";
 import { formatSize, h, toast } from "./dom.js";
 import { icon } from "./icons.js";
 import { getContentType, getKind } from "./kinds.js";
+import { makeStitchViewer } from "./stitches.js";
 
 const MAX_SIZE = 20 * 1024 * 1024;
 const MAX_CACHE_SIZE = 40 * 1024 * 1024;
@@ -120,57 +121,6 @@ export function thumbnail(file) {
 
 const fact = (name, value) => h("div", {}, h("dt", {}, name), h("dd", {}, value));
 
-/** @returns Buttons to play the stitches of a design */
-function makePlayer(canvas, design) {
-  const label = h("span", { class: "small" });
-  const slider = h("input", { type: "range", min: 0, max: design.stitches, value: design.stitches, "aria-label": "Stitches sewn so far" });
-  const button = h("button", { type: "button" });
-  let playing = false, last;
-
-  const show = () => {
-    const sewn = Number(slider.value), all = design.stitches.toLocaleString("en");
-    drawDesign(canvas, design, sewn);
-    slider.style.setProperty("--part", sewn / design.stitches);
-    label.textContent = sewn === design.stitches ? all + " stitches" : `${sewn.toLocaleString("en")} of ${all}`;
-  };
-  const setPlaying = (on) => {
-    playing = on;
-    last = undefined;
-    button.replaceChildren(icon(on ? "pause" : "play"));
-    button.setAttribute("aria-label", on ? "Pause" : "Play the sewing");
-    if (on) requestAnimationFrame(step);
-  };
-  const step = (now) => {
-    if (!playing || !canvas.isConnected) return;
-    // Every design takes 10 seconds.
-    slider.value = Number(slider.value) + Math.ceil(design.stitches * (now - (last ?? now)) / 10000);
-    last = now;
-    show();
-    if (Number(slider.value) >= design.stitches) setPlaying(false);
-    else requestAnimationFrame(step);
-  };
-  button.onclick = () => {
-    if (!playing && Number(slider.value) === design.stitches) slider.value = 0;
-    setPlaying(!playing);
-  };
-  slider.oninput = () => { setPlaying(false); show(); };
-  setPlaying(false);
-  show();
-  return h("div", { class: "player" }, button, slider, label);
-}
-
-function designFacts(design) {
-  const { width, height } = measure(design);
-  const colors = design.blocks.map((block) => block.color);
-  return h("dl", { class: "facts" },
-    fact("Design size", `${Math.round(width / 10)} × ${Math.round(height / 10)} mm`),
-    fact("Thread colours", h("span", { class: "threads" }, colors.slice(0, 6).map((color) => {
-      const dot = h("i");
-      dot.style.background = color;
-      return dot;
-    }), String(colors.length))));
-}
-
 /** @returns true if the stick can't read the file now, but can do it in a moment */
 async function isBusy(url) {
   try {
@@ -213,11 +163,10 @@ function makeFrame(file, kind, url) {
 
 const viewers = {
   async design(file, blob, extra) {
-    const canvas = h("canvas", { width: 960, height: 720, role: "img", "aria-label": "Preview of " + file.name });
     const design = readDesign(file.name, await blob.arrayBuffer());
     if (!design) throw new Error("not a design");
-    extra.replaceChildren(makePlayer(canvas, design), designFacts(design));
-    return canvas;
+    extra.replaceChildren(h("dl", { class: "facts" }, getDesignFacts(design).map(([name, value]) => fact(name, value))));
+    return makeStitchViewer(design, "Preview of " + file.name);
   },
   async picture(file, blob) {
     const image = h("img", { src: makeUrl(file, blob), alt: "Preview of " + file.name });
