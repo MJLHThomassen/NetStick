@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.19.1
+
+- The page of the stick does not flash blue anymore when you tap a button on an Android phone
+
 ## 0.19.0
 
 - The page of the stick has a Logs tab. It shows the last 20 things that happened, also from just before a crash or restart. They are gone when you unplug the stick
