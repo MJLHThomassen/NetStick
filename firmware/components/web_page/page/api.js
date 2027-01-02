@@ -138,3 +138,10 @@ export async function uploadFile(path, file, onprogress) {
     request.send(file);
   });
 }
+
+/**
+ * Get the log of the firmware.
+ * @param after Only lines with a higher id
+ * @returns The lines, oldest first
+ */
+export const getLogs = async (after) => (await (await send(`/api/logs?after=${after}`)).text()).split("\n").filter(Boolean).map((line) => JSON.parse(line));

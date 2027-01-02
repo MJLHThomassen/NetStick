@@ -7,6 +7,7 @@ idf_component_register(
         esp_app_format
         firmware_update
         info_file
+        logs
         network
         screen
         settings

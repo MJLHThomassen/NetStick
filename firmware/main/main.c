@@ -6,6 +6,7 @@
 #include "button.h"
 #include "firmware_update.h"
 #include "info_file.h"
+#include "logs.h"
 #include "network.h"
 #include "screen.h"
 #include "settings.h"
@@ -25,6 +26,7 @@ static const char* TAG = "main";
  */
 void app_main(void)
 {
+    logs_start();
     ESP_LOGI(
         TAG, "NetStick %s on %s", esp_app_get_description()->version, CONFIG_NETSTICK_BOARD_NAME
     );

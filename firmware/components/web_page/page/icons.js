@@ -38,6 +38,7 @@ const LINES = {
   down: "M5 9l7 7 7-7",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
+  menu: "M4 6h16M4 12h16M4 18h16",
   play: "M8 5v14l11-7z",
   pause: "M9 5v14M15 5v14",
 };

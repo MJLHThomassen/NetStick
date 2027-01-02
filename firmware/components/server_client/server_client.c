@@ -5,15 +5,12 @@
 #include <string.h>
 
 #include <cJSON.h>
-#include <esp_log.h>
 
 #include "server_client_connection.h"
 
 #define READ_BUFFER_SIZE  4096
 #define ERROR_ANSWER_SIZE 256
 #define ERROR_SIZE        160
-
-static const char* TAG = "server_client";
 
 static bool s_is_connected;
 static char s_error[ERROR_SIZE];
@@ -158,7 +155,6 @@ int server_client_send(const server_client_request_t* request)
 
     if (!send_with_retry(request))
     {
-        ESP_LOGW(TAG, "no answer from the server");
         set_error("The stick can't reach the server.");
         server_client_close();
         return SERVER_CLIENT_NO_ANSWER;

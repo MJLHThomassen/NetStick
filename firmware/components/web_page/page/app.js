@@ -4,10 +4,12 @@ import { updateChangelog } from "./changelog.js";
 import { h, toast } from "./dom.js";
 import { getUpdateText, loadFirmware } from "./firmware.js";
 import { clearFiles, updateFiles } from "./files.js";
+import { updateLogs } from "./logs.js";
 import { isRestarting } from "./restart.js";
 import { updateSends } from "./sends.js";
 import { updateSettings } from "./settings.js";
 import { showLocked, showPairing, showSetup } from "./setup.js";
+import "./menu.js";
 import "./theme.js";
 
 const REFRESH_TIME = 2000;
@@ -27,7 +29,7 @@ function showOnce(name, show, ...args) {
 function chooseScreen(status) {
   if (status.setup) return "setup";
   if (!status.access) return status.mayPair && status.state === "not_paired" ? "pairing" : "locked";
-  return ["#settings", "#changelog"].includes(location.hash) ? location.hash.slice(1) : "files";
+  return ["#settings", "#changelog", "#logs"].includes(location.hash) ? location.hash.slice(1) : "files";
 }
 
 /** Show the version in the top bar. It is purple if there is new firmware. */
@@ -59,6 +61,7 @@ async function showStatus(status) {
     screen = name;
     if (name === "settings") updateSettings(view, status);
     else if (name === "changelog") await updateChangelog(view, status);
+    else if (name === "logs") await updateLogs(view);
     else await updateFiles(view, status);
     await updateSends(status);
     await loadFirmware(status);
