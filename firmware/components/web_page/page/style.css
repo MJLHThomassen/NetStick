@@ -132,15 +132,15 @@ label.upload input { position: absolute; inset: 0; height: 100%; opacity: 0; cur
 
 /* The tiles at the top. A stick without a server has one less. */
 .tiles { display: grid; gap: 8px; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.tile { display: grid; grid-template-columns: auto 1fr; align-content: center; column-gap: 12px; min-height: 104px; padding: 12px 16px; background: var(--fill, var(--soft)); }
+.tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 12px; padding: 8px 12px; background: var(--fill, var(--soft)); }
 .tile[class*=is-] { color: var(--ink); }
-.tile svg { grid-row: span 2; align-self: center; width: 40px; height: 40px; }
-.tile h2 { align-self: end; font-size: 24px; line-height: 28px; }
-.tile div { overflow-wrap: anywhere; line-height: 22px; }
-.tile .small { display: block; color: inherit; }
+.tile > svg { grid-row: span 2; align-self: center; width: 32px; height: 32px; }
+.tile-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 14px; line-height: 20px; }
+.tile h2 { font-size: 22px; line-height: 28px; }
+.tile-lines { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .tile a { color: inherit; text-decoration: underline; }
-.lock svg { position: relative; top: 2px; width: 14px; height: 14px; margin-right: 4px; }
-.tile .bar { margin: 4px 0; background: var(--surface); }
+.lock svg { position: relative; top: 2px; width: 16px; height: 16px; }
+.tile .bar { margin: 6px 0; background: var(--surface); }
 .tile.is-warn .bar i { background: var(--ink); }
 
 /* Messages above the files */
@@ -274,10 +274,6 @@ aside .menu { top: auto; bottom: 100%; }
   main { gap: 16px; padding: 12px 12px 80px; }
   .tiles { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
   .tile:last-child:nth-child(odd) { grid-column: span 2; }
-  .tile { align-content: start; column-gap: 8px; padding: 12px; }
-  .tile svg { grid-row: auto; width: 28px; height: 28px; }
-  .tile h2 { align-self: center; font-size: 20px; line-height: 24px; }
-  .tile div { grid-column: span 2; margin-top: 4px; }
   .columns, .settings, .screen-columns { grid-template-columns: 1fr; }
   .screen-preview { order: -1; }
   .stick-room { min-height: 0; }
@@ -312,6 +308,13 @@ aside .menu { top: auto; bottom: 100%; }
   .columns .cloth { flex: 1; min-height: 0; }
   .columns .cloth canvas { height: 100%; aspect-ratio: auto; }
   .columns .details { flex: none; }
+}
+
+@media (max-width: 559px) {
+  .tile { align-content: start; column-gap: 8px; }
+  .tile > svg { grid-row: auto; width: 24px; height: 24px; }
+  .tile h2 { font-size: 20px; line-height: 24px; }
+  .tile-lines { grid-column: span 2; }
 }
 
 /* On a phone, the top bar has the name and a button. The rest is in a menu below it. */
