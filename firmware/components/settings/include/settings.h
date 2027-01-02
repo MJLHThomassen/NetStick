@@ -6,7 +6,7 @@
 
 // The settings are saved as text in the chip's own flash, not on the drive.
 // Every setting has a key (its name) and a size (the longest text, plus 1 for the '\0' at the end).
-// Add a new key to settings_factory_reset() too.
+// Add a new key to settings_factory_reset() too, and to SECRET_KEYS if nobody may read it.
 
 #define SETTINGS_KEY_WIFI_NAME     "ssid"
 #define SETTINGS_KEY_WIFI_PASSWORD "pass"
@@ -79,6 +79,14 @@ bool settings_save(const char* key, const char* value);
  * @return true if the setting doesn't exist anymore
  */
 bool settings_remove(const char* key);
+
+/**
+ * @brief Encrypt the passwords and keys that are still readable in the flash.
+ *
+ * The first time, this writes a secret number in the chip, which can't be undone. So call it only
+ * when the firmware is known to work, and with Wi-Fi on. Later calls do nothing.
+ */
+void settings_protect(void);
 
 /**
  * @brief Remove all settings of the user. After this, no settings can be saved until a restart.

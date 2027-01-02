@@ -85,7 +85,10 @@ static int sync_with_server(void)
 
     sync_own_files_send();
     sync_about_send();
-    firmware_update_confirm(); // the server answered, so the new firmware works
+    if (firmware_update_confirm()) // the server answered, so the new firmware works
+    {
+        settings_protect(); // old firmware can't read the passwords after this
+    }
     update_firmware(true);
 
     if (sync_send_run())
@@ -135,7 +138,10 @@ static int run_alone(void)
     set_alone();
     sync_clock_start();
     sync_send_give_up("Connect the stick to a server first.");
-    firmware_update_confirm(); // the drive and the Wi-Fi work, so the new firmware is fine
+    if (firmware_update_confirm()) // the drive and the Wi-Fi work, so the new firmware is fine
+    {
+        settings_protect(); // old firmware can't read the passwords after this
+    }
     update_firmware(false);
 
     // New firmware starts when the machine is quiet, so look at that more often.
