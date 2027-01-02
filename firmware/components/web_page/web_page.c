@@ -99,6 +99,7 @@ static const httpd_uri_t s_routes[] = {
     KEY_ROUTE("/api/firmware/check", HTTP_POST, web_page_firmware_handle_check),
     KEY_ROUTE("/api/firmware/update", HTTP_POST, web_page_firmware_handle_update),
     KEY_ROUTE("/api/logs", HTTP_GET, web_page_logs_handle_get),
+    KEY_ROUTE("/api/logs/all", HTTP_GET, web_page_logs_handle_get_all),
     KEY_ROUTE("/api/name", HTTP_POST, web_page_alone_handle_name),
     KEY_ROUTE("/api/disconnect", HTTP_POST, web_page_alone_handle_disconnect),
     KEY_ROUTE("/api/hostname", HTTP_POST, web_page_hostname_handle_post),

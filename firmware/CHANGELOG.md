@@ -8,6 +8,7 @@ The dashboard shows these lines when a new version is ready. Write them for peop
 - The log says why the stick lost the Wi-Fi, and how strong the signal is
 - The log says more clearly if there is new firmware
 - A downloaded log has the name of the stick, the date and the time in its file name
+- A downloaded log also has everything that the stick wrote to its serial port since the start
 
 ## 0.19.1
 

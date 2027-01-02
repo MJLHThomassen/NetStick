@@ -10,6 +10,7 @@
 #include "logs.h"
 
 #define QUERY_SIZE 32
+#define PART_SIZE  512
 
 /**
  * @brief Get the name of a level for the web page. page/logs.js uses the same names.
@@ -79,6 +80,25 @@ esp_err_t web_page_logs_handle_get(httpd_req_t* request)
     while (line.id < last && logs_get_next(line.id, &line))
     {
         if (!send_line(request, &line))
+        {
+            return ESP_FAIL; // closes the connection
+        }
+    }
+
+    return httpd_resp_send_chunk(request, NULL, 0);
+}
+
+esp_err_t web_page_logs_handle_get_all(httpd_req_t* request)
+{
+    httpd_resp_set_type(request, "text/plain; charset=utf-8");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+
+    char part[PART_SIZE];
+    uint32_t position = 0;
+    size_t size;
+    while ((size = logs_all_read(&position, part, sizeof(part))) > 0)
+    {
+        if (httpd_resp_send_chunk(request, part, (ssize_t)size) != ESP_OK)
         {
             return ESP_FAIL; // closes the connection
         }

@@ -9,6 +9,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
+#include "logs_all.h"
 #include "logs_memory.h"
 
 #define LINE_SIZE 320
@@ -34,7 +35,7 @@ static const char* const OWN_PARTS[] = {
 };
 
 // Parts of ESP-IDF that write many technical lines when a connection fails. Our own parts already
-// say what went wrong. The lines of the web server (httpd) can also have a key in them.
+// say what went wrong.
 static const char* const IGNORED_TAGS[] = {
     "esp-tls",
     "esp-tls-mbedtls",
@@ -89,7 +90,7 @@ static bool is_own_part(const char* tag, const char* part)
 }
 
 /**
- * @brief Check if the log should have this line.
+ * @brief Check if the Logs tab should have this line.
  *
  * @param[in] level The level of the line
  * @param[in] tag The name in the line, like "sync_file"
@@ -97,11 +98,6 @@ static bool is_own_part(const char* tag, const char* part)
  */
 static bool should_keep(logs_level_t level, const char* tag, const char* part)
 {
-    if (strcmp(part, "httpd") == 0)
-    {
-        return false;
-    }
-
     for (size_t i = 0; i < sizeof(IGNORED_TAGS) / sizeof(IGNORED_TAGS[0]); i++)
     {
         if (strcmp(tag, IGNORED_TAGS[i]) == 0)
@@ -129,6 +125,16 @@ static bool is_line_start(const char* text)
  */
 static void keep_line(char* line)
 {
+    // The lines of the web server can have a key in them.
+    if (strstr(line, ") httpd") != NULL)
+    {
+        return;
+    }
+
+    line[strcspn(line, "\r\n")] = '\0';
+    logs_all_add(line);
+    logs_all_add("\n");
+
     logs_level_t level;
     char* tag = strstr(line, ") ");
     if (!is_line_start(line) || !get_level(line[0], &level) || tag == NULL)
@@ -144,7 +150,6 @@ static void keep_line(char* line)
     }
     *text++ = '\0';
     text += strspn(text, " ");
-    text[strcspn(text, "\r\n")] = '\0';
 
     // "sync_file" and "sync_move" are both the part "sync".
     char part[LOGS_PART_SIZE];

@@ -1,13 +1,13 @@
 // The log of the firmware, newest first.
-import { getLogs } from "./api.js";
-import { h } from "./dom.js";
+import { getLogs, getWholeLog } from "./api.js";
+import { h, toast } from "./dom.js";
 import { icon } from "./icons.js";
 
 const MAX_LINES = 1000;
 
 let lines = []; // newest first
 let onlyProblems = false;
-let hostname = "";
+let status;
 let list, searchBox, filters, page;
 
 /** @returns For example "11:03:12", or the time since the start if the stick doesn't know the time yet */
@@ -43,13 +43,29 @@ function draw() {
   for (const button of filters.children) button.setAttribute("aria-pressed", String((button.value === "problems") === onlyProblems));
 }
 
-/** Save the lines as a text file, like "netstick-log-sewing-room-2027-01-02-1428.txt". */
-function download() {
-  const text = [...lines].reverse().map((line) => `${line.at ? new Date(line.at * 1000).toLocaleString("sv") : `+${line.uptime} s`} ${line.level} ${line.part}: ${line.text}\n`).join("");
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  const date = new Date().toLocaleString("sv").slice(0, 16).replace(" ", "-").replace(":", "");
-  h("a", { href: url, download: `netstick-log-${hostname}-${date}.txt` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+/** @returns For example "2027-01-02 14:28:05" */
+const formatDate = (date) => date.toLocaleString("sv");
+
+/** Save the lines and the whole log as a text file, like "netstick-log-sewing-room-2027-01-02-1428.txt". */
+async function download() {
+  const now = new Date();
+  const start = new Date(now - status.uptime * 1000);
+  try {
+    const whole = await getWholeLog();
+    const text = [
+      `NetStick ${status.firmware}, ${status.board}, ${formatDate(now)}`, "",
+      "The last things that happened:",
+      ...[...lines].reverse().map((line) => `${line.at ? formatDate(new Date(line.at * 1000)) : `+${line.uptime} s`} ${line.level} ${line.part}: ${line.text}`), "",
+      `Everything since the stick started, around ${formatDate(start)}. The number between ( ) is the time since then in milliseconds:`,
+      whole,
+    ].join("\n");
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const date = formatDate(now).slice(0, 16).replace(" ", "-").replace(":", "");
+    h("a", { href: url, download: `netstick-log-${status.hostname}-${date}.txt` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    toast(error.message);
+  }
 }
 
 function makePage() {
@@ -64,8 +80,8 @@ function makePage() {
 }
 
 /** Show the log, and add new lines. */
-export async function updateLogs(view, status) {
-  hostname = status.hostname;
+export async function updateLogs(view, newStatus) {
+  status = newStatus;
   const fresh = await getLogs(lines[0]?.id ?? 0);
   // After the stick was unplugged, the numbers start again. Then it sends all its lines.
   lines = [...fresh.reverse(), ...lines].slice(0, MAX_LINES);

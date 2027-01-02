@@ -2,12 +2,17 @@
 #define LOGS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // Keeps the last lines of the log, for the Logs tab of the web page.
 //
 // The lines are in RTC memory, a small piece of memory that keeps its contents when the chip
 // restarts or crashes. They are gone when the stick is unplugged. Nothing is saved in the flash.
+//
+// For the download there is also everything that was written to the serial port since the start, in
+// normal memory. That is gone after a restart. Lines of the web server are left out, because they
+// can have a key in them.
 
 #define LOGS_LINE_COUNT 20
 #define LOGS_PART_SIZE  16
@@ -52,5 +57,16 @@ uint32_t logs_get_newest_id(void);
  * @return false if there are no newer lines
  */
 bool logs_get_next(uint32_t id, logs_line_t* line);
+
+/**
+ * @brief Read the next part of everything that was written to the serial port.
+ *
+ * @param[in,out] position Where to read. Start with 0. This function moves it to the next part
+ * @param[out] buffer Gets the text, without a '\0' at the end
+ * @param[in] size The size of the buffer
+ *
+ * @return How many bytes were read, or 0 at the end
+ */
+size_t logs_all_read(uint32_t* position, char* buffer, size_t size);
 
 #endif // LOGS_H
