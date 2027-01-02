@@ -193,18 +193,21 @@ const char* firmware_update_install(void)
     return NULL;
 }
 
-void firmware_update_confirm(void)
+bool firmware_update_confirm(void)
 {
-    if (s_state != FIRMWARE_UPDATE_CHECKING || !storage_is_ok())
+    if (s_state != FIRMWARE_UPDATE_CHECKING)
     {
-        return;
+        return true;
     }
 
-    if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK)
+    if (!storage_is_ok() || esp_ota_mark_app_valid_cancel_rollback() != ESP_OK)
     {
-        ESP_LOGI(TAG, "the new firmware works");
-        firmware_update_clear();
+        return false;
     }
+
+    ESP_LOGI(TAG, "the new firmware works");
+    firmware_update_clear();
+    return true;
 }
 
 void firmware_update_clear(void)

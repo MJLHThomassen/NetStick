@@ -40,3 +40,5 @@ CONFIG_MDNS_ENABLE_BROWSE=n
 CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
 # A debugger over the serial port.
 CONFIG_ESP_GDBSTUB_ENABLED=n
+# Decrypting the Wi-Fi password at the start needs more than the usual 3584 bytes of stack.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144

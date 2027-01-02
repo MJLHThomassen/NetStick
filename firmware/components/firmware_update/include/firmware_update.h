@@ -96,8 +96,10 @@ const char* firmware_update_install(void);
  * @brief Keep this firmware, because it works. Does nothing if it isn't new.
  *
  * Call this when the stick can still get other firmware over Wi-Fi.
+ *
+ * @return true if the stick won't go back to the old firmware anymore
  */
-void firmware_update_confirm(void);
+bool firmware_update_confirm(void);
 
 /**
  * @brief Forget the update.
