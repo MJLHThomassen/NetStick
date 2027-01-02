@@ -16,6 +16,7 @@ static const char* TAG = "sync_state";
 
 static volatile sync_state_t s_state = SYNC_STATE_CONNECTING;
 static char s_message[SYNC_MESSAGE_SIZE];
+static char s_new_message[SYNC_MESSAGE_SIZE];
 static volatile int s_downloaded_count;
 static volatile int s_download_count;
 static volatile bool s_is_drive_full;
@@ -23,6 +24,12 @@ static volatile int64_t s_synced_at_us = NEVER;
 
 // Makes sure that nobody reads the message while it changes.
 static SemaphoreHandle_t s_lock;
+
+static bool is_problem(sync_state_t state)
+{
+    return state == SYNC_STATE_NO_ANSWER || state == SYNC_STATE_REMOVED ||
+           state == SYNC_STATE_OFFLINE || state == SYNC_STATE_FAILED;
+}
 
 void sync_state_start(void)
 {
@@ -35,9 +42,17 @@ void sync_state_set(sync_state_t state, const char* format, ...)
     va_start(arguments, format);
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    vsnprintf(s_new_message, sizeof(s_new_message), format, arguments);
+
+    // The stick syncs every minute, so only log what is new.
+    if (state != s_state || strcmp(s_new_message, s_message) != 0)
+    {
+        esp_log_level_t level = is_problem(state) ? ESP_LOG_WARN : ESP_LOG_INFO;
+        ESP_LOG_LEVEL(level, TAG, "%s", s_new_message);
+    }
+
     s_state = state;
-    vsnprintf(s_message, sizeof(s_message), format, arguments);
-    ESP_LOGI(TAG, "%s", s_message);
+    strcpy(s_message, s_new_message);
     xSemaphoreGive(s_lock);
 
     va_end(arguments);

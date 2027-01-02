@@ -12,6 +12,7 @@ idf_component_register(
         "web_page_hostname.c"
         "web_page_json.c"
         "web_page_list.c"
+        "web_page_logs.c"
         "web_page_media.c"
         "web_page_pairing.c"
         "web_page_range.c"
@@ -34,6 +35,7 @@ idf_component_register(
         esp_hw_support
         esp_timer
         firmware_update
+        logs
         network
         screen
         settings

@@ -2,6 +2,11 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.19.0
+
+- The page of the stick has a Logs tab. It shows the last 20 things that happened, also from just before a crash or restart. They are gone when you unplug the stick
+- On a phone, the tabs, the version, and light or dark mode are in a menu at the top right
+
 ## 0.18.0
 
 - The embroidery viewer on the page of the stick is now the same as in the dashboard. You can zoom in, go one stitch back or forward and choose the background, and a + shows where the needle is

@@ -18,11 +18,12 @@ function choose(theme) {
   close();
 }
 
-/** Close the menu, and go back to the button. */
+/** Close the menu, and go back to the button. On a phone there is no button, and the choices always show. */
 function close() {
   isOpen = false;
   draw();
   area.querySelector("button").focus();
+  if (document.activeElement === document.body) area.querySelector("[aria-pressed=true]").focus();
 }
 
 function toggle() {
@@ -36,8 +37,8 @@ function draw() {
   const chosen = CHOICES.find(([theme]) => theme === root.style.colorScheme) || CHOICES[0];
   const button = iconButton(chosen[2], "Light or dark mode", toggle);
   button.setAttribute("aria-expanded", String(isOpen));
+  area.classList.toggle("theme-open", isOpen);
   area.replaceChildren(button);
-  if (!isOpen) return;
   area.append(h("div", { class: "menu", role: "group", "aria-label": "Light or dark mode" }, CHOICES.map((choice) =>
     h("button", { type: "button", "aria-pressed": String(choice === chosen), onclick: () => choose(choice[0]) },
       icon(choice[2]), h("span", {}, choice[1]), choice === chosen && icon("save")))));
