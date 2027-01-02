@@ -6,11 +6,6 @@
 // The stick's own Wi-Fi network. The user connects a phone to it to set up the stick.
 
 /**
- * @brief Prepare the setup network. Call this once.
- */
-void network_setup_wifi_start(void);
-
-/**
  * @brief Open the setup network.
  *
  * @return true if it is open

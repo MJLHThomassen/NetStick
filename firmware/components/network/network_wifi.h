@@ -21,11 +21,6 @@ void network_wifi_start(void);
 bool network_wifi_is_saved(void);
 
 /**
- * @brief Try to connect to the saved network.
- */
-void network_wifi_connect(void);
-
-/**
  * @brief Stop connecting, because searching for networks doesn't work at the same time.
  */
 void network_wifi_pause(void);
@@ -41,20 +36,6 @@ void network_wifi_resume(void);
  * Short power peaks can restart the stick on a weak USB port.
  */
 void network_wifi_limit_power(void);
-
-/**
- * @brief Get the kind of problem of the last connection.
- *
- * @return The problem, or NETWORK_PROBLEM_NONE if it didn't fail
- */
-network_problem_t network_wifi_get_problem(void);
-
-/**
- * @brief Get the reason why the last connection failed.
- *
- * @return A message for the user, or NULL if it didn't fail
- */
-const char* network_wifi_get_error(void);
 
 /**
  * @brief Get the IP address of the stick.

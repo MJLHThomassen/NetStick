@@ -7,16 +7,11 @@
 // around, so that all of them are used equally.
 static wl_handle_t s_flash = WL_INVALID_HANDLE;
 
-static const esp_partition_t* find_partition(void)
-{
-    return esp_partition_find_first(
-        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "storage"
-    );
-}
-
 bool drive_flash_pages_open(void)
 {
-    const esp_partition_t* partition = find_partition();
+    const esp_partition_t* partition = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "storage"
+    );
     return partition != NULL && wl_mount(partition, &s_flash) == ESP_OK;
 }
 

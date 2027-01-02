@@ -17,11 +17,6 @@
 
 static volatile int64_t s_allowed_until_us;
 
-static bool is_space(char letter)
-{
-    return isspace((unsigned char)letter) != 0;
-}
-
 /**
  * @brief Clean up the address that the user typed.
  *
@@ -31,7 +26,7 @@ static bool is_space(char letter)
  */
 static bool clean_address(const char* input, char* address, size_t size)
 {
-    while (is_space(*input))
+    while (isspace((unsigned char)*input))
     {
         input++;
     }
@@ -42,7 +37,8 @@ static bool clean_address(const char* input, char* address, size_t size)
         return false;
     }
 
-    while (length > 0 && (address[length - 1] == '/' || is_space(address[length - 1])))
+    while (length > 0 &&
+           (address[length - 1] == '/' || isspace((unsigned char)address[length - 1])))
     {
         length--;
         address[length] = '\0';

@@ -8,6 +8,7 @@
 #include <esp_mac.h>
 #include <mdns.h>
 
+#include "network.h"
 #include "settings.h"
 
 #define SETUP_NAME_SIZE 20
@@ -29,7 +30,7 @@ static bool is_hostname_valid(const char* hostname)
            hostname[0] != '-' && hostname[length - 1] != '-';
 }
 
-void network_names_start(void)
+void network_prepare(void)
 {
     // The last two bytes of the address are different for every stick.
     uint8_t mac[6];
@@ -42,12 +43,12 @@ void network_names_start(void)
     }
 }
 
-const char* network_names_get_hostname(void)
+const char* network_get_hostname(void)
 {
     return s_hostname;
 }
 
-const char* network_names_save_hostname(const char* hostname)
+const char* network_set_hostname(const char* hostname)
 {
     bool is_reset = hostname[0] == '\0';
     if (!is_reset && !is_hostname_valid(hostname))
@@ -58,7 +59,7 @@ const char* network_names_save_hostname(const char* hostname)
     return settings_save(SETTINGS_KEY_HOSTNAME, hostname) ? NULL : "The stick can't save this.";
 }
 
-const char* network_names_get_setup_name(void)
+const char* network_get_setup_name(void)
 {
     return s_setup_name;
 }

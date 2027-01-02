@@ -13,7 +13,6 @@
 
 #include "network.h"
 #include "network_internal.h"
-#include "network_names.h"
 #include "settings.h"
 
 #define NO_ERROR 0
@@ -31,7 +30,7 @@ static void handle_started(void* argument, esp_event_base_t base, int32_t id, vo
 {
     if (s_is_saved)
     {
-        network_wifi_connect();
+        esp_wifi_connect();
     }
 }
 
@@ -88,7 +87,7 @@ static void handle_disconnected(void* argument, esp_event_base_t base, int32_t i
     bool is_setup_open = network_get_state() == NETWORK_STATE_SETUP;
     if (s_is_saved && !s_is_paused && !is_setup_open)
     {
-        network_wifi_connect();
+        esp_wifi_connect();
     }
 }
 
@@ -98,7 +97,7 @@ static void handle_got_ip(void* argument, esp_event_base_t base, int32_t id, voi
     ESP_LOGI(
         TAG,
         "online, http://%s.local or http://" IPSTR ", %d dBm",
-        network_names_get_hostname(),
+        network_get_hostname(),
         IP2STR(&event->ip_info.ip),
         network_wifi_get_signal_dbm()
     );
@@ -146,7 +145,7 @@ static void load_saved_network(void)
 void network_wifi_start(void)
 {
     s_interface = esp_netif_create_default_wifi_sta();
-    esp_netif_set_hostname(s_interface, network_names_get_hostname());
+    esp_netif_set_hostname(s_interface, network_get_hostname());
 
     wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&config));
@@ -170,11 +169,6 @@ bool network_wifi_is_saved(void)
     return s_is_saved;
 }
 
-void network_wifi_connect(void)
-{
-    esp_wifi_connect();
-}
-
 void network_wifi_pause(void)
 {
     s_is_paused = true;
@@ -195,7 +189,7 @@ void network_wifi_limit_power(void)
     esp_wifi_set_max_tx_power(CONFIG_NETSTICK_WIFI_POWER);
 }
 
-network_problem_t network_wifi_get_problem(void)
+network_problem_t network_get_problem(void)
 {
     switch (s_last_error)
     {
@@ -220,9 +214,9 @@ network_problem_t network_wifi_get_problem(void)
     }
 }
 
-const char* network_wifi_get_error(void)
+const char* network_get_error(void)
 {
-    switch (network_wifi_get_problem())
+    switch (network_get_problem())
     {
         case NETWORK_PROBLEM_NONE:
             return NULL;

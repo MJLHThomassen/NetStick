@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.19.3
+
+- The code is shorter and easier to read. Nothing changes in how the stick works
+
 ## 0.19.2
 
 - The Wi-Fi radio of the stick stays on all the time. This should help if the stick often loses the Wi-Fi

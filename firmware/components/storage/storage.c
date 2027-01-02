@@ -67,16 +67,6 @@ static storage_fat_result_t mount_flash(void)
     return result;
 }
 
-static void lock_files(void)
-{
-    xSemaphoreTake(s_files_lock, portMAX_DELAY);
-}
-
-static void unlock_files(void)
-{
-    xSemaphoreGive(s_files_lock);
-}
-
 static bool open_files(void)
 {
     if (!drive_open())
@@ -151,13 +141,13 @@ bool storage_take(void)
         return false;
     }
 
-    lock_files();
+    xSemaphoreTake(s_files_lock, portMAX_DELAY);
     drive_set_owner(DRIVE_USER_STICK);
 
     if (storage_fat_mount() != STORAGE_FAT_OK)
     {
         drive_set_owner(DRIVE_USER_MACHINE);
-        unlock_files();
+        xSemaphoreGive(s_files_lock);
         return false;
     }
 
@@ -186,7 +176,7 @@ void storage_give(bool changed)
         usb_drive_connect();
     }
 
-    unlock_files();
+    xSemaphoreGive(s_files_lock);
 }
 
 bool storage_borrow(void)
@@ -196,11 +186,11 @@ bool storage_borrow(void)
         return false;
     }
 
-    lock_files();
+    xSemaphoreTake(s_files_lock, portMAX_DELAY);
 
     if (storage_fat_mount() != STORAGE_FAT_OK)
     {
-        unlock_files();
+        xSemaphoreGive(s_files_lock);
         return false;
     }
 
@@ -210,7 +200,7 @@ bool storage_borrow(void)
 void storage_return(void)
 {
     storage_fat_unmount();
-    unlock_files();
+    xSemaphoreGive(s_files_lock);
 }
 
 void storage_restart_when_safe(void)

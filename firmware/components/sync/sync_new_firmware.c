@@ -31,16 +31,6 @@ static bool s_is_install_needed;
 static int64_t s_checked_at_us;
 static int s_next_check_s;
 
-static void lock(void)
-{
-    xSemaphoreTake(s_lock, portMAX_DELAY);
-}
-
-static void unlock(void)
-{
-    xSemaphoreGive(s_lock);
-}
-
 static bool was_checked_in_last(int seconds)
 {
     return s_checked_at_us > 0 && esp_timer_get_time() - s_checked_at_us < seconds * US_PER_SECOND;
@@ -55,7 +45,7 @@ static void save_release(const sync_release_t* release)
 {
     const char* version = release->image.version;
 
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     if (strcmp(version, s_firmware.version) != 0)
     {
         s_firmware.error[0] = '\0'; // it was about another version
@@ -63,7 +53,7 @@ static void save_release(const sync_release_t* release)
     strlcpy(s_firmware.version, version, sizeof(s_firmware.version));
     free(s_release.news);
     s_release = *release;
-    unlock();
+    xSemaphoreGive(s_lock);
 
     if (version[0] != '\0')
     {
@@ -87,21 +77,21 @@ static void check(void)
         firmware_update_confirm(); // this firmware can get other firmware, so it can be fixed
     }
 
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     s_is_check_needed = false;
     s_checked_at_us = esp_timer_get_time();
     s_next_check_s = ok ? CHECK_EVERY_S : TRY_AGAIN_S;
-    unlock();
+    xSemaphoreGive(s_lock);
 }
 
 static void install(const firmware_update_image_t* image)
 {
     const char* problem = sync_firmware_download(image, "");
 
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     s_firmware.is_starting = false;
     strlcpy(s_firmware.error, problem != NULL ? problem : "", sizeof(s_firmware.error));
-    unlock();
+    xSemaphoreGive(s_lock);
 }
 
 void sync_new_firmware_prepare(void)
@@ -112,12 +102,12 @@ void sync_new_firmware_prepare(void)
 
 void sync_new_firmware_run(void)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     bool is_install_needed = s_is_install_needed;
     bool is_check_needed = s_is_check_needed || !was_checked_in_last(s_next_check_s);
     firmware_update_image_t image = s_release.image;
     s_is_install_needed = false;
-    unlock();
+    xSemaphoreGive(s_lock);
 
     if (is_install_needed)
     {
@@ -131,34 +121,34 @@ void sync_new_firmware_run(void)
 
 void sync_new_firmware_set_error(const char* message)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     strlcpy(s_firmware.error, message, sizeof(s_firmware.error));
-    unlock();
+    xSemaphoreGive(s_lock);
 }
 
 // ---- Functions for other components
 
 void sync_new_firmware_get(sync_new_firmware_t* firmware)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     *firmware = s_firmware;
-    unlock();
+    xSemaphoreGive(s_lock);
 }
 
 char* sync_new_firmware_copy_news(void)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     char* copy = s_release.news != NULL ? strdup(s_release.news) : NULL;
-    unlock();
+    xSemaphoreGive(s_lock);
     return copy;
 }
 
 void sync_new_firmware_check(void)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     bool is_needed = !was_checked_in_last(MIN_PAUSE_S);
     s_is_check_needed = s_is_check_needed || is_needed;
-    unlock();
+    xSemaphoreGive(s_lock);
 
     if (is_needed)
     {
@@ -168,7 +158,7 @@ void sync_new_firmware_check(void)
 
 bool sync_new_firmware_install(const char* version)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     bool ok = version[0] != '\0' && strcmp(version, s_firmware.version) == 0;
     if (ok)
     {
@@ -176,7 +166,7 @@ bool sync_new_firmware_install(const char* version)
         s_firmware.is_starting = true;
         s_firmware.error[0] = '\0';
     }
-    unlock();
+    xSemaphoreGive(s_lock);
 
     if (ok)
     {

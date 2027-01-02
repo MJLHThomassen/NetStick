@@ -158,11 +158,6 @@ static bool send_body(const server_client_request_t* request)
     return true;
 }
 
-static bool should_stop(const server_client_request_t* request)
-{
-    return request->should_stop != NULL && request->should_stop();
-}
-
 /**
  * @brief Wait until the answer starts, in small steps. Stops if the request should stop.
  */
@@ -174,7 +169,7 @@ static bool wait_in_steps(const server_client_request_t* request)
 
     esp_http_client_set_timeout_ms(s_client, WAIT_STEP_MS);
     while (result == -ESP_ERR_HTTP_EAGAIN && esp_timer_get_time() < give_up_at_us &&
-           !should_stop(request))
+           (request->should_stop == NULL || !request->should_stop()))
     {
         result = esp_http_client_fetch_headers(s_client);
     }

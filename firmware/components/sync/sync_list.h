@@ -83,7 +83,7 @@ void sync_list_free(sync_list_t* list);
  *
  * @return The file, or NULL if it is not in the list
  */
-const sync_list_item_t* sync_list_find(const sync_list_t* list, uint64_t path_hash);
+sync_list_item_t* sync_list_find(const sync_list_t* list, uint64_t path_hash);
 
 /**
  * @brief Read the path of a file from the drive, because the memory only has its hash.
