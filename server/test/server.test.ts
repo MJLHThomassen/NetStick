@@ -693,6 +693,9 @@ test("show the progress of a sync", async () => {
   assert.equal(await progress(), null);
   const [, a, b] = (await (await device("manifest")).text()).trim().split("\n").map((line) => JSON.parse(line));
 
+  const { updatedAt } = (await s.call("GET", "/api/library")).json.files.find((file: { name: string }) => file.name === "a.pes");
+  assert.equal(a.changed, Math.floor(updatedAt / 1000));
+
   assert.equal((await device("progress", { files: 2, bytes: 1500, totalBytes: 5000, freeBytes: 5000 })).status, 204);
   assert.deepEqual(await progress(), { files: 2, bytes: 1500, filesDone: 0, bytesDone: 0, path: null });
   await (await device(`files/${a.sha256}`)).text();
@@ -1184,6 +1187,9 @@ test("use the page of a mock stick", async () => {
   assert.equal((await page.call("GET", `/api/file?path=${encodeURIComponent("../state.json")}`)).status, 400);
   assert.equal((await page.call("POST", "/api/delete", { path: "Flowers" })).status, 409, "this comes from the server");
   assert.equal((await page.call("POST", "/api/move", { from: "Own/tulip.pes", to: "tulip.pes" })).status, 200);
+  const rose = (await page.call("GET", "/api/files")).data.toString().split("\n").find((line) => line.includes("rose.pes"))!;
+  const { updatedAt } = (await s.call("GET", "/api/library")).json.files[0];
+  assert.equal(JSON.parse(rose).changed, Math.floor(updatedAt / 1000), "a synced file has the date of the server");
   const lines = (await page.call("GET", "/api/files")).data.toString().trim().split("\n").map((line) => JSON.parse(line));
   assert.deepEqual(lines.map(({ path, own }) => [path, own]), [["Flowers", undefined], ["Flowers/rose.pes", false], ["Own", undefined], ["tulip.pes", true], [undefined, undefined]]);
 

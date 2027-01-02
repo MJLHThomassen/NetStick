@@ -6,7 +6,7 @@ import { placeOnStick } from "../../../src/selection.ts";
 import type { Place } from "../../../src/tree.ts";
 import { useMenu } from "../lib/menu.ts";
 import { usesStickMenu } from "../lib/stick-menu.ts";
-import { assign, sticks, tree } from "../store.ts";
+import { assign, sticks, toggleOnStick, tree } from "../store.ts";
 import SolidIcon from "./SolidIcon.vue";
 
 const props = defineProps<{ place: Place; name: string; /** Always use the menu. */ menu?: boolean }>();
@@ -16,8 +16,23 @@ const isOnAny = computed(() => buttons.value.some((button) => button.on));
 const area = useTemplateRef("area");
 const { isOpen, toggle, escape } = useMenu(area);
 
-function titleOf({ stick, on, through }: { stick: Stick; on: boolean; through: string | null }): string {
-  if (through) return on ? `On ${stick.name} through folder ${through}` : `Not on ${stick.name}, because folder ${through} is left out`;
+interface Button {
+  stick: Stick;
+  on: boolean;
+  through: string | null;
+}
+
+/** A folder follows the folder that it is in. A single file can always be changed. */
+const isLocked = ({ through }: Button) => through !== null && props.place.kind !== "file";
+
+function change({ stick, on }: Button) {
+  if (props.place.kind === "file") toggleOnStick(stick.id, props.place);
+  else void assign(stick, props.place, !on);
+}
+
+function titleOf(button: Button): string {
+  const { stick, on, through } = button;
+  if (through && isLocked(button)) return on ? `On ${stick.name} through folder ${through}` : `Not on ${stick.name}, because folder ${through} is left out`;
   return on ? `Take off ${stick.name}` : `Put on ${stick.name}`;
 }
 </script>
@@ -31,7 +46,7 @@ function titleOf({ stick, on, through }: { stick: Stick; on: boolean; through: s
     <div v-if="isOpen" class="menu" role="group" :aria-label="`Sticks for ${name}`" @keydown.esc.prevent="escape">
       <p class="small muted">Put on</p>
       <div class="places"><label v-for="button in buttons" :key="button.stick.id" class="item">
-        <input type="checkbox" :checked="button.on" :disabled="button.through !== null" @change="assign(button.stick, place, !button.on)">
+        <input type="checkbox" :checked="button.on" :disabled="isLocked(button)" @change="change(button)">
         <span>{{ button.stick.name }}<span v-if="button.through" class="small muted through">{{ button.on ? "Through" : "Left out with" }} folder {{ button.through }}</span></span>
       </label></div>
     </div>
@@ -39,7 +54,7 @@ function titleOf({ stick, on, through }: { stick: Stick; on: boolean; through: s
   <div v-else class="toggles" role="group" :aria-label="`Sticks for ${name}`">
     <button
       v-for="button in buttons" :key="button.stick.id" type="button" class="toggle" :aria-pressed="button.on"
-      :disabled="button.through !== null" :title="titleOf(button)" @click="assign(button.stick, place, !button.on)"
+      :disabled="isLocked(button)" :title="titleOf(button)" @click="change(button)"
     >{{ button.stick.name }}</button>
   </div>
 </template>

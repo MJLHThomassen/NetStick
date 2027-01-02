@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// The menu of the library on a phone: how it shows files, and the trash.
+// The menu of the library on a phone: how it shows and sorts files, and the trash.
 import { useTemplateRef } from "vue";
 import { LAYOUTS } from "../lib/layouts.ts";
 import { useMenu } from "../lib/menu.ts";
 import { type Layout, layout, library, setLayout } from "../store.ts";
 import LineIcon from "./LineIcon.vue";
+import SortChoices from "./SortChoices.vue";
 
 const area = useTemplateRef("area");
 const { isOpen, toggle, escape } = useMenu(area);
@@ -23,7 +24,8 @@ function choose(value: Layout) {
       <button v-for="{ value, icon, label } in LAYOUTS" :key="value" type="button" :aria-pressed="layout === value" @click="choose(value)">
         <LineIcon :name="icon" />{{ label }}<LineIcon v-if="layout === value" name="save" class="end" />
       </button>
-      <a class="item line" href="#trash"><LineIcon name="delete" />Trash<span v-if="library.trashCount" class="muted end">{{ library.trashCount }}</span></a>
+      <div class="part"><SortChoices /></div>
+      <a class="item part" href="#trash"><LineIcon name="delete" />Trash<span v-if="library.trashCount" class="muted end">{{ library.trashCount }}</span></a>
     </div>
   </div>
 </template>
@@ -35,5 +37,5 @@ function choose(value: Layout) {
 .tools.library-menu { position: static; }
 .library-menu .menu { right: 0; }
 .library-menu .end { margin-left: auto; }
-.library-menu .line { margin-top: var(--space-2); border-top: 1px solid var(--border); }
+.library-menu .part { margin-top: var(--space-2); border-top: 1px solid var(--border); }
 </style>
