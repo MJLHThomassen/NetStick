@@ -70,6 +70,19 @@ export const saveScreen = (screen) => post("/api/screen", screen);
 /** @returns The pixels of a page of the screen, with 2 bytes for every pixel */
 export const getScreenPicture = async (name, isUpright) =>
   (await send(`/api/screen/picture?page=${name}&upright=${isUpright ? 1 : 0}`)).arrayBuffer();
+
+/**
+ * Get new lines of the log as soon as they are there.
+ * @param after The number of the newest line that the page has
+ * @param onLine Called for every new line
+ * @returns The websocket
+ */
+export function openLogs(after, onLine) {
+  const socket = new WebSocket(`ws://${location.host}/api/logs/live`);
+  socket.onopen = () => socket.send(JSON.stringify({ key, after })); // a websocket can't have our key in a header
+  socket.onmessage = (event) => onLine(JSON.parse(event.data));
+  return socket;
+}
 export const syncNow = () => post("/api/sync");
 export const sendToServer = (path, replace) => post("/api/send", { path, replace });
 export const checkFirmware = () => post("/api/firmware/check");

@@ -17,6 +17,7 @@
 #include "web_page_json.h"
 #include "web_page_list.h"
 #include "web_page_logs.h"
+#include "web_page_logs_live.h"
 #include "web_page_media.h"
 #include "web_page_pairing.h"
 #include "web_page_screen.h"
@@ -100,6 +101,10 @@ static const httpd_uri_t s_routes[] = {
     KEY_ROUTE("/api/firmware/update", HTTP_POST, web_page_firmware_handle_update),
     KEY_ROUTE("/api/logs", HTTP_GET, web_page_logs_handle_get),
     KEY_ROUTE("/api/logs/all", HTTP_GET, web_page_logs_handle_get_all),
+    {.uri = "/api/logs/live",
+     .method = HTTP_GET,
+     .handler = web_page_logs_live_handle_message, // checks the key in the first message
+     .is_websocket = true},
     KEY_ROUTE("/api/name", HTTP_POST, web_page_alone_handle_name),
     KEY_ROUTE("/api/disconnect", HTTP_POST, web_page_alone_handle_disconnect),
     KEY_ROUTE("/api/hostname", HTTP_POST, web_page_hostname_handle_post),

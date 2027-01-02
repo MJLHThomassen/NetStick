@@ -8,6 +8,7 @@ import type { SimStick } from "../sim-stick.ts";
 import type { Assets } from "./assets.ts";
 import { openInBrowser } from "./browser.ts";
 import { Drive, PageError } from "./drive.ts";
+import { startLiveLogs } from "./live-logs.ts";
 import { MockScreen, type ScreenState } from "./screen.ts";
 
 const FIRST_PORT = 8090;
@@ -68,6 +69,7 @@ export class StickPage {
     this.#stick = stick;
     this.#assets = assets;
     this.#drive = new Drive(stick);
+    startLiveLogs(this.#server, stick);
     this.#screen = this.#makeScreen();
   }
 
