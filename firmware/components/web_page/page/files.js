@@ -7,6 +7,7 @@ import { makeFirmwareBanner } from "./firmware.js";
 import { icon } from "./icons.js";
 import { download, showDetails, thumbnail } from "./preview.js";
 import { addSends, getSendQuestion, getSendText, onSend } from "./sends.js";
+import { getSortText, makeSortButtons, sortItems } from "./sort.js";
 import { buildTree, countFiles, folderOf, freePath, isInside, isTaken, join, nameOf, nameProblem } from "./tree.js";
 
 const FILTERS = ["All files", "Synced with server", "Only on this stick"];
@@ -33,6 +34,7 @@ const top = h("div", { class: "stack" }, messages, tiles);
 const list = h("div", { class: "card list" });
 const aside = h("aside", { class: "card", "aria-label": "Preview" });
 const tools = h("div", { class: "row tools" });
+const sortButtons = makeSortButtons(() => drawFiles());
 const filters = h("div", { class: "row", role: "group", "aria-label": "Show" });
 const page = [top, h("div", { class: "columns" }, h("section", { class: "stack files", "aria-label": "Files" }, tools, filters, list), aside)];
 
@@ -281,7 +283,7 @@ function fileRow(file, depth) {
   const changeable = canChangeFile(file);
   const isRenaming = editing === file.path && place === "list";
   const note = isWaiting || sendText ? h("span", { class: "small waiting" }, `${formatSize(file.size)} · ${sendText || "Not saved yet"}`)
-    : h("span", { class: file.own ? "small mine" : "small" }, isAlone(status) ? formatSize(file.size) : `${formatSize(file.size)} · ${file.own ? "Only on this stick" : "Synced with server"}`);
+    : h("span", { class: file.own ? "small mine" : "small" }, isAlone(status) ? getSortText(file) : `${getSortText(file)} · ${file.own ? "Only on this stick" : "Synced with server"}`);
   const row = h("div", { class: isOpen ? "selected" : "" }, h("div", { class: "item" }, isRenaming ? renameForm(file.path) : [
     h("button", { type: "button", class: "open", "aria-expanded": String(isOpen) }, isWaiting ? h("span", { class: "thumb" }, icon("upload")) : thumbnail(file), h("span", {}, h("span", { title: file.name }, file.name), note)),
     !isWaiting && makeFileButtons(file, changeable && !phone.matches, "list"),
@@ -334,7 +336,7 @@ function makeRows(folder, depth) {
   const isSearching = search.trim() !== "";
   const narrow = filter !== FILTERS[0] || isSearching;
   const rows = [];
-  for (const inner of folder.folders) {
+  for (const inner of sortItems(folder.folders)) {
     const amount = narrow ? countMatches(inner) : countFiles(inner);
     if (narrow && !amount) continue;
     // A search opens the folders, to show what it found.
@@ -342,7 +344,7 @@ function makeRows(folder, depth) {
     rows.push(folderRow(inner, depth, isOpen, amount));
     if (isOpen) rows.push(...makeRows(inner, depth + 1));
   }
-  return [...rows, ...folder.files.filter(matches).map((file) => fileRow(file, depth))];
+  return [...rows, ...sortItems(folder.files).filter(matches).map((file) => fileRow(file, depth))];
 }
 
 const countMatches = (folder) => folder.files.filter(matches).length + folder.folders.reduce((sum, inner) => sum + countMatches(inner), 0);
@@ -368,7 +370,7 @@ function drawFiles() {
 
 function drawTools() {
   const input = h("input", { type: "search", "aria-label": "Search files", placeholder: "Search files", value: search, oninput: () => { search = input.value; closedFolders.clear(); drawFiles(); } });
-  tools.replaceChildren(input, ...(entries && canChange() ? [h("button", { type: "button", onclick: addFolder }, "New folder"), uploadButton("Upload files", "", "main")] : []));
+  tools.replaceChildren(input, sortButtons, ...(entries && canChange() ? [h("button", { type: "button", onclick: addFolder }, "New folder"), uploadButton("Upload files", "", "main")] : []));
   filters.hidden = isAlone(status);
   filters.replaceChildren(...FILTERS.map((name) => h("button", { type: "button", class: "filter", "aria-pressed": String(filter === name), onclick: () => { filter = name; drawAll(); } }, name)));
 }

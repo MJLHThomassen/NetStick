@@ -11,6 +11,7 @@
 #define PROTOCOL_VERSION     1
 #define DEFAULT_POLL_SECONDS 30
 #define MAX_MANIFEST_SIZE    (8 * 1024 * 1024)
+#define MAX_CHANGED          4354819199.0 // the end of 2107, the last date that FAT can save
 
 // ---- Read lines
 
@@ -53,6 +54,19 @@ static bool read_header(const cJSON* json, sync_manifest_header_t* header)
     return copy_text(json, "revision", header->revision, sizeof(header->revision));
 }
 
+/**
+ * @brief Read when a file changed.
+ *
+ * @return Seconds since 1970, or 0 if it is not known
+ */
+static int64_t read_changed(const cJSON* json)
+{
+    const cJSON* changed = cJSON_GetObjectItem(json, "changed");
+    bool is_valid =
+        cJSON_IsNumber(changed) && changed->valuedouble > 0 && changed->valuedouble <= MAX_CHANGED;
+    return is_valid ? (int64_t)changed->valuedouble : 0;
+}
+
 static bool read_file(const cJSON* json, sync_file_t* file)
 {
     const cJSON* size = cJSON_GetObjectItem(json, "size");
@@ -61,6 +75,7 @@ static bool read_file(const cJSON* json, sync_file_t* file)
         return false;
     }
     file->size = (uint32_t)size->valuedouble;
+    file->changed = read_changed(json);
 
     if (!copy_text(json, "path", file->path, sizeof(file->path)) ||
         !copy_text(json, "sha256", file->sha, sizeof(file->sha)))

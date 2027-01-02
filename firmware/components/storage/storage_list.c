@@ -4,13 +4,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 
 #include <ff.h>
 
 #include "storage_fat.h"
 
-#define MAX_PATH_SIZE 512
-#define MAX_DEPTH     16 // folders inside folders
+#define MAX_PATH_SIZE  512
+#define MAX_DEPTH      16   // folders inside folders
+#define FAT_FIRST_YEAR 1980 // FAT counts the years from here
 
 /**
  * @brief Everything that is needed while the folders are read.
@@ -129,4 +131,26 @@ bool storage_list_run(const char* folder, storage_list_callback_t callback, void
 
     free(state);
     return ok;
+}
+
+int64_t storage_list_get_time(uint32_t changed)
+{
+    // FAT puts the date in the high 16 bits, and the time in the low ones.
+    struct tm parts = {
+        .tm_year = (int)(changed >> 25) + FAT_FIRST_YEAR - 1900, // tm_year counts from 1900
+        .tm_mon = (int)((changed >> 21) & 0x0F) - 1,             // tm_mon starts at 0
+        .tm_mday = (int)((changed >> 16) & 0x1F),
+        .tm_hour = (int)((changed >> 11) & 0x1F),
+        .tm_min = (int)((changed >> 5) & 0x3F),
+        .tm_sec = (int)(changed & 0x1F) * 2, // FAT counts in steps of 2 seconds
+    };
+
+    bool has_month = parts.tm_mon >= 0 && parts.tm_mon < 12;
+    if (parts.tm_year <= FAT_FIRST_YEAR - 1900 || !has_month || parts.tm_mday == 0)
+    {
+        return 0;
+    }
+
+    // The stick has no time zone, so mktime() uses GMT.
+    return (int64_t)mktime(&parts);
 }

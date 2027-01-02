@@ -86,6 +86,13 @@ static cJSON* make_entry_json(const list_writer_t* writer, const storage_list_en
     cJSON_AddNumberToObject(json, "size", entry->size);
     cJSON_AddNumberToObject(json, "version", entry->changed ^ server_version ^ drive_version);
     cJSON_AddBoolToObject(json, "own", !is_from_server);
+
+    int64_t changed = storage_list_get_time(entry->changed);
+    if (changed != 0)
+    {
+        cJSON_AddNumberToObject(json, "changed", (double)changed);
+    }
+
     return json;
 }
 

@@ -21,6 +21,7 @@ typedef struct sync_file_s
     char path[SYNC_PATH_SIZE];
     char sha[SYNC_FILE_SHA_LENGTH + 1];
     uint32_t size;
+    int64_t changed; // when it changed on the server, in seconds since 1970. 0 if not known.
 } sync_file_t;
 
 /**

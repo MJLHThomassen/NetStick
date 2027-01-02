@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utime.h>
 
 #include <esp_log.h>
 
@@ -113,12 +114,34 @@ static void make_folders(const char* full_path)
 }
 
 /**
+ * @brief Give the downloaded file the date it has on the server.
+ */
+static void set_download_date(const sync_file_t* file)
+{
+    if (file->changed == 0)
+    {
+        return;
+    }
+
+    const struct utimbuf times = {
+        .actime = (time_t)file->changed,
+        .modtime = (time_t)file->changed,
+    };
+    if (utime(SYNC_PATH_DOWNLOAD, &times) != 0)
+    {
+        // The file is fine without it, it only has the date of today.
+        ESP_LOGW(TAG, "can't set the date of %s: %s", file->path, strerror(errno));
+    }
+}
+
+/**
  * @brief Give the downloaded file its real name.
  */
 static file_result_t move_download(
     const sync_file_t* file, const char* full_path, sync_error_t* error
 )
 {
+    set_download_date(file);
     make_folders(full_path);
 
     if (!sync_remove_path(full_path))

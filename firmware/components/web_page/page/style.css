@@ -118,6 +118,11 @@ label.upload input { position: absolute; inset: 0; height: 100%; opacity: 0; cur
 /* Files */
 .columns { display: grid; grid-template-columns: 1.35fr 1fr; align-items: start; gap: 16px; }
 .tools input { flex: 1 1 160px; width: 0; }
+.sort { position: relative; display: flex; flex: none; }
+.sort > button { padding: 6px 10px 6px 14px; font-weight: 400; background: var(--surface); border: 1px solid var(--control); }
+.sort > .icon { width: 44px; margin-left: -1px; padding: 0; }
+.sort [aria-pressed=true] { font-weight: 600; background: var(--soft); }
+.sort .menu span { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--accent); }
 .filter { min-height: 36px; padding: 4px 14px; font-weight: 400; font-size: 14px; color: var(--muted); }
 .filter[aria-pressed=true] { font-weight: 600; color: var(--accent); background: var(--accent-tint); border-color: var(--accent); }
 .filter[aria-pressed=true]::before { content: "\2713"; }
@@ -249,7 +254,7 @@ aside .menu { top: auto; bottom: 100%; }
   .columns, .settings, .screen-columns { grid-template-columns: 1fr; }
   .screen-preview { order: -1; }
   .stick-room { min-height: 0; }
-  .tools input[type=search] { flex-basis: 100%; }
+  .tools input[type=search] { flex-basis: calc(100% - 160px); }
   .tools > button, .tools > label { flex: 1; }
   .filter { flex: 1 0 auto; min-height: 44px; padding: 4px 8px; }
   .list > div { padding: 6px 8px 6px calc(8px + var(--depth, 0) * 14px); }
