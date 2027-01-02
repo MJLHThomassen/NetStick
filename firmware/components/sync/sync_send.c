@@ -23,16 +23,6 @@ static sync_send_info_t s_info;
 static bool s_can_replace;
 static int s_try_count;
 
-static void lock(void)
-{
-    xSemaphoreTake(s_lock, portMAX_DELAY);
-}
-
-static void unlock(void)
-{
-    xSemaphoreGive(s_lock);
-}
-
 /**
  * @brief Write a path so that it can be a part of an address. "a b" becomes "a%20b".
  */
@@ -57,10 +47,10 @@ static void make_url(const char* path, bool can_replace, char* url)
 
 static void set_progress(uint32_t sent_bytes, uint32_t total_bytes)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     s_info.sent_bytes = sent_bytes;
     s_info.total_bytes = total_bytes;
-    unlock();
+    xSemaphoreGive(s_lock);
 }
 
 static void set_failed(const char* message, bool exists)
@@ -75,7 +65,7 @@ static void set_failed(const char* message, bool exists)
  */
 static void handle_result(sync_upload_result_t result, const char* message)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
 
     s_state = SYNC_SEND_STATE_WAITING;
     s_try_count += result == SYNC_UPLOAD_LOST ? 1 : 0;
@@ -89,7 +79,7 @@ static void handle_result(sync_upload_result_t result, const char* message)
         set_failed(message, result == SYNC_UPLOAD_EXISTS);
     }
 
-    unlock();
+    xSemaphoreGive(s_lock);
 }
 
 void sync_send_prepare(void)
@@ -100,7 +90,7 @@ void sync_send_prepare(void)
 
 bool sync_send_start(const char* path, bool can_replace)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     bool is_busy = s_state == SYNC_SEND_STATE_WAITING || s_state == SYNC_SEND_STATE_SENDING;
     bool ok = !is_busy && strlen(path) < sizeof(s_info.path);
 
@@ -112,7 +102,7 @@ bool sync_send_start(const char* path, bool can_replace)
         s_try_count = 0;
         s_state = SYNC_SEND_STATE_WAITING;
     }
-    unlock();
+    xSemaphoreGive(s_lock);
 
     if (ok)
     {
@@ -123,29 +113,29 @@ bool sync_send_start(const char* path, bool can_replace)
 
 sync_send_state_t sync_send_get(sync_send_info_t* info)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     *info = s_info;
     sync_send_state_t state = s_state;
-    unlock();
+    xSemaphoreGive(s_lock);
     return state;
 }
 
 bool sync_send_is_waiting(void)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     bool is_waiting = s_state == SYNC_SEND_STATE_WAITING;
-    unlock();
+    xSemaphoreGive(s_lock);
     return is_waiting;
 }
 
 void sync_send_give_up(const char* message)
 {
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     if (s_state == SYNC_SEND_STATE_WAITING)
     {
         set_failed(message, false);
     }
-    unlock();
+    xSemaphoreGive(s_lock);
 }
 
 bool sync_send_run(void)
@@ -158,11 +148,11 @@ bool sync_send_run(void)
     char path[SYNC_OWN_CHANGE_PATH_SIZE];
     char url[URL_SIZE];
 
-    lock();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     s_state = SYNC_SEND_STATE_SENDING;
     strlcpy(path, s_info.path, sizeof(path));
     make_url(path, s_can_replace, url);
-    unlock();
+    xSemaphoreGive(s_lock);
 
     char message[SYNC_MESSAGE_SIZE];
     sync_upload_result_t result = sync_upload_run(path, url, set_progress, message);

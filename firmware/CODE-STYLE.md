@@ -20,6 +20,7 @@ components/storage/
 
 - Every file does one thing. If you need "and" to say what a file does, split it.
 - Try to keep a file under 300 lines and a function under 40 lines.
+- Don't write a function that only calls one other function. Call that function directly. It is fine if the new function makes a difficult call easy, like `format_ip(ip)` around `snprintf()`, or if a library asks for the function.
 - File names start with the name of the component.
 
 ## Names

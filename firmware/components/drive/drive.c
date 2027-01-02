@@ -15,16 +15,6 @@ static bool s_is_sd_card;
 static uint32_t s_sector_count;
 static uint32_t s_sector_size;
 
-static void lock_drive(void)
-{
-    xSemaphoreTake(s_lock, portMAX_DELAY);
-}
-
-static void unlock_drive(void)
-{
-    xSemaphoreGive(s_lock);
-}
-
 static bool open_sd_card(void)
 {
 #if CONFIG_NETSTICK_SD
@@ -104,9 +94,9 @@ uint32_t drive_get_sector_size(void)
 
 void drive_set_owner(drive_user_t owner)
 {
-    lock_drive();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     s_owner = owner;
-    unlock_drive();
+    xSemaphoreGive(s_lock);
 }
 
 drive_user_t drive_get_owner(void)
@@ -116,20 +106,20 @@ drive_user_t drive_get_owner(void)
 
 bool drive_read(drive_user_t user, uint32_t first_sector, uint32_t count, void* data)
 {
-    lock_drive();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     bool allowed = user == DRIVE_USER_STICK || user == s_owner;
     bool ok = allowed && read_sectors(first_sector, count, data);
-    unlock_drive();
+    xSemaphoreGive(s_lock);
 
     return ok;
 }
 
 bool drive_write(drive_user_t user, uint32_t first_sector, uint32_t count, const void* data)
 {
-    lock_drive();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     bool allowed = user == s_owner;
     bool ok = allowed && write_sectors(first_sector, count, data);
-    unlock_drive();
+    xSemaphoreGive(s_lock);
 
     return ok;
 }
@@ -141,9 +131,9 @@ bool drive_flush(void)
         return true; // the SD card has no data in memory
     }
 
-    lock_drive();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     bool ok = drive_flash_flush();
-    unlock_drive();
+    xSemaphoreGive(s_lock);
 
     return ok;
 }

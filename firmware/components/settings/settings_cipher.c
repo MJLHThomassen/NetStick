@@ -52,14 +52,6 @@ static bool load_key(esp_efuse_block_t block)
 }
 
 /**
- * @brief Find the eFuse block with the secret number.
- */
-static bool find_secret(esp_efuse_block_t* block)
-{
-    return esp_efuse_find_purpose(ESP_EFUSE_KEY_PURPOSE_HMAC_UP, block);
-}
-
-/**
  * @brief Write a new secret number in an eFuse block.
  *
  * This only happens if the chip has no secret number yet, so normally it uses one block forever.
@@ -100,7 +92,7 @@ static bool write_secret(void)
 void settings_cipher_start(void)
 {
     esp_efuse_block_t block;
-    s_is_ready = find_secret(&block) && load_key(block);
+    s_is_ready = esp_efuse_find_purpose(ESP_EFUSE_KEY_PURPOSE_HMAC_UP, &block) && load_key(block);
 }
 
 bool settings_cipher_make_key(void)
@@ -114,7 +106,7 @@ bool settings_cipher_make_key(void)
     s_is_tried = true;
 
     esp_efuse_block_t block;
-    if (find_secret(&block) || write_secret())
+    if (esp_efuse_find_purpose(ESP_EFUSE_KEY_PURPOSE_HMAC_UP, &block) || write_secret())
     {
         settings_cipher_start();
     }

@@ -12,12 +12,28 @@
 
 static bool s_is_needed;
 
-/**
- * @brief Send a report.
- *
- * @param[in] problem A message for the user, or NULL if everything is up to date
- */
-static bool send_report(const char* problem)
+void sync_report_request(void)
+{
+    s_is_needed = true;
+}
+
+void sync_report_send_if_needed(void)
+{
+    if (s_is_needed && sync_report_send(NULL))
+    {
+        s_is_needed = false;
+    }
+}
+
+void sync_report_update_space(void)
+{
+    // storage_files.c remembers the result, for storage_files_get_known_space().
+    uint64_t total_bytes;
+    uint64_t free_bytes;
+    storage_files_get_space(&total_bytes, &free_bytes);
+}
+
+bool sync_report_send(const char* problem)
 {
     cJSON* json = cJSON_CreateObject();
 
@@ -54,30 +70,4 @@ static bool send_report(const char* problem)
     int status = server_client_send(&request);
     cJSON_free(text);
     return status == SERVER_CLIENT_NO_CONTENT;
-}
-
-void sync_report_request(void)
-{
-    s_is_needed = true;
-}
-
-void sync_report_send_if_needed(void)
-{
-    if (s_is_needed && send_report(NULL))
-    {
-        s_is_needed = false;
-    }
-}
-
-bool sync_report_send_problem(const char* message)
-{
-    return send_report(message);
-}
-
-void sync_report_update_space(void)
-{
-    // storage_files.c remembers the result, for storage_files_get_known_space().
-    uint64_t total_bytes;
-    uint64_t free_bytes;
-    storage_files_get_space(&total_bytes, &free_bytes);
 }

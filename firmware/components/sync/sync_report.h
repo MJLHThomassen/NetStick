@@ -16,13 +16,13 @@ void sync_report_request(void);
 void sync_report_send_if_needed(void);
 
 /**
- * @brief Tell the server about a problem.
+ * @brief Tell the server how the stick is doing.
  *
- * @param[in] message The message for the user
+ * @param[in] problem A message for the user, or NULL if everything is up to date
  *
  * @return true if the server got it
  */
-bool sync_report_send_problem(const char* message);
+bool sync_report_send(const char* problem);
 
 /**
  * @brief Read the size of the drive and the free space, for the next report.

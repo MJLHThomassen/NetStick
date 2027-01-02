@@ -5,19 +5,6 @@
 
 #define ROOM_STEP 128 // how many items to add when the memory is full
 
-static sync_list_item_t* find_item(const sync_list_t* list, uint64_t path_hash)
-{
-    for (size_t i = 0; i < list->count; i++)
-    {
-        if (list->items[i].path_hash == path_hash)
-        {
-            return &list->items[i];
-        }
-    }
-
-    return NULL;
-}
-
 /**
  * @brief Make room for one more item.
  */
@@ -45,7 +32,7 @@ static bool make_room(sync_list_t* list)
  */
 static bool put_item(sync_list_t* list, const sync_list_item_t* item)
 {
-    sync_list_item_t* old_item = find_item(list, item->path_hash);
+    sync_list_item_t* old_item = sync_list_find(list, item->path_hash);
     if (old_item != NULL)
     {
         *old_item = *item;
@@ -64,7 +51,7 @@ static bool put_item(sync_list_t* list, const sync_list_item_t* item)
 
 static void remove_item(sync_list_t* list, uint64_t path_hash)
 {
-    sync_list_item_t* item = find_item(list, path_hash);
+    sync_list_item_t* item = sync_list_find(list, path_hash);
 
     if (item != NULL)
     {
@@ -155,11 +142,6 @@ void sync_list_free(sync_list_t* list)
     memset(list, 0, sizeof(*list));
 }
 
-const sync_list_item_t* sync_list_find(const sync_list_t* list, uint64_t path_hash)
-{
-    return find_item(list, path_hash);
-}
-
 bool sync_list_read_path(const sync_list_item_t* item, char* path)
 {
     FILE* file = fopen(SYNC_PATH_LIST, "rb");
@@ -181,4 +163,17 @@ bool sync_list_read_path(const sync_list_item_t* item, char* path)
 
     strlcpy(path, path_in_line, SYNC_PATH_SIZE);
     return true;
+}
+
+sync_list_item_t* sync_list_find(const sync_list_t* list, uint64_t path_hash)
+{
+    for (size_t i = 0; i < list->count; i++)
+    {
+        if (list->items[i].path_hash == path_hash)
+        {
+            return &list->items[i];
+        }
+    }
+
+    return NULL;
 }

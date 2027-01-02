@@ -7,8 +7,8 @@
 #include <esp_netif.h>
 #include <esp_wifi.h>
 
+#include "network.h"
 #include "network_dns.h"
-#include "network_names.h"
 #include "network_wifi.h"
 
 #define CHANNEL    1
@@ -16,14 +16,9 @@
 
 static const char* TAG = "network_setup_wifi";
 
-void network_setup_wifi_start(void)
-{
-    esp_netif_create_default_wifi_ap();
-}
-
 bool network_setup_wifi_open(void)
 {
-    const char* name = network_names_get_setup_name();
+    const char* name = network_get_setup_name();
 
     wifi_config_t config = {
         .ap = {

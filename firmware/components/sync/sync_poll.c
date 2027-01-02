@@ -146,7 +146,7 @@ static void handle_failure(const char* revision, const char* message, bool needs
 {
     sync_retry_add_failure(revision, needs_user);
     sync_state_set(SYNC_STATE_FAILED, "%s", message);
-    sync_report_send_problem(message);
+    sync_report_send(message);
 }
 
 /**
@@ -206,7 +206,7 @@ static void handle_changes(const char* revision)
     {
         if (!s_is_waiting_reported)
         {
-            s_is_waiting_reported = sync_report_send_problem(WAITING_MESSAGE);
+            s_is_waiting_reported = sync_report_send(WAITING_MESSAGE);
         }
         return;
     }

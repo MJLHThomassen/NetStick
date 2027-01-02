@@ -4,6 +4,7 @@
 
 #include <esp_event.h>
 #include <esp_netif.h>
+#include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
@@ -18,18 +19,13 @@ static volatile network_state_t s_state = NETWORK_STATE_CONNECTING;
 // Makes sure that two tasks don't change the state at the same time.
 static SemaphoreHandle_t s_lock;
 
-void network_prepare(void)
-{
-    network_names_start();
-}
-
 void network_start(void)
 {
     s_lock = xSemaphoreCreateMutex();
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
-    network_setup_wifi_start();
+    esp_netif_create_default_wifi_ap(); // for the setup network
     network_wifi_start();
 
     if (!network_wifi_is_saved())
@@ -80,31 +76,6 @@ void network_handle_disconnected(void)
 network_state_t network_get_state(void)
 {
     return s_state;
-}
-
-network_problem_t network_get_problem(void)
-{
-    return network_wifi_get_problem();
-}
-
-const char* network_get_error(void)
-{
-    return network_wifi_get_error();
-}
-
-const char* network_get_hostname(void)
-{
-    return network_names_get_hostname();
-}
-
-const char* network_set_hostname(const char* hostname)
-{
-    return network_names_save_hostname(hostname);
-}
-
-const char* network_get_setup_name(void)
-{
-    return network_names_get_setup_name();
 }
 
 bool network_has_phone(void)
