@@ -17,7 +17,7 @@ import { FirmwareUpdates } from "./firmware-updates.ts";
 import { Firmware } from "./firmware.ts";
 import { formatBytes } from "./format.ts";
 import { Library, type UploadLimits } from "./library.ts";
-import { Log, printTo, timeText } from "./log.ts";
+import { Log, type LogFilter, printTo, timeText } from "./log.ts";
 import { checkStickPath } from "./names.ts";
 import { checkStick } from "./pairing.ts";
 import { sendFile } from "./send-file.ts";
@@ -162,6 +162,21 @@ function ownFilesFrom(text: unknown): { files: OwnFile[]; more: number } {
   });
   if (end.files !== files.length) throw invalid;
   return { files, more: byteCount(end.more) ?? 0 };
+}
+
+/** Read the filter for the log from an address. */
+function logFilterFrom(query: Record<string, string>): LogFilter {
+  const number = (value: string | undefined, other: number) => (value ? idFrom(value) : other);
+  const levels = query.levels?.split(",") ?? ["info", "warning", "error"];
+  return {
+    levels: levels.filter((level) => level === "info" || level === "warning" || level === "error"),
+    from: number(query.from, 0),
+    to: number(query.to, Number.MAX_SAFE_INTEGER),
+    search: query.search ?? "",
+    sortBy: query.sort === "level" ? "level" : "time",
+    ascending: query.ascending === "1",
+    limit: Math.min(number(query.limit, 200), 10_000),
+  };
 }
 
 export async function buildApp(
@@ -453,14 +468,12 @@ export async function buildApp(
         trashId: library.deleteFile(idFrom(request.params.id)),
       }));
 
-      signedIn.get<{ Querystring: Record<string, string> }>("/api/logs", async ({ query }) =>
-        log.list({
-          after: query.after ? idFrom(query.after) : undefined,
-          before: query.before ? idFrom(query.before) : undefined,
-          onlyProblems: query.problems === "1",
-          search: query.search,
-        }),
-      );
+      signedIn.get<{ Querystring: Record<string, string> }>("/api/logs", async ({ query }) => {
+        const newestId = log.newestId();
+        // The dashboard asks this every few seconds, so keep the answer short if nothing changed.
+        if (query.seen && Number(query.seen) === newestId) return { newestId, lines: null, hasMore: false };
+        return { newestId, ...log.list(logFilterFrom(query)) };
+      });
       // The server can be in another time zone, and in Docker it usually is. So the browser sends its own.
       signedIn.get<{ Querystring: Record<string, string> }>("/api/logs/file", async ({ query }, reply) => {
         const zone = query.zone || undefined;

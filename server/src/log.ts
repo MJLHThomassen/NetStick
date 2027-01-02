@@ -4,16 +4,19 @@ import type { LogLevel, LogLine, LogPart } from "./types.ts";
 
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_LINES = 10_000;
-const PAGE_SIZE = 200;
 
-interface Filter {
-  /** Only lines with a higher id. */
-  after?: number;
-  /** Only lines with a lower id. */
-  before?: number;
-  onlyProblems?: boolean;
+export interface LogFilter {
+  levels: LogLevel[];
+  /** Only lines from this time or later, in milliseconds since 1970. */
+  from: number;
+  /** Only lines from this time or earlier. */
+  to: number;
   /** Only lines with this text. */
-  search?: string;
+  search: string;
+  sortBy: "time" | "level";
+  /** True for oldest first, or for info first. */
+  ascending: boolean;
+  limit: number;
 }
 
 /**
@@ -95,19 +98,30 @@ export class Log {
     this.#add(level, "Sticks", `${row?.name ?? "A removed stick"}: ${text}`);
   }
 
+  /** @returns The id of the newest line, or 0 if there are none */
+  newestId(): number {
+    return Number(this.#db.prepare("SELECT max(id) AS id FROM logs").get()!.id ?? 0);
+  }
+
   /**
-   * Get a part of the log.
-   * @returns The lines, newest first, and if there are older ones
+   * Get the first lines that fit a filter.
+   * @returns The lines in the chosen order, and if there are more
    */
-  list({ after = 0, before = Number.MAX_SAFE_INTEGER, onlyProblems = false, search = "" }: Filter = {}): { lines: LogLine[]; hasMore: boolean } {
+  list({ levels, from, to, search, sortBy, ascending, limit }: LogFilter): { lines: LogLine[]; hasMore: boolean } {
+    const direction = ascending ? "ASC" : "DESC";
+    // The clock of a computer can be set back, so the newest id doesn't always have the newest time.
+    const order =
+      sortBy === "level"
+        ? `CASE level WHEN 'error' THEN 2 WHEN 'warning' THEN 1 ELSE 0 END ${direction}, at DESC, id DESC`
+        : `at ${direction}, id ${direction}`;
     const lines = this.#db
       .prepare(
         `SELECT id, at, level, part, text, details FROM logs
-         WHERE id > ? AND id < ? AND (level <> 'info' OR ? = 0) AND instr(lower(part || ': ' || text), lower(?)) > 0
-         ORDER BY id DESC LIMIT ?`,
+         WHERE level IN (SELECT value FROM json_each(?)) AND at BETWEEN ? AND ? AND instr(lower(part || ': ' || text), lower(?)) > 0
+         ORDER BY ${order} LIMIT ?`,
       )
-      .all(after, before, onlyProblems ? 1 : 0, search, PAGE_SIZE + 1) as unknown as LogLine[];
-    return { lines: lines.slice(0, PAGE_SIZE), hasMore: lines.length > PAGE_SIZE };
+      .all(JSON.stringify(levels), from, to, search, limit + 1) as unknown as LogLine[];
+    return { lines: lines.slice(0, limit), hasMore: lines.length > limit };
   }
 
   /**
@@ -115,7 +129,7 @@ export class Log {
    * @returns One line for each event, oldest first
    */
   text(zone?: string): string {
-    const lines = this.#db.prepare("SELECT at, level, part, text, details FROM logs ORDER BY id").all() as unknown as LogLine[];
+    const lines = this.#db.prepare("SELECT at, level, part, text, details FROM logs ORDER BY at, id").all() as unknown as LogLine[];
     return lines.map((line) => `${textOf(line, zone)}\n`).join("");
   }
 

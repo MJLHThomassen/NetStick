@@ -5,42 +5,52 @@ import { tree } from "../store.ts";
 import { formatBytes } from "./format.ts";
 
 export type SortField = "name" | "date" | "size";
-export interface Sort {
-  field: SortField;
+export interface Sort<Field extends string = SortField> {
+  field: Field;
   /** False for Z to A, newest first and largest first. */
   ascending: boolean;
 }
 
-export const SORTS: { field: SortField; label: string; up: string; down: string }[] = [
-  { field: "name", label: "Name", up: "A to Z", down: "Z to A" },
+interface SortOption<Field extends string> {
+  field: Field;
+  label: string;
+  up: string;
+  down: string;
+  /** The direction when somebody chooses this option. */
+  startsUp?: boolean;
+}
+
+/** Make a choice of orders. The chosen order is saved in the browser. */
+export function makeSorting<Field extends string>(key: string, options: SortOption<Field>[]) {
+  const [name, direction] = (localStorage.getItem(key) ?? "").split(" ");
+  const saved = options.find((one) => one.field === name);
+  const first = options[0]!;
+  const sort = shallowRef<Sort<Field>>(saved ? { field: saved.field, ascending: direction !== "down" } : { field: first.field, ascending: first.startsUp ?? false });
+
+  const setSort = (next: Sort<Field>): void => {
+    sort.value = next;
+    localStorage.setItem(key, `${next.field} ${next.ascending ? "up" : "down"}`);
+  };
+  /** Turn the order around. */
+  const turnSort = (): void => setSort({ ...sort.value, ascending: !sort.value.ascending });
+  /** Choose an order. Choosing the same one again turns the order around. */
+  const sortBy = (field: string): void => {
+    const option = options.find((one) => one.field === field)!;
+    if (field === sort.value.field) turnSort();
+    else setSort({ field: option.field, ascending: option.startsUp ?? false });
+  };
+  return { options, sort, sortBy, turnSort };
+}
+
+export type Sorting = ReturnType<typeof makeSorting<string>>;
+
+/** The order of files and folders. */
+export const fileSorting = makeSorting<SortField>("netstick-sort", [
+  { field: "name", label: "Name", up: "A to Z", down: "Z to A", startsUp: true },
   { field: "date", label: "Date", up: "Oldest first", down: "Newest first" },
   { field: "size", label: "Size", up: "Smallest first", down: "Largest first" },
-];
-
-const KEY = "netstick-sort";
-
-function savedSort(): Sort {
-  const [name, direction] = (localStorage.getItem(KEY) ?? "").split(" ");
-  const field = SORTS.find((one) => one.field === name)?.field ?? "name";
-  return { field, ascending: direction !== "down" };
-}
-
-/** The chosen order. This is saved in the browser. */
-export const sort = shallowRef<Sort>(savedSort());
-
-function setSort(next: Sort): void {
-  sort.value = next;
-  localStorage.setItem(KEY, `${next.field} ${next.ascending ? "up" : "down"}`);
-}
-
-/** Turn the order around. */
-export const turnSort = (): void => setSort({ ...sort.value, ascending: !sort.value.ascending });
-
-/** Sort by name, date or size. Choosing the same one again turns the order around. */
-export function sortBy(field: SortField): void {
-  if (field === sort.value.field) turnSort();
-  else setSort({ field, ascending: field === "name" });
-}
+]);
+export const { sort } = fileSorting;
 
 interface Total {
   size: number;

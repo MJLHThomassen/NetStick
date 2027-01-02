@@ -302,10 +302,19 @@ test("log what happens, without passwords and codes", async () => {
     assert.ok(texts.includes(text), `${text} is not in ${texts.join("\n")}`);
   }
   assert.ok(!JSON.stringify(all).includes("a wrong password"));
-  const problems = (await s.call("GET", "/api/logs?problems=1")).json.lines;
+  const problems = (await s.call("GET", "/api/logs?levels=warning,error")).json.lines;
   assert.deepEqual(problems.map((line: any) => line.text.split(" from ")[0]), ["Wrong password"]);
   assert.equal((await s.call("GET", "/api/logs?search=TULIP")).json.lines.length, 1);
-  assert.deepEqual((await s.call("GET", `/api/logs?after=${all.lines[0].id}`)).json, { lines: [], hasMore: false });
+  assert.equal((await s.call("GET", `/api/logs?seen=${all.newestId}`)).json.lines, null, "nothing new");
+  const ids = async (query: string) => (await s.call("GET", `/api/logs?${query}`)).json.lines.map((line: any) => line.id);
+  const newestFirst = all.lines.map((line: any) => line.id);
+  assert.deepEqual(await ids("ascending=1"), newestFirst.toReversed());
+  assert.equal((await ids("sort=level"))[0], problems[0].id);
+  assert.equal((await ids("sort=level&ascending=1")).at(-1), problems[0].id);
+  assert.deepEqual(await ids("limit=2"), newestFirst.slice(0, 2));
+  assert.deepEqual(await ids("levels="), []);
+  assert.deepEqual(await ids(`to=${all.lines.at(-1).at - 1}`), []);
+  assert.equal((await ids(`from=${all.lines.at(-1).at}&to=${all.lines[0].at}`)).length, newestFirst.length);
 
   const file = await s.call("GET", "/api/logs/file?zone=Asia/Tokyo");
   assert.match(file.text, /Folder Flowers made/);
