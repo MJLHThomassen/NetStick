@@ -2,6 +2,11 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.18.0
+
+- The embroidery viewer on the page of the stick is now the same as in the dashboard. You can zoom in, go one stitch back or forward and choose the background, and a + shows where the needle is
+- You see all thread colours of a design, and how many stitches it has
+
 ## 0.17.0
 
 - The stick encrypts your Wi-Fi password and its keys, so nobody can read them from a copy of its memory. This happens by itself after the update

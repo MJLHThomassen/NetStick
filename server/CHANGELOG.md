@@ -2,6 +2,10 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.26.0
+
+- On a phone, the embroidery viewer has everything that it has on a computer: a + where the needle is, and buttons to go one stitch back or forward and to zoom
+
 ## 0.25.0
 
 - Sort your files and folders by name, date or size. The arrow turns the order around
