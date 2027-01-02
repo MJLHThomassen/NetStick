@@ -2,99 +2,45 @@
 import { getLogs, getWholeLog } from "./api.js";
 import { h, toast } from "./dom.js";
 import { icon } from "./icons.js";
-import { makeSorting, makeSortButtons } from "./sort.js";
-import { makeTimeRange } from "./time-range.js";
 
 const MAX_LINES = 1000;
 
-const LEVELS = { info: "Info", warning: "Warning", error: "Error" };
-const HEADINGS = { info: "Info", warning: "Warnings", error: "Errors" };
-
 let lines = []; // newest first
-let levels = Object.keys(LEVELS); // the severities that show
+let onlyProblems = false;
 let status;
-let list, searchBox, levelButtons, timeRange, page;
+let list, searchBox, filters, page;
 
-const sorting = makeSorting("netstick-log-sort", {
-  time: ["Time", "Oldest first", "Newest first"],
-  level: ["Severity", "Info first", "Errors first"],
-}, { name: "time", isUp: false });
-
-/**
- * Get the time of a line. If the stick didn't know the time yet, it follows from how long ago the line was.
- * @returns The time in milliseconds, or null for a line from before a restart without a time
- */
-function getTime({ at, uptime, before }) {
-  if (at) return at * 1000;
-  return before ? null : Date.now() - (status.uptime - uptime) * 1000;
+/** @returns For example "11:03:12", or the time since the start if the stick doesn't know the time yet */
+function formatMoment({ at, uptime }) {
+  if (at) return new Date(at * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return `+${uptime} s`;
 }
 
-/** Write the time of a line, with the date if the lines are not sorted by day. */
-function formatMoment(time) {
-  if (!time) return "No time";
-  const date = new Date(time);
-  const clock = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
-  return sorting.field === "level" ? `${date.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${clock}` : clock;
+/** @returns The heading above a line: its day, or that it is from before the restart */
+function getHeading({ at, before }) {
+  const day = at && new Date(at * 1000).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  return [before && "Before the restart", day].filter(Boolean).join(", ") || "Just after the start";
 }
 
-/** @returns The heading above a line: its severity, or its day and if it is from before the restart */
-function getHeading({ level, before, time }) {
-  if (sorting.field === "level") return HEADINGS[level];
-  const day = time && new Date(time).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-  return [before && "Before the restart", day].filter(Boolean).join(", ");
-}
-
-const makeLine = ({ level, part, text, time }) =>
-  h("li", { class: { warning: "is-warn", error: "is-bad" }[level] || "" },
-    h("time", { class: "small" }, formatMoment(time)),
-    h("span", { class: "level small" }, level !== "info" && icon(level === "error" ? "cross" : "warning", 16), LEVELS[level]),
-    h("span", { class: "part small" }, part),
-    h("div", { class: "text" }, text));
-
-/** Put the lines in the chosen order. The clock of the stick can jump, so the order in time is the order of the lines. */
-function sortLines(items) {
-  if (sorting.field === "time") return sorting.isUp ? items.reverse() : items;
-  const order = Object.keys(LEVELS);
-  return items.sort((a, b) => (order.indexOf(a.level) - order.indexOf(b.level)) * (sorting.isUp ? 1 : -1));
-}
+const makeLine = (line) =>
+  h("li", { class: { warning: "is-warn", error: "is-bad" }[line.level] || "" },
+    h("time", { class: "small" }, formatMoment(line)),
+    h("span", { class: "part small" }, line.part),
+    h("div", { class: "text" }, line.level !== "info" && icon(line.level === "error" ? "cross" : "warning", 18), h("div", {}, line.text)));
 
 function draw() {
   const search = searchBox.value.trim().toLowerCase();
-  const { from, to } = timeRange.getLimits();
-  const found = lines
-    .map((line) => ({ ...line, time: getTime(line) }))
-    .filter((line) => levels.includes(line.level) && `${line.part}: ${line.text}`.toLowerCase().includes(search));
-  const hasTime = (line) => !(from || to) || line.time;
-  const shown = sortLines(found.filter((line) => hasTime(line) && (!from || line.time >= from) && (!to || line.time <= to)));
-  const hidden = found.filter((line) => !hasTime(line)).length;
+  const shown = lines.filter((line) => (!onlyProblems || line.level !== "info") && `${line.part}: ${line.text}`.toLowerCase().includes(search));
   const groups = [];
   for (const line of shown) {
     const heading = getHeading(line);
     if (groups.at(-1)?.heading !== heading) groups.push({ heading, lines: [] });
     groups.at(-1).lines.push(line);
   }
-  const isFiltered = search || from || to || levels.length < 3;
-  const empty = !levels.length ? "Turn on Info, Warning or Error to see lines." : isFiltered ? "No lines fit your choices." : "Nothing happened yet.";
-  const order = sorting.field === "level" ? " by-level" : "";
-  list.replaceChildren(...groups.map((group) => h("section", {}, h("h2", {}, group.heading), h("ol", { class: "card log" + order }, group.lines.map(makeLine)))),
-    shown.length ? "" : h("p", { class: "message" }, empty),
-    hidden ? h("p", { class: "small" }, `${hidden} ${hidden === 1 ? "line" : "lines"} without a time ${hidden === 1 ? "is" : "are"} hidden.`) : "");
-}
-
-/** Draw the buttons for the severities. */
-function drawLevels() {
-  levelButtons.replaceChildren(...Object.entries(LEVELS).map(([level, label]) => {
-    const isOn = levels.includes(level);
-    return h("button", { type: "button", "aria-pressed": String(isOn), onclick: () => toggleLevel(level) }, isOn && icon("save", 16), label);
-  }));
-}
-
-/** Show or hide the lines with a severity. */
-function toggleLevel(level) {
-  levels = levels.includes(level) ? levels.filter((one) => one !== level) : [...levels, level];
-  drawLevels();
-  levelButtons.children[Object.keys(LEVELS).indexOf(level)].focus();
-  draw();
+  const empty = search ? "No lines with this text." : onlyProblems ? "No problems." : "Nothing happened yet.";
+  list.replaceChildren(...groups.map((group) => h("section", {}, h("h2", {}, group.heading), h("ol", { class: "card log" }, group.lines.map(makeLine)))),
+    ...(shown.length ? [] : [h("p", { class: "message" }, empty)]));
+  for (const button of filters.children) button.setAttribute("aria-pressed", String((button.value === "problems") === onlyProblems));
 }
 
 /** @returns For example "2027-01-02 14:28:05" */
@@ -123,15 +69,13 @@ async function download() {
 }
 
 function makePage() {
-  levelButtons = h("div", { class: "filters", role: "group", "aria-label": "Which lines to show" });
+  const filter = (value, label) => h("button", { type: "button", value, onclick: () => { onlyProblems = value === "problems"; draw(); } }, label);
+  filters = h("div", { class: "filters", role: "group", "aria-label": "Which lines to show" }, filter("all", "All"), filter("problems", "Problems"));
   searchBox = h("input", { type: "search", placeholder: "Search", "aria-label": "Search the logs", oninput: draw });
-  timeRange = makeTimeRange(draw);
   list = h("div", { class: "stack" });
-  drawLevels();
   return h("div", { class: "logs stack" }, h("h1", {}, "Logs"),
-    h("div", { class: "row tools" }, searchBox, levelButtons,
-      timeRange.area, makeSortButtons(draw, sorting),
-      h("button", { type: "button", class: "download", title: "Download the log", "aria-label": "Download the log", onclick: download }, icon("download"))),
+    h("div", { class: "row tools" }, filters, searchBox,
+      h("button", { type: "button", title: "Download the log", "aria-label": "Download the log", onclick: download }, icon("download"), h("span", {}, "Download"))),
     list, h("p", { class: "small" }, "The stick keeps the newest lines. They are gone when you unplug it."));
 }
 

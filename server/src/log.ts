@@ -39,6 +39,7 @@ export function textOf({ at, level, part, text, details }: Omit<LogLine, "id">, 
 export class Log {
   #db: DatabaseSync;
   #print: (line: Omit<LogLine, "id">) => void;
+  #listeners = new Set<(line: LogLine) => void>();
 
   constructor(db: DatabaseSync, print: (line: Omit<LogLine, "id">) => void = () => {}) {
     this.#db = db;
@@ -49,11 +50,22 @@ export class Log {
     const at = Date.now();
     this.#print({ at, level, part, text, details });
     try {
-      this.#db.prepare("INSERT INTO logs (at, level, part, text, details) VALUES (?, ?, ?, ?, ?)").run(at, level, part, text, details);
+      const insert = this.#db.prepare("INSERT INTO logs (at, level, part, text, details) VALUES (?, ?, ?, ?, ?)");
+      const id = Number(insert.run(at, level, part, text, details).lastInsertRowid);
+      for (const listener of this.#listeners) listener({ id, at, level, part, text, details });
     } catch (error) {
       // A full disk must not break the work that we log.
       this.#print({ at, level: "error", part: "Server", text: `Can't save the log: ${(error as Error).message}`, details: null });
     }
+  }
+
+  /**
+   * Get every new line from now on.
+   * @returns A function that stops this
+   */
+  listen(listener: (line: LogLine) => void): () => void {
+    this.#listeners.add(listener);
+    return () => void this.#listeners.delete(listener);
   }
 
   info(part: LogPart, text: string): void {

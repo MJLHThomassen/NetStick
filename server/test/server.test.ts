@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { type IncomingMessage, request } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -94,7 +95,7 @@ async function startServer(options: { signIn?: boolean; maxUploadBytes?: number;
     return { id: json.stick.id as number, sim };
   };
   const blobs = () => readdirSync(join(dataDir, "files"), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length;
-  return { url, call, folder, upload, pairedStick, blobs, dataDir, setupCode: () => setupCode };
+  return { url, call, folder, upload, pairedStick, blobs, dataDir, cookie: () => cookie, setupCode: () => setupCode };
 }
 
 const drive = (sim: SimStick): string[] =>
@@ -321,6 +322,20 @@ test("log what happens, without passwords and codes", async () => {
   assert.equal(file.text.slice(0, 13), new Date(all.lines.at(-1).at + 9 * 3600_000).toISOString().slice(0, 13).replace("T", " "));
   assert.match(file.headers.get("content-disposition")!, /"netstick-log-server-\d{4}-\d\d-\d\d-\d{4}\.txt"/);
   assert.equal((await s.call("GET", "/api/logs/file?zone=Nowhere")).status, 400);
+
+  const live = (headers: Record<string, string>) => new WebSocket(s.url.replace("http", "ws") + "/api/logs/live", { headers } as any);
+  const isRefused = (socket: WebSocket) => new Promise((resolve) => ((socket.onerror = () => resolve(true)), (socket.onopen = () => resolve(false))));
+  assert.ok(await isRefused(live({ origin: s.url })), "not signed in");
+  assert.ok(await isRefused(live({ origin: "http://other.example", cookie: s.cookie() })), "another website");
+  const socket = live({ origin: s.url, cookie: s.cookie() });
+  await once(socket, "open");
+  const message = once(socket, "message");
+  await s.folder("Birds");
+  const line = JSON.parse((await message)[0].data);
+  assert.deepEqual(line, (await s.call("GET", "/api/logs?limit=1")).json.lines[0]);
+  const closed = once(socket, "close");
+  await s.call("POST", "/api/logout");
+  await closed;
 
   const page = await startPage(sim);
   assert.equal((await page.call("GET", "/api/logs?after=0")).status, 401);

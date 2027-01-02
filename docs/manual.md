@@ -139,6 +139,7 @@ These rules count for every proxy:
 - Set `NETSTICK_TRUST_PROXY` to `1`. Without it, NetStick sees all visitors as one. Use a higher number if there are more proxies behind each other.
 - The proxy has to send the `X-Forwarded-For` and `X-Forwarded-Proto` headers.
 - The proxy has to allow uploads as large as `NETSTICK_MAX_UPLOAD_MB`.
+- New lines in the **Logs** tab come through a websocket. If the proxy doesn't allow that, they come every few seconds.
 - Enter the address of the proxy on your sticks, like `https://netstick.example.com`. They need a normal certificate, like one from Let's Encrypt.
 
 With Docker, leave out `ports:` in the service of NetStick if the proxy runs in Docker too. Then nobody can go around the proxy. If the proxy runs on the same computer but not in Docker, use `"127.0.0.1:7842:7842"`.
@@ -211,11 +212,14 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
     }
 }
 ```
 
-In Nginx Proxy Manager, add a proxy host with the scheme `http`, the name or IP address of your server and port `7842`. Choose a certificate under **SSL**.
+In Nginx Proxy Manager, add a proxy host with the scheme `http`, the name or IP address of your server and port `7842`. Turn on **Websockets Support**. Choose a certificate under **SSL**.
 
 ### Backup
 
@@ -313,8 +317,11 @@ Files that NetStick didn't put on a stick, for example files that your machine s
 
 The **Logs** tab shows what happened on the server, with the newest lines at the top. You see changes in the library, what sticks do, sign-ins and errors.
 
-- **Problems** shows only warnings and errors.
-- **Download** saves the whole log as a text file, for example `netstick-log-server-2027-01-02-1428.txt`.
+- New lines show up right away.
+- Click **Info**, **Warning** or **Error** to hide those lines, and click again to show them. Each line also says what it is.
+- **Any time** opens a menu to choose a time range.
+- Sort by time or severity. The arrow turns the order around.
+- **Download** saves the whole log as a text file, also the lines that you hid, for example `netstick-log-server-2027-01-02-1428.txt`.
 - Lines are kept for 30 days, with a maximum of 10,000. Passwords and pairing codes are never in the log.
 - Docker shows the same lines with `docker logs netstick`. Only the setup code for a new password is just in Docker, and not in the tab.
 

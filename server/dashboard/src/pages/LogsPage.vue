@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What happened on the server.
+// What happened on the server. New lines come in through a websocket.
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from "vue";
 import type { LogLevel, LogLine } from "../../../src/types.ts";
 import EmptyBox from "../components/EmptyBox.vue";
@@ -12,7 +12,7 @@ import { makeSorting } from "../lib/sort.ts";
 import { ANY_TIME, limitsOf } from "../lib/time-range.ts";
 import { api, showToast } from "../store.ts";
 
-const REFRESH_MS = 3000;
+const RETRY_MS = 3000;
 const PAGE_SIZE = 200;
 const LEVELS: { level: LogLevel; label: string; heading: string }[] = [
   { level: "info", label: "Info", heading: "Info" },
@@ -34,7 +34,9 @@ const search = shallowRef("");
 let limit = PAGE_SIZE;
 /** The newest line that the server had the last time, also if the filter hides it. */
 let newestId: number | undefined;
+let socket: WebSocket | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let isClosed = false;
 /** Changes when the filter changes, so an old answer is not used. */
 let round = 0;
 
@@ -83,8 +85,35 @@ async function load() {
   const answer = await api<{ newestId: number; lines: LogLine[] | null; hasMore: boolean }>("GET", `/api/logs?${query}`);
   if (mine !== round || !answer.lines) return;
   ({ newestId, hasMore: hasMore.value } = answer);
+  // Keep the lines that came in while we waited for the answer.
+  const fresh = lines.value.filter((line) => line.id > answer.newestId);
   lines.value = answer.lines;
+  fresh.forEach(addLine);
   isLoaded.value = true;
+}
+
+/** Check if a line fits the choices of the user. The server does the same in `Log.list`. */
+function fits(line: LogLine): boolean {
+  const { from = 0, to = Infinity } = limitsOf(range.value);
+  const text = `${line.part}: ${line.text}`.toLowerCase();
+  return levels.value.includes(line.level) && line.at >= from && line.at <= to && text.includes(search.value.trim().toLowerCase());
+}
+
+/** Compare two lines in the chosen order, like the server does. */
+function compare(a: LogLine, b: LogLine): number {
+  const byTime = a.at - b.at || a.id - b.id;
+  const direction = sort.value.ascending ? 1 : -1;
+  if (!isByLevel.value) return byTime * direction;
+  const rank = (line: LogLine) => LEVELS.findIndex(({ level }) => level === line.level);
+  return (rank(a) - rank(b)) * direction || -byTime;
+}
+
+/** Put a new line in its place. */
+function addLine(line: LogLine) {
+  if (!fits(line) || lines.value.some(({ id }) => id === line.id)) return;
+  const next = [...lines.value, line].sort(compare);
+  // A line after the last one that we have comes with "Show more lines".
+  if (!hasMore.value || next.at(-1) !== line) lines.value = next;
 }
 
 /** Load the lines again after a change of the choices. */
@@ -99,20 +128,26 @@ function showMore() {
   reload();
 }
 
-/** Look for new lines every few seconds. */
-async function follow() {
-  await load().catch(() => {}); // try again the next time
-  timer = setTimeout(follow, REFRESH_MS);
+/** Open the websocket, and get the lines that we missed. This tries again if it closes, so the page also works without it. */
+function connect() {
+  load().catch(() => {}); // try again the next time
+  socket = new WebSocket("/api/logs/live");
+  socket.onopen = () => void load().catch(() => {});
+  socket.onmessage = ({ data }) => addLine(JSON.parse(data));
+  socket.onclose = () => {
+    if (!isClosed) timer = setTimeout(connect, RETRY_MS);
+  };
 }
 
 watch([levels, range, search, sort], () => {
   limit = PAGE_SIZE;
   reload();
 });
-onMounted(follow);
+onMounted(connect);
 onBeforeUnmount(() => {
+  isClosed = true;
   clearTimeout(timer);
-  timer = undefined;
+  socket?.close();
   round++;
 });
 </script>

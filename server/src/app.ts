@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { Readable, Transform } from "node:stream";
 import { TLSSocket } from "node:tls";
 import cookie from "@fastify/cookie";
+import websocket from "@fastify/websocket";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { cleanStickServer, findLanAddress } from "./addresses.ts";
@@ -164,6 +165,11 @@ function ownFilesFrom(text: unknown): { files: OwnFile[]; more: number } {
   return { files, more: byteCount(end.more) ?? 0 };
 }
 
+/** Refuse a websocket from another website. Browsers don't protect websockets like other requests. */
+async function checkOrigin({ headers }: FastifyRequest): Promise<void> {
+  if (!URL.canParse(headers.origin ?? "") || new URL(headers.origin!).host !== headers.host) throw new HttpError(403, "This is another website.");
+}
+
 /** Read the filter for the log from an address. */
 function logFilterFrom(query: Record<string, string>): LogFilter {
   const number = (value: string | undefined, other: number) => (value ? idFrom(value) : other);
@@ -252,6 +258,7 @@ export async function buildApp(
     db.close();
   });
   await app.register(cookie);
+  await app.register(websocket, { options: { maxPayload: 1024 } }); // the dashboard only listens
   app.decorateRequest("stickId", 0);
   app.decorate("netstickLog", log);
 
@@ -473,6 +480,21 @@ export async function buildApp(
         // The dashboard asks this every few seconds, so keep the answer short if nothing changed.
         if (query.seen && Number(query.seen) === newestId) return { newestId, lines: null, hasMore: false };
         return { newestId, ...log.list(logFilterFrom(query)) };
+      });
+      // Sends each new line as JSON. The fields are the same as in /api/logs.
+      signedIn.get("/api/logs/live", { websocket: true, onRequest: checkOrigin }, (socket, request) => {
+        const stop = log.listen((line) => {
+          // Somebody can sign out while the socket is open.
+          if (auth.sessionValid(request.cookies[SESSION_COOKIE])) socket.send(JSON.stringify(line));
+          else socket.close();
+        });
+        // Some proxies close a connection that is quiet for a minute.
+        const timer = setInterval(() => socket.ping(), 30_000);
+        socket.on("error", () => socket.terminate());
+        socket.on("close", () => {
+          clearInterval(timer);
+          stop();
+        });
       });
       // The server can be in another time zone, and in Docker it usually is. So the browser sends its own.
       signedIn.get<{ Querystring: Record<string, string> }>("/api/logs/file", async ({ query }, reply) => {

@@ -36,6 +36,7 @@ export async function getCertificate(dataDir: string): Promise<Certificate> {
 /** Make the app available over https too. */
 export async function startHttps(app: FastifyInstance, certificate: Certificate, port: number, host: string): Promise<Server> {
   const server = createServer(certificate, (request, response) => app.routing(request, response));
+  server.on("upgrade", (request, socket, head) => app.server.emit("upgrade", request, socket, head)); // websockets
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, resolve);
