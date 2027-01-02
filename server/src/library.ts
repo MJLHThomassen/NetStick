@@ -7,6 +7,8 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { transaction } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { formatBytes } from "./format.ts";
+import type { Log } from "./log.ts";
 import { cleanName, nameKey, numberedName } from "./names.ts";
 import type { Folder, LibraryFile, ServerStorage, TrashItem } from "./types.ts";
 
@@ -33,9 +35,11 @@ export class Library {
   #db: DatabaseSync;
   #blobDir: string;
   #tempDir: string;
+  #log: Log;
 
-  constructor(db: DatabaseSync, dataDir: string) {
+  constructor(db: DatabaseSync, dataDir: string, log: Log) {
     this.#db = db;
+    this.#log = log;
     this.#blobDir = join(dataDir, "files");
     this.#tempDir = join(dataDir, "incoming");
     mkdirSync(this.#blobDir, { recursive: true });
@@ -64,6 +68,20 @@ export class Library {
     return row as unknown as LibraryFile;
   }
 
+  /**
+   * Get the path of a file or folder in the library.
+   * @returns For example "Flowers/rose.pes"
+   */
+  #pathOf(parentId: number | null, name: string): string {
+    const parent = parentId === null ? null : this.folder(parentId);
+    return parent ? `${this.#pathOf(parent.parentId, parent.name)}/${name}` : name;
+  }
+
+  /** Log the new path of a file or folder, if it changed. */
+  #logMove(oldPath: string, newPath: string): void {
+    if (oldPath !== newPath) this.#log.info("Library", `${oldPath} is now ${newPath}`);
+  }
+
   /** Get the storage space of the server. */
   storage(): ServerStorage {
     const disk = statfsSync(this.#blobDir);
@@ -87,6 +105,7 @@ export class Library {
     const { lastInsertRowid } = this.#db
       .prepare("INSERT INTO folders (parent_id, name, name_key) VALUES (?, ?, ?)")
       .run(parentId, name, nameKey(name));
+    this.#log.info("Library", `Folder ${this.#pathOf(parentId, name)} made`);
     return this.folder(Number(lastInsertRowid));
   }
 
@@ -98,9 +117,11 @@ export class Library {
       if (up === id) throw new HttpError(400, "A folder can't be moved into itself.");
     }
     this.#checkFree(parentId, name, { folderId: id });
+    const oldPath = this.#pathOf(folder.parentId, folder.name);
     this.#db
       .prepare("UPDATE folders SET parent_id = ?, name = ?, name_key = ? WHERE id = ?")
       .run(parentId, name, nameKey(name), id);
+    this.#logMove(oldPath, this.#pathOf(parentId, name));
     return this.folder(id);
   }
 
@@ -109,8 +130,9 @@ export class Library {
    * @returns The trash id, to restore it
    */
   deleteFolder(id: number): number {
-    this.folder(id);
-    return transaction(this.#db, () => {
+    const { parentId, name } = this.folder(id);
+    const path = this.#pathOf(parentId, name);
+    const trashId = transaction(this.#db, () => {
       const trashId = this.#newTrash("folder", id);
       const tree = `WITH RECURSIVE tree(id) AS (
         SELECT ? UNION ALL
@@ -119,6 +141,8 @@ export class Library {
       this.#db.prepare(`${tree} UPDATE folders SET trash_id = ? WHERE id IN tree`).run(id, trashId);
       return trashId;
     });
+    this.#log.info("Library", `Folder ${path} moved to the trash`);
+    return trashId;
   }
 
   updateFile(id: number, change: { name?: unknown; folderId?: number | null }): LibraryFile {
@@ -130,6 +154,7 @@ export class Library {
     this.#db
       .prepare("UPDATE files SET folder_id = ?, name = ?, name_key = ? WHERE id = ?")
       .run(folderId, name, nameKey(name), id);
+    this.#logMove(this.#pathOf(file.folderId, file.name), this.#pathOf(folderId, name));
     return this.file(id);
   }
 
@@ -138,12 +163,14 @@ export class Library {
    * @returns The trash id, to restore it
    */
   deleteFile(id: number): number {
-    this.file(id);
-    return transaction(this.#db, () => {
-      const trashId = this.#newTrash("file", id);
-      this.#db.prepare("UPDATE files SET trash_id = ? WHERE id = ?").run(trashId, id);
-      return trashId;
+    const { folderId, name } = this.file(id);
+    const trashId = transaction(this.#db, () => {
+      const newId = this.#newTrash("file", id);
+      this.#db.prepare("UPDATE files SET trash_id = ? WHERE id = ?").run(newId, id);
+      return newId;
     });
+    this.#log.info("Library", `${this.#pathOf(folderId, name)} moved to the trash`);
+    return trashId;
   }
 
   #newTrash(kind: TrashItem["kind"], itemId: number): number {
@@ -177,7 +204,7 @@ export class Library {
     const kind = row.kind as TrashItem["kind"];
     const id = Number(row.item_id);
     const [table, parentColumn] = kind === "folder" ? ["folders", "parent_id"] : ["files", "folder_id"];
-    return transaction(this.#db, () => {
+    const restored = transaction(this.#db, () => {
       const item = this.#db.prepare(`SELECT name, ${parentColumn} AS parent FROM ${table} WHERE id = ?`).get(id)!;
       const parentExists = this.#db.prepare("SELECT 1 FROM folders WHERE id = ? AND trash_id IS NULL").get(item.parent ?? 0);
       const parentId = parentExists ? Number(item.parent) : null;
@@ -189,15 +216,19 @@ export class Library {
       this.#db.prepare("UPDATE folders SET trash_id = NULL WHERE trash_id = ?").run(trashId);
       this.#db.prepare("UPDATE files SET trash_id = NULL WHERE trash_id = ?").run(trashId);
       this.#db.prepare("DELETE FROM trash WHERE id = ?").run(trashId);
-      return { kind, id, name };
+      return { kind, id, name, parentId };
     });
+    this.#log.info("Library", `${this.#pathOf(restored.parentId, restored.name)} restored from the trash`);
+    return { kind, id, name: restored.name };
   }
 
   /** Delete the items for good that were moved to the trash before this time. */
   emptyTrash(before: number): void {
     const contents = this.#db.prepare("SELECT DISTINCT sha256 FROM files WHERE trash_id IS NOT NULL").all();
     const { changes } = this.#db.prepare("DELETE FROM trash WHERE deleted_at < ?").run(before);
-    if (changes) for (const row of contents) this.#dropBlobIfUnused(String(row.sha256));
+    if (!changes) return;
+    for (const row of contents) this.#dropBlobIfUnused(String(row.sha256));
+    this.#log.info("Library", `${changes} ${changes === 1 ? "item" : "items"} in the trash deleted for good`);
   }
 
   /** Add an uploaded file. The library only changes when the upload is complete. */
@@ -290,6 +321,7 @@ export class Library {
       return Number(lastInsertRowid);
     });
     if (old) this.#dropBlobIfUnused(old.sha256);
+    this.#log.info("Library", `${this.#pathOf(folderId, name)} ${old ? "changed" : "added"}, ${formatBytes(size)}`);
     return this.file(id);
   }
 

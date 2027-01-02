@@ -105,6 +105,16 @@ const MIGRATIONS = [
   ALTER TABLE sticks ADD COLUMN device TEXT;
   `,
   `ALTER TABLE sticks ADD COLUMN firmware_update TEXT;`,
+  `
+  CREATE TABLE logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    level TEXT NOT NULL,
+    part TEXT NOT NULL,
+    text TEXT NOT NULL,
+    details TEXT
+  ) STRICT;
+  `,
 ];
 
 export function openDatabase(dataDir: string): DatabaseSync {

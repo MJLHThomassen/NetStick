@@ -309,6 +309,15 @@ Every stick has a card with its state, how far it is with syncing, its free spac
 
 Files that NetStick didn't put on a stick, for example files that your machine saved, are under **Other files on the stick** in **Choose files**. You can open them, download them and put them on the server with **Put on the server**. NetStick never changes or deletes them.
 
+### Logs
+
+The **Logs** tab shows what happened on the server, with the newest lines at the top. You see changes in the library, what sticks do, sign-ins and errors.
+
+- **Problems** shows only warnings and errors.
+- **Download** saves the whole log as a text file.
+- Lines are kept for 30 days, with a maximum of 10,000. Passwords and pairing codes are never in the log.
+- Docker shows the same lines with `docker logs netstick`.
+
 ### What's new
 
 The Library and the **Sticks** tab show when there is new firmware for your sticks. Click the version at the top to see what is new in the server. That page has a link to what is new in the firmware.

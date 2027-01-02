@@ -19,6 +19,7 @@ onBeforeUnmount(watchSticks());
       Sticks<span v-if="failed" class="badge is-bad" role="img" :title="problem" :aria-label="problem">{{ failed }}</span>
       <span v-if="updates" class="badge is-new" role="img" :title="news" :aria-label="news">{{ updates }}</span>
     </a>
+    <a href="#logs" :aria-current="page.name === 'logs' ? 'page' : undefined">Logs</a>
   </nav>
 </template>
 

@@ -2,6 +2,10 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.27.0
+
+- The new **Logs** tab shows what happened: changes in the library, sticks that go online or offline, syncing, sign-ins and errors. You can search in it, show only the problems, and download it. Docker shows the same lines
+
 ## 0.26.0
 
 - On a phone, the embroidery viewer has everything that it has on a computer: a + where the needle is, and buttons to go one stitch back or forward and to zoom

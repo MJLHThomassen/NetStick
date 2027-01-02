@@ -193,6 +193,14 @@ export class StickPage {
       this.#stick.changeSettings({ screen });
       return {};
     },
+    "GET /api/logs": ({ url, response }) => {
+      const { logs } = this.#stick;
+      const after = Number(url.searchParams.get("after"));
+      // The numbers start again after the stick was unplugged. Then the page needs all lines.
+      const isOld = after > (logs.at(-1)?.id ?? 0);
+      const lines = logs.filter(({ id }) => isOld || id > after).map((line) => `${JSON.stringify(line)}\n`);
+      sendData(response, "application/x-ndjson", Buffer.from(lines.join("")));
+    },
     "GET /api/firmware": () => {
       if (!this.#stick.availableFirmware) throw new PageError(404, "There is no new firmware.");
       return this.#stick.availableFirmware;

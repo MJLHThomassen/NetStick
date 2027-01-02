@@ -1,0 +1,104 @@
+import { appendFileSync } from "node:fs";
+import type { DatabaseSync } from "node:sqlite";
+import type { LogLevel, LogLine, LogPart } from "./types.ts";
+
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_LINES = 10_000;
+const PAGE_SIZE = 200;
+
+interface Filter {
+  /** Only lines with a higher id. */
+  after?: number;
+  /** Only lines with a lower id. */
+  before?: number;
+  onlyProblems?: boolean;
+  /** Only lines with this text. */
+  search?: string;
+}
+
+/**
+ * Write a log line as text, for the output of the server and for the download.
+ * @returns For example "2027-01-02 11:03:12 warning Sticks: Sewing room is offline"
+ */
+export function textOf({ at, level, part, text, details }: Omit<LogLine, "id">): string {
+  const time = new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace("T", " ");
+  return `${time} ${level.padEnd(7)} ${part}: ${text}${details ? `\n${details}` : ""}`;
+}
+
+/** What happened on the server. Never put a password, code, token or key in here. */
+export class Log {
+  #db: DatabaseSync;
+  #print: (line: Omit<LogLine, "id">) => void;
+
+  constructor(db: DatabaseSync, print: (line: Omit<LogLine, "id">) => void = () => {}) {
+    this.#db = db;
+    this.#print = print;
+  }
+
+  #add(level: LogLevel, part: LogPart, text: string, details: string | null = null): void {
+    const at = Date.now();
+    this.#print({ at, level, part, text, details });
+    try {
+      this.#db.prepare("INSERT INTO logs (at, level, part, text, details) VALUES (?, ?, ?, ?, ?)").run(at, level, part, text, details);
+    } catch (error) {
+      // A full disk must not break the work that we log.
+      this.#print({ at, level: "error", part: "Server", text: `Can't save the log: ${(error as Error).message}`, details: null });
+    }
+  }
+
+  info(part: LogPart, text: string): void {
+    this.#add("info", part, text);
+  }
+
+  warning(part: LogPart, text: string): void {
+    this.#add("warning", part, text);
+  }
+
+  /** Log a mistake in the server itself, with the place in the code. */
+  error(part: LogPart, error: Error): void {
+    this.#add("error", part, error.message, error.stack ?? null);
+  }
+
+  /** Log something about a stick. The line starts with its name. */
+  stick(id: number, text: string, level: "info" | "warning" = "info"): void {
+    const row = this.#db.prepare("SELECT name FROM sticks WHERE id = ?").get(id);
+    this.#add(level, "Sticks", `${row?.name ?? "A removed stick"}: ${text}`);
+  }
+
+  /**
+   * Get a part of the log.
+   * @returns The lines, newest first, and if there are older ones
+   */
+  list({ after = 0, before = Number.MAX_SAFE_INTEGER, onlyProblems = false, search = "" }: Filter = {}): { lines: LogLine[]; hasMore: boolean } {
+    const lines = this.#db
+      .prepare(
+        `SELECT id, at, level, part, text, details FROM logs
+         WHERE id > ? AND id < ? AND (level <> 'info' OR ? = 0) AND instr(lower(part || ': ' || text), lower(?)) > 0
+         ORDER BY id DESC LIMIT ?`,
+      )
+      .all(after, before, onlyProblems ? 1 : 0, search, PAGE_SIZE + 1) as unknown as LogLine[];
+    return { lines: lines.slice(0, PAGE_SIZE), hasMore: lines.length > PAGE_SIZE };
+  }
+
+  /**
+   * Get the whole log as text.
+   * @returns One line for each event, oldest first
+   */
+  text(): string {
+    const lines = this.#db.prepare("SELECT at, level, part, text, details FROM logs ORDER BY id").all() as unknown as LogLine[];
+    return lines.map((line) => `${textOf(line)}\n`).join("");
+  }
+
+  /** Delete old lines. */
+  clean(): void {
+    this.#db.prepare("DELETE FROM logs WHERE at < ? OR id <= (SELECT max(id) FROM logs) - ?").run(Date.now() - KEEP_MS, MAX_LINES);
+  }
+}
+
+/** Write the log to the output, or only the problems to a file. */
+export function printTo(file: string | undefined): (line: Omit<LogLine, "id">) => void {
+  return (line) => {
+    if (!file) console.log(textOf(line));
+    else if (line.level !== "info") appendFileSync(file, `${textOf(line)}\n`);
+  };
+}

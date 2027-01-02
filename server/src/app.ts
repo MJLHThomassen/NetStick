@@ -15,7 +15,9 @@ import { openDatabase } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { FirmwareUpdates } from "./firmware-updates.ts";
 import { Firmware } from "./firmware.ts";
+import { formatBytes } from "./format.ts";
 import { Library, type UploadLimits } from "./library.ts";
+import { Log, printTo } from "./log.ts";
 import { checkStickPath } from "./names.ts";
 import { checkStick } from "./pairing.ts";
 import { sendFile } from "./send-file.ts";
@@ -174,11 +176,12 @@ export async function buildApp(
   },
 ): Promise<FastifyInstance> {
   const db = openDatabase(config.dataDir);
+  const log = new Log(db, options.logger ? printTo(options.logFile) : undefined);
   const auth = new Auth(db, options.announceSetupCode);
-  const library = new Library(db, config.dataDir);
+  const library = new Library(db, config.dataDir, log);
   const firmware = new Firmware(db, config.firmwareUrl);
-  const updates = new FirmwareUpdates(db);
-  const sticks = new Sticks(db, library, firmware, updates, config.pollSeconds);
+  const updates = new FirmwareUpdates(db, log);
+  const sticks = new Sticks(db, library, firmware, updates, config.pollSeconds, log);
   const tasks = new StickTasks();
   const copies = new StickCopies();
   const loginFailures = new FailureLimiter();
@@ -193,19 +196,38 @@ export async function buildApp(
     library.emptyTrash(Date.now() - 30 * DAY_MS);
     sticks.emptyTrash(Date.now() - DAY_MS);
     copies.clean();
+    log.clean();
   };
   cleanTrash();
-  /** Look for new firmware. Without internet everything else keeps working, so only log the error. */
-  const checkFirmware = () => firmware.check().catch((error) => app.log.warn(`Can't look for new firmware: ${error.message}`));
+  let firmwareProblem = "";
+  let newestFirmware = firmware.version();
+  /** Look for new firmware. Without internet everything else keeps working, so only log the error, and only once. */
+  const checkFirmware = async () => {
+    try {
+      await firmware.check();
+      firmwareProblem = "";
+      const version = firmware.version();
+      if (version && version !== newestFirmware) log.info("Firmware", `Found firmware ${version} on GitHub`);
+      newestFirmware = version;
+    } catch (error) {
+      const problem = `Can't look for new firmware: ${(error as Error).message}`;
+      if (problem !== firmwareProblem) log.warning("Firmware", problem);
+      firmwareProblem = problem;
+    }
+  };
   void checkFirmware();
   const trashTimer = setInterval(() => {
     cleanTrash();
     void checkFirmware();
   }, 60 * 60 * 1000).unref();
+  const onlineTimer = setInterval(() => sticks.logOnline(), 5000).unref();
+  app.addHook("onListen", async () => log.info("Server", `NetStick ${VERSION} started`));
   // Sticks can wait for an answer. Stop that, or the server can't close.
   app.addHook("preClose", async () => tasks.stop());
   app.addHook("onClose", () => {
     clearInterval(trashTimer);
+    clearInterval(onlineTimer);
+    log.info("Server", "NetStick stopped");
     db.close();
   });
   await app.register(cookie);
@@ -225,11 +247,15 @@ export async function buildApp(
   });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
+    if (error instanceof HttpError && error.status >= 500) log.warning("Server", error.message);
     if (error instanceof HttpError) return reply.code(error.status).send({ error: error.message, ...error.details });
     if (error.statusCode && error.statusCode < 500) return reply.code(error.statusCode).send({ error: error.message });
-    if (request.raw.destroyed) return reply.code(400).send({ error: "The connection was lost." });
-    request.log.error(error);
-    return reply.code(500).send({ error: "Something went wrong. Check the server logs for details." });
+    if (request.raw.destroyed) {
+      log.warning("Server", "The connection was lost while receiving a file");
+      return reply.code(400).send({ error: "The connection was lost." });
+    }
+    log.error("Server", error);
+    return reply.code(500).send({ error: "Something went wrong. You can find the details in the logs." });
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Not found." }));
 
@@ -299,8 +325,12 @@ export async function buildApp(
       loginFailures.check(request.ip);
       try {
         await auth.setup(body(request).code, body(request).password);
+        log.info("Account", `Password chosen from ${request.ip}`);
       } catch (error) {
-        if (error instanceof HttpError && error.status === 403) loginFailures.fail(request.ip);
+        if (error instanceof HttpError && error.status === 403) {
+          loginFailures.fail(request.ip);
+          log.warning("Account", `Wrong setup code from ${request.ip}`);
+        }
         throw error;
       }
       return signIn(request, reply);
@@ -310,8 +340,10 @@ export async function buildApp(
       loginFailures.check(request.ip);
       if (!(await auth.checkPassword(body(request).password))) {
         loginFailures.fail(request.ip);
+        log.warning("Account", `Wrong password from ${request.ip}`);
         throw new HttpError(401, "Wrong password.");
       }
+      log.info("Account", `Signed in from ${request.ip}`);
       loginFailures.succeed(request.ip);
       return signIn(request, reply);
     });
@@ -327,6 +359,7 @@ export async function buildApp(
 
       signedIn.post("/api/logout", async (request, reply) => {
         auth.endSession(request.cookies[SESSION_COOKIE]);
+        log.info("Account", `Signed out from ${request.ip}`);
         reply.clearCookie(SESSION_COOKIE, { path: "/" });
         return { ok: true };
       });
@@ -335,9 +368,11 @@ export async function buildApp(
         loginFailures.check(request.ip);
         if (!(await auth.checkPassword(body(request).current))) {
           loginFailures.fail(request.ip);
+          log.warning("Account", `Wrong password from ${request.ip}`);
           throw new HttpError(403, "Your current password is wrong.");
         }
         await auth.changePassword(body(request).password);
+        log.info("Account", `Password changed from ${request.ip}`);
         return signIn(request, reply);
       });
 
@@ -410,6 +445,18 @@ export async function buildApp(
       signedIn.delete<{ Params: { id: string } }>("/api/files/:id", async (request) => ({
         trashId: library.deleteFile(idFrom(request.params.id)),
       }));
+
+      signedIn.get<{ Querystring: Record<string, string> }>("/api/logs", async ({ query }) =>
+        log.list({
+          after: query.after ? idFrom(query.after) : undefined,
+          before: query.before ? idFrom(query.before) : undefined,
+          onlyProblems: query.problems === "1",
+          search: query.search,
+        }),
+      );
+      signedIn.get("/api/logs/file", async (_request, reply) =>
+        reply.type("text/plain; charset=utf-8").header("Content-Disposition", 'attachment; filename="netstick-log.txt"').send(log.text()),
+      );
 
       signedIn.get("/api/trash", async () => library.trash());
       signedIn.delete("/api/trash", async (_request, reply) => {
@@ -583,6 +630,7 @@ export async function buildApp(
       if (paired) return { ...paired, proof: makeServerProof(paired.token) };
     }
     pairFailures.fail(request.ip);
+    log.warning("Sticks", `Wrong or expired pairing code from ${request.ip}`);
     throw new HttpError(403, "The pairing code is wrong or expired.");
   });
 
@@ -628,6 +676,7 @@ export async function buildApp(
       const [files, bytes, totalBytes, freeBytes] = [fields.files, fields.bytes, fields.totalBytes, fields.freeBytes].map(byteCount);
       if (files == null || bytes == null || totalBytes == null || freeBytes == null) throw new HttpError(400, "The progress is not valid.");
       sticks.startProgress(request.stickId, files, bytes);
+      if (files) log.stick(request.stickId, `Downloads ${files} ${files === 1 ? "file" : "files"}, ${formatBytes(bytes)}`);
       sticks.setStorage(request.stickId, totalBytes, freeBytes);
       return reply.code(204).send();
     });

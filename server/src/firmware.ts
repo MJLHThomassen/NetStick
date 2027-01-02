@@ -120,6 +120,14 @@ export class Firmware {
   }
 
   /**
+   * Get the newest version.
+   * @returns The version, or null if we don't know it
+   */
+  version(): string | null {
+    return this.#release?.version ?? null;
+  }
+
+  /**
    * Find newer firmware for a stick.
    * @returns The new firmware, or null if there is none
    */
