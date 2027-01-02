@@ -2,7 +2,7 @@
 // To draw another type of file, add a PreviewAddon to ADDONS.
 import { mediaOf } from "../../../src/media-types.ts";
 import type { LibraryFile } from "../../../src/types.ts";
-import { embroidery } from "./designs.ts";
+import { type Design, DESIGN_EXTENSION, drawDesign, getDesignFacts, readDesign } from "../../../../firmware/components/web_page/page/designs.js";
 import { readText } from "./text-files.ts";
 
 /** A file to show. It can be in the library or on a stick. */
@@ -14,25 +14,11 @@ export interface Source {
   url: string;
 }
 
-/** How to draw an embroidery design. Pictures ignore this. */
-export interface DrawOptions {
-  /** Number of stitches to draw, in the order the machine sews them. */
-  stitches?: number;
-  /** Draw a + at the last stitch, if the design is not finished. */
-  showNeedle?: boolean;
-  zoom?: number;
-  /** How far the design is moved, in pixels of the canvas. */
-  x?: number;
-  y?: number;
-}
-
 export interface Preview {
-  draw: (canvas: HTMLCanvasElement, options?: DrawOptions) => void;
-  /** Number of stitches, for a design that can be played. */
-  stitches?: number;
+  draw: (canvas: HTMLCanvasElement) => void;
+  /** An embroidery design, that can be played. */
+  design?: Design;
   facts?: [label: string, value: string][];
-  /** Colours to show under the preview, like "#ff0000". */
-  colors?: string[];
 }
 
 export interface PreviewAddon {
@@ -44,6 +30,14 @@ export interface PreviewAddon {
    */
   open: (name: string, blob: Blob) => Promise<Preview | null>;
 }
+
+const embroidery: PreviewAddon = {
+  matches: (name) => DESIGN_EXTENSION.test(name),
+  async open(name, blob) {
+    const design = readDesign(name, await blob.arrayBuffer());
+    return design && { draw: (canvas) => drawDesign(canvas, design), design, facts: getDesignFacts(design) };
+  },
+};
 
 const ADDONS = [embroidery];
 const MAX_DRAW_BYTES = 20 * 1024 * 1024;

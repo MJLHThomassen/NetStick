@@ -36,6 +36,8 @@ const LINES = {
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
   down: "M5 9l7 7 7-7",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
   play: "M8 5v14l11-7z",
   pause: "M9 5v14M15 5v14",
 };
