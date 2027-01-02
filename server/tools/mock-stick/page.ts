@@ -201,6 +201,10 @@ export class StickPage {
       const lines = logs.filter(({ id }) => isOld || id > after).map((line) => `${JSON.stringify(line)}\n`);
       sendData(response, "application/x-ndjson", Buffer.from(lines.join("")));
     },
+    "GET /api/logs/all": ({ response }) => {
+      const lines = this.#stick.logs.map(({ level, part, text }) => `${level.charAt(0).toUpperCase()} (0) ${part}: ${text}\n`);
+      sendData(response, "text/plain; charset=utf-8", Buffer.from(lines.join("")));
+    },
     "GET /api/firmware": () => {
       if (!this.#stick.availableFirmware) throw new PageError(404, "There is no new firmware.");
       return this.#stick.availableFirmware;

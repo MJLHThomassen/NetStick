@@ -370,7 +370,7 @@ Open `http://netstick-xxxx.local` on a phone or computer in the same network. Th
 - With the button at the top right you choose light or dark mode, or the same as your device. The browser remembers your choice.
 - On a phone, tap the menu button at the top right for the tabs, the version, and light or dark mode.
 - Click the version in the top bar to see what is new in every version.
-- The **Logs** tab shows the last 20 things that happened on the stick, with the newest at the top. This helps to find out why something doesn't work. The lines are still there after a crash or restart, but not after you unplug the stick.
+- The **Logs** tab shows the last 20 things that happened on the stick, with the newest at the top. This helps to find out why something doesn't work. The lines are still there after a crash or restart, but not after you unplug the stick. The download also has all technical lines since the stick started.
 - You can change the Wi-Fi network and the server under **Settings**. You can also give the stick another name for its address there, like `http://sewing-room.local`.
 
 ### Use a stick without a server

@@ -145,3 +145,6 @@ export async function uploadFile(path, file, onprogress) {
  * @returns The lines, oldest first
  */
 export const getLogs = async (after) => (await (await send(`/api/logs?after=${after}`)).text()).split("\n").filter(Boolean).map((line) => JSON.parse(line));
+
+/** @returns Everything that the stick wrote to its serial port since the start */
+export const getWholeLog = async () => (await send("/api/logs/all")).text();

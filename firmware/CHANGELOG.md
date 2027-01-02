@@ -2,6 +2,14 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.19.2
+
+- The Wi-Fi radio of the stick stays on all the time. This should help if the stick often loses the Wi-Fi
+- The log says why the stick lost the Wi-Fi, and how strong the signal is
+- The log says more clearly if there is new firmware
+- A downloaded log has the name of the stick, the date and the time in its file name
+- A downloaded log also has everything that the stick wrote to its serial port since the start
+
 ## 0.19.1
 
 - The page of the stick does not flash blue anymore when you tap a button on an Android phone

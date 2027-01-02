@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "logs.c"
+        "logs_all.c"
         "logs_memory.c"
 
     INCLUDE_DIRS
