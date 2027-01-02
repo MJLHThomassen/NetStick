@@ -6,6 +6,7 @@ The dashboard shows these lines when a new version is ready. Write them for peop
 
 - The stick encrypts your Wi-Fi password and its keys, so nobody can read them from a copy of its memory. This happens by itself after the update
 - The key for this is made once and stays in the chip for good. If you go back to older firmware, set up the Wi-Fi and the server again. Your files stay
+- A tap on the play button of a design no longer closes the file on a phone
 
 ## 0.16.0
 

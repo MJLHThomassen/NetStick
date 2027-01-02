@@ -253,7 +253,9 @@ function uploadButton(text, folder, look) {
 /** Open a file or folder with a click anywhere on its row, but not on its other buttons. */
 function openOnClick(row, open) {
   row.onclick = (event) => {
-    if (event.target.closest(".buttons, .upload, form, .preview")) return;
+    // A click can change the icon of a button, so closest() can't find the button anymore.
+    // composedPath() still knows where the click was.
+    if (event.composedPath().some((element) => element.matches?.(".buttons, .upload, form, .preview"))) return;
     menu = "";
     open();
     drawFiles();
