@@ -30,6 +30,8 @@
 .is-new { --line: var(--new); --fill: #c88cff; --tint: light-dark(#f5eaff, #372f48); }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
+/* Chrome on Android makes everything you tap blue for a moment. The buttons already show a tap. */
+html { -webkit-tap-highlight-color: transparent; }
 body { margin: 0; font: 400 16px/1.5 "Barlow", system-ui, sans-serif; background: var(--page); color: var(--text); }
 h1, h2, p, dl, dd { margin: 0; }
 h1, h2 { font: 700 20px/24px var(--font-title); overflow-wrap: anywhere; }
