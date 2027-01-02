@@ -3,6 +3,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html { -webkit-tap-highlight-color: transparent; }
 body { margin: 0; font: 400 16px/1.5 var(--font-text); background: var(--page); color: var(--text); }
 h1, h2, h3, .crumbs { margin: 0; font-family: var(--font-title); font-weight: 700; overflow-wrap: anywhere; }
 h1, h3 { font-size: 20px; line-height: 24px; }

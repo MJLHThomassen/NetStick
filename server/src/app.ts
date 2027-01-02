@@ -17,7 +17,7 @@ import { FirmwareUpdates } from "./firmware-updates.ts";
 import { Firmware } from "./firmware.ts";
 import { formatBytes } from "./format.ts";
 import { Library, type UploadLimits } from "./library.ts";
-import { Log, printTo } from "./log.ts";
+import { Log, printTo, timeText } from "./log.ts";
 import { checkStickPath } from "./names.ts";
 import { checkStick } from "./pairing.ts";
 import { sendFile } from "./send-file.ts";
@@ -42,6 +42,9 @@ const DASHBOARD_DIR = fileURLToPath(new URL("../dist", import.meta.url));
 declare module "fastify" {
   interface FastifyRequest {
     stickId: number;
+  }
+  interface FastifyInstance {
+    netstickLog: Log;
   }
 }
 
@@ -177,7 +180,10 @@ export async function buildApp(
 ): Promise<FastifyInstance> {
   const db = openDatabase(config.dataDir);
   const log = new Log(db, options.logger ? printTo(options.logFile) : undefined);
-  const auth = new Auth(db, options.announceSetupCode);
+  const auth = new Auth(db, (code) => {
+    if (code) log.info("Account", "NetStick has no password yet. Open the dashboard and enter the setup code.");
+    options.announceSetupCode(code);
+  });
   const library = new Library(db, config.dataDir, log);
   const firmware = new Firmware(db, config.firmwareUrl);
   const updates = new FirmwareUpdates(db, log);
@@ -188,7 +194,7 @@ export async function buildApp(
   const pairFailures = new FailureLimiter();
 
   const app = Fastify({
-    logger: options.logger ? { level: "warn", ...(options.logFile && { file: options.logFile }) } : false,
+    logger: options.logger ? { level: "warn", stream: log } : false,
     trustProxy: (_address, hop) => hop < config.trustProxyHops,
     bodyLimit: 64 * 1024,
   });
@@ -232,6 +238,7 @@ export async function buildApp(
   });
   await app.register(cookie);
   app.decorateRequest("stickId", 0);
+  app.decorate("netstickLog", log);
 
   // Stream uploads to disk, they can be too large for memory.
   app.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
@@ -454,9 +461,20 @@ export async function buildApp(
           search: query.search,
         }),
       );
-      signedIn.get("/api/logs/file", async (_request, reply) =>
-        reply.type("text/plain; charset=utf-8").header("Content-Disposition", 'attachment; filename="netstick-log.txt"').send(log.text()),
-      );
+      // The server can be in another time zone, and in Docker it usually is. So the browser sends its own.
+      signedIn.get<{ Querystring: Record<string, string> }>("/api/logs/file", async ({ query }, reply) => {
+        const zone = query.zone || undefined;
+        let now: string;
+        try {
+          now = timeText(Date.now(), zone).slice(0, 16).replace(" ", "-").replace(":", ""); // like 2027-01-02-1428
+        } catch {
+          throw new HttpError(400, "Unknown time zone.");
+        }
+        return reply
+          .type("text/plain; charset=utf-8")
+          .header("Content-Disposition", `attachment; filename="netstick-log-server-${now}.txt"`)
+          .send(log.text(zone));
+      });
 
       signedIn.get("/api/trash", async () => library.trash());
       signedIn.delete("/api/trash", async (_request, reply) => {

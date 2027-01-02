@@ -17,11 +17,18 @@ interface Filter {
 }
 
 /**
+ * Write a time as text.
+ * @param zone For example "Europe/Amsterdam". Without it, this is the time zone of the server
+ * @returns For example "2027-01-02 11:03:12"
+ */
+export const timeText = (at: number, zone?: string): string => new Date(at).toLocaleString("sv-SE", { timeZone: zone });
+
+/**
  * Write a log line as text, for the output of the server and for the download.
  * @returns For example "2027-01-02 11:03:12 warning Sticks: Sewing room is offline"
  */
-export function textOf({ at, level, part, text, details }: Omit<LogLine, "id">): string {
-  const time = new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace("T", " ");
+export function textOf({ at, level, part, text, details }: Omit<LogLine, "id">, zone?: string): string {
+  const time = timeText(at, zone);
   return `${time} ${level.padEnd(7)} ${part}: ${text}${details ? `\n${details}` : ""}`;
 }
 
@@ -59,6 +66,29 @@ export class Log {
     this.#add("error", part, error.message, error.stack ?? null);
   }
 
+  /** Log a line that Fastify writes itself. It is JSON, and level 50 and higher is an error. */
+  write(json: string): void {
+    const { level, msg, err } = JSON.parse(json);
+    this.#add(level >= 50 ? "error" : "warning", "Server", msg || err?.message || "Unknown problem", err?.stack ?? null);
+  }
+
+  /**
+   * Log the warnings and crashes of Node.js. Node.js writes them to the output itself.
+   * @returns A function that stops this
+   */
+  watchProcess(): () => void {
+    const onWarning = (warning: Error) => {
+      if (warning.name !== "ExperimentalWarning") this.warning("Server", `${warning.name}: ${warning.message}`);
+    };
+    const onCrash = (error: unknown) => this.error("Server", error instanceof Error ? error : new Error(String(error)));
+    process.on("warning", onWarning);
+    process.on("uncaughtExceptionMonitor", onCrash);
+    return () => {
+      process.off("warning", onWarning);
+      process.off("uncaughtExceptionMonitor", onCrash);
+    };
+  }
+
   /** Log something about a stick. The line starts with its name. */
   stick(id: number, text: string, level: "info" | "warning" = "info"): void {
     const row = this.#db.prepare("SELECT name FROM sticks WHERE id = ?").get(id);
@@ -81,12 +111,12 @@ export class Log {
   }
 
   /**
-   * Get the whole log as text.
+   * Get the whole log as text, with the times in a time zone.
    * @returns One line for each event, oldest first
    */
-  text(): string {
+  text(zone?: string): string {
     const lines = this.#db.prepare("SELECT at, level, part, text, details FROM logs ORDER BY id").all() as unknown as LogLine[];
-    return lines.map((line) => `${textOf(line)}\n`).join("");
+    return lines.map((line) => `${textOf(line, zone)}\n`).join("");
   }
 
   /** Delete old lines. */

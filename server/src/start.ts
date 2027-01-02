@@ -11,10 +11,13 @@ type Options = Omit<Parameters<typeof buildApp>[1], "logger" | "certificate">;
 export async function startServer(config: Config, options: Options): Promise<() => Promise<void>> {
   const certificate = config.httpsPort ? await getCertificate(config.dataDir) : null;
   const app = await buildApp(config, { ...options, logger: true, certificate: certificate?.cert });
+  const log = app.netstickLog;
+  const stopWatching = log.watchProcess();
+  if (options.dataFolder?.problem) log.warning("Server", options.dataFolder.problem);
   await app.listen({ port: config.port, host: config.host });
-  console.log(`NetStick is listening on port ${config.port}`);
+  log.info("Server", `Listening on port ${config.port}`);
   const https = certificate && (await startHttps(app, certificate, config.httpsPort, config.host));
-  if (https) console.log(`NetStick is listening on port ${config.httpsPort} for https`);
+  if (https) log.info("Server", `Listening on port ${config.httpsPort} for https`);
   // Announce the setup code if there is no password yet.
   await app.inject("/api/session");
 
@@ -23,6 +26,7 @@ export async function startServer(config: Config, options: Options): Promise<() 
     await app.close();
     https?.closeAllConnections();
     await httpsClosed;
+    stopWatching();
   };
 }
 

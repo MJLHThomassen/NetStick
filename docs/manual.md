@@ -314,9 +314,9 @@ Files that NetStick didn't put on a stick, for example files that your machine s
 The **Logs** tab shows what happened on the server, with the newest lines at the top. You see changes in the library, what sticks do, sign-ins and errors.
 
 - **Problems** shows only warnings and errors.
-- **Download** saves the whole log as a text file.
+- **Download** saves the whole log as a text file, for example `netstick-log-server-2027-01-02-1428.txt`.
 - Lines are kept for 30 days, with a maximum of 10,000. Passwords and pairing codes are never in the log.
-- Docker shows the same lines with `docker logs netstick`.
+- Docker shows the same lines with `docker logs netstick`. Only the setup code for a new password is just in Docker, and not in the tab.
 
 ### What's new
 
