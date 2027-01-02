@@ -4,6 +4,7 @@ import type { Stick } from "../../../src/types.ts";
 import FileTree from "../components/FileTree.vue";
 import MirrorSwitch from "../components/MirrorSwitch.vue";
 import OwnFiles from "../components/OwnFiles.vue";
+import SortButton from "../components/SortButton.vue";
 import StickWarnings from "../components/StickWarnings.vue";
 import SyncProgress from "../components/SyncProgress.vue";
 import { count, formatBytes } from "../lib/format.ts";
@@ -38,6 +39,7 @@ const onlyOnStick = shallowRef(false);
         <button type="button" :aria-pressed="!onlyOnStick" @click="onlyOnStick = false">All</button>
         <button type="button" :aria-pressed="onlyOnStick" @click="onlyOnStick = true">On this stick</button>
       </div>
+      <SortButton />
     </div>
     <FileTree :stick="stick" :find="find" :only-on-stick="onlyOnStick" />
     <p class="small muted">

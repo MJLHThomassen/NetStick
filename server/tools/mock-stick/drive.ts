@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 import type { SimStick } from "../sim-stick.ts";
 
 /** A line of GET /api/files. */
-export type Entry = { path: string; folder: true } | { path: string; size: number; version: number; own: boolean };
+export type Entry = { path: string; folder: true } | { path: string; size: number; version: number; own: boolean; changed: number };
 
 /** An answer that is not OK. */
 export class PageError extends Error {
@@ -66,7 +66,7 @@ export class Drive {
         continue;
       }
       const info = found.isFile() && statSync(full, { throwIfNoEntry: false });
-      if (info) entries.push({ path, size: info.size, version: Math.floor(info.mtimeMs) % 2 ** 32, own: !this.#stick.isFromServer(path) });
+      if (info) entries.push({ path, size: info.size, version: Math.floor(info.mtimeMs) % 2 ** 32, own: !this.#stick.isFromServer(path), changed: Math.floor(info.mtimeMs / 1000) });
     }
     return entries.sort((a, b) => (a.path < b.path ? -1 : 1));
   }

@@ -70,13 +70,14 @@ The list has one JSON object per line, so a stick with little memory can read it
 
 ```json
 {"netstick":1,"revision":"5f0c...","files":2,"pollSeconds":30}
-{"path":"Flowers/rose.pes","size":48211,"sha256":"9b1d..."}
-{"path":"notes.txt","size":27,"sha256":"c04a..."}
+{"path":"Flowers/rose.pes","size":48211,"sha256":"9b1d...","changed":1767225600}
+{"path":"notes.txt","size":27,"sha256":"c04a...","changed":1767312000}
 ```
 
 - `files` is the number of lines that follow. If you receive fewer lines, ignore the whole list. Otherwise you would delete files that are still assigned.
 - `path` uses `/`, has at most 3 folders and 95 bytes, and is a valid FAT name. No two paths differ only in capitals.
 - A path never starts with `netstick.`, in any mix of capitals. The stick can use those names at the top of the drive for its own files.
+- `changed` is when the contents of the file last changed, in whole seconds since 1970 (UTC).
 - Send the `ETag` back as `If-None-Match`. You get a `304` if nothing changed. Only save the `ETag` when the sync is complete.
 - Sync again after `pollSeconds`.
 
@@ -94,7 +95,7 @@ Then update the drive:
 
 1. Delete synced files that are not in the list anymore. **Never delete the user's own files.** Keep a list of the files you synced to know the difference.
 2. Download new and changed files with `GET /api/device/files/<sha256>`. Use `Range: bytes=<start>-` to resume a download.
-3. Download to a temporary file. Check the size and SHA-256, then rename it.
+3. Download to a temporary file. Check the size and SHA-256, give it the date from `changed`, then rename it.
 
 If the user already has a different file with the same name, don't overwrite it. Report an error.
 

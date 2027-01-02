@@ -16,11 +16,13 @@ import LayoutButtons from "../components/LayoutButtons.vue";
 import LibraryMenu from "../components/LibraryMenu.vue";
 import LineIcon from "../components/LineIcon.vue";
 import ServerSpace from "../components/ServerSpace.vue";
+import SortButton from "../components/SortButton.vue";
 import StickNames from "../components/StickNames.vue";
 import StickToggles from "../components/StickToggles.vue";
 import WhatsNew from "../components/WhatsNew.vue";
 import UploadList from "../components/UploadList.vue";
 import { isNarrow } from "../lib/narrow.ts";
+import { sorted } from "../lib/sort.ts";
 import { usesStickMenu } from "../lib/stick-menu.ts";
 import { uploadAll } from "../lib/uploads.ts";
 import { api, dragged, layout, library, openFileId, refresh, showToast, sticks, tree } from "../store.ts";
@@ -28,8 +30,8 @@ import { api, dragged, layout, library, openFileId, refresh, showToast, sticks, 
 /** Without a folder, this is the top of the library. */
 const props = defineProps<{ folder?: Folder }>();
 const folderId = computed(() => props.folder?.id ?? null);
-const folders = computed(() => tree.value.foldersIn(folderId.value));
-const files = computed(() => tree.value.filesIn(folderId.value));
+const folders = computed(() => sorted(tree.value.foldersIn(folderId.value)));
+const files = computed(() => sorted(tree.value.filesIn(folderId.value)));
 const above = computed(() => (props.folder ? tree.value.pathTo(props.folder.parentId) : []));
 
 const picker = useTemplateRef("picker");
@@ -92,7 +94,10 @@ function drop(event: DragEvent) {
         <strong v-else>Library</strong>
       </div>
       <span class="spacer"></span>
-      <LayoutButtons v-if="folder && !sticks.length && !isNarrow" />
+      <template v-if="folder && !sticks.length && !isNarrow">
+        <SortButton />
+        <LayoutButtons />
+      </template>
       <template v-if="isNarrow">
         <IconButton icon="new-folder" label="New folder" @click="newFolder = ''" />
         <LibraryMenu />
@@ -107,6 +112,7 @@ function drop(event: DragEvent) {
       <ServerSpace v-if="library.storage" :storage="library.storage" />
       <span class="spacer"></span>
       <a class="button" href="#trash"><LineIcon name="delete" />Trash<span v-if="library.trashCount" class="muted">{{ library.trashCount }}</span></a>
+      <SortButton />
       <LayoutButtons />
     </div>
     <div v-if="folder && sticks.length" class="row on-sticks">
@@ -114,6 +120,7 @@ function drop(event: DragEvent) {
       <StickToggles :place="{ kind: 'folder', id: folder.id }" :name="folder.name" />
       <template v-if="!isNarrow">
         <span class="spacer"></span>
+        <SortButton />
         <LayoutButtons />
       </template>
     </div>

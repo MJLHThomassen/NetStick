@@ -33,6 +33,8 @@ export const LINES = {
   list: "M4 6h16M4 12h16M4 18h16",
   icons: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   large: "M4 4h16v16H4zM4 16l5-5 5 5 3-3 3 3",
+  up: "M12 20V4M6 10l6-6 6 6",
+  down: "M12 4v16M6 14l6 6 6-6",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
   save: "M5 12l5 5 9-10",
   cancel: "M6 6l12 12M18 6L6 18",

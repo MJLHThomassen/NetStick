@@ -268,6 +268,7 @@ To change a password that you still know, choose **Account** and **Change passwo
 - Upload any type of file with **Upload files**, or drag files into the window. With Docker you can change the maximum size, which is 100 MB.
 - Make folders with **New folder**. Drag files and folders to move them, or use the move button.
 - Show your files as a list, icons or large pictures.
+- Sort by name, date or size. The arrow turns the order around. On a phone, this is in the **⋯** menu.
 - At the top of the library you see how much space the server has left.
 - Deleted files and folders stay in the **Trash** for 30 days. **Restore** puts them back. **Empty Trash** deletes them for good.
 
@@ -283,10 +284,10 @@ Click a file to open it.
 
 There are two ways, and they do the same:
 
-- In **Library**, click the name of a stick next to a file or folder. On a phone, or with many sticks, use the USB icon.
+- In **Library**, click the name of a stick next to a file or folder. On a phone, with many sticks, or when you show icons or large pictures, use the USB icon.
 - In **Sticks**, choose **Choose files** and tick files and folders.
 
-If you choose a folder, new files in it go to the stick too. **Root** is for files that are not in a folder.
+If you choose a folder, new files in it go to the stick too. You can still take one file off. New files in that folder are then not added to that stick anymore. **Root** is for files that are not in a folder.
 
 **Mirror the whole server** puts everything on the stick, and everything you add later. Untick what you want to leave out.
 

@@ -46,6 +46,8 @@ export interface ManifestFile {
   path: string;
   size: number;
   sha256: string;
+  /** When the contents last changed, in seconds since 1970. */
+  changed: number;
 }
 
 export interface Manifest {
@@ -513,7 +515,7 @@ export function buildManifest(
     const path = folder.path + file.name;
     const reason = pathProblem(path);
     if (reason) skipped.push({ path, reason });
-    else files.push({ path, size: file.size, sha256: file.sha256 });
+    else files.push({ path, size: file.size, sha256: file.sha256, changed: Math.floor(file.updatedAt / 1000) });
   }
 
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
