@@ -15,6 +15,8 @@
 // Older versions of Notepad need both characters at the end of a line.
 #define LINE_END "\r\n"
 
+#define PROJECT_URL "https://github.com/MJLHThomassen/NetStick"
+
 #define MAC_SIZE       6
 #define DRIVE_SIZE     40
 #define BYTES_PER_MB   (1024.0F * 1024.0F)
@@ -97,38 +99,33 @@ static void read_ip(char ip[NETWORK_IP_SIZE])
 }
 
 /**
- * @brief Write the lines about the Wi-Fi and the server.
+ * @brief Write how to open the page of the stick.
+ *
+ * @return The length of the text
  */
-static void write_connections(char* text, size_t size)
+static int write_address(char* text, size_t size)
 {
     char wifi_name[SETTINGS_WIFI_NAME_SIZE];
     if (!settings_read(SETTINGS_KEY_WIFI_NAME, wifi_name, sizeof(wifi_name)))
     {
-        snprintf(
+        return snprintf(
             text,
             size,
             LINE_END "The stick has no Wi-Fi yet. Connect your phone to the network %s," LINE_END
                      "and open http://192.168.4.1" LINE_END,
             network_get_setup_name()
         );
-        return;
     }
 
     char ip[NETWORK_IP_SIZE];
     read_ip(ip);
 
-    char server[SETTINGS_SERVER_SIZE];
-    bool has_server = settings_read(SETTINGS_KEY_SERVER, server, sizeof(server));
-
-    snprintf(
+    return snprintf(
         text,
         size,
-        "Wi-Fi:        %s" LINE_END "Web page:     http://%s.local" LINE_END
-        "IP address:   %s" LINE_END "Server:       %s" LINE_END,
-        wifi_name,
+        "Web page:     http://%s.local" LINE_END "IP address:   %s" LINE_END,
         network_get_hostname(),
-        ip,
-        has_server ? server : "No server connected"
+        ip
     );
 }
 
@@ -136,5 +133,10 @@ void info_file_text_write(char text[INFO_FILE_TEXT_SIZE])
 {
     int length = snprintf(text, INFO_FILE_TEXT_SIZE, INFO_FILE_TITLE LINE_END LINE_END);
     length += write_device(&text[length], INFO_FILE_TEXT_SIZE - (size_t)length);
-    write_connections(&text[length], INFO_FILE_TEXT_SIZE - (size_t)length);
+    length += write_address(&text[length], INFO_FILE_TEXT_SIZE - (size_t)length);
+    snprintf(
+        &text[length],
+        INFO_FILE_TEXT_SIZE - (size_t)length,
+        LINE_END "More about NetStick: " PROJECT_URL LINE_END
+    );
 }

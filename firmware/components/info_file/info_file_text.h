@@ -10,7 +10,8 @@
 /**
  * @brief Write everything that the info file shows.
  *
- * Everybody with the stick can read the file, so there are no passwords or keys in it.
+ * Everybody with the stick can read the file. So there are no passwords in it, and also not the name
+ * of the Wi-Fi network or the address of the server.
  *
  * @param[out] text Gets the text
  */
