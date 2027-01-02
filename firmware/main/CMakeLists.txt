@@ -6,6 +6,7 @@ idf_component_register(
         button
         esp_app_format
         firmware_update
+        info_file
         network
         screen
         settings

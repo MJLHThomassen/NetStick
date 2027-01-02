@@ -5,6 +5,7 @@
 
 #include "button.h"
 #include "firmware_update.h"
+#include "info_file.h"
 #include "network.h"
 #include "screen.h"
 #include "settings.h"
@@ -31,10 +32,12 @@ void app_main(void)
     settings_start();
     settings_flashed_use();
     firmware_update_start();
+    network_prepare();
 
     // The stick has the drive now. It cleans up after a power cut, before the machine sees anything.
     storage_start();
     sync_prepare();
+    info_file_prepare();
 
     status_light_start();
     screen_start();
@@ -43,5 +46,6 @@ void app_main(void)
     network_start();
     web_page_start();
     sync_start();
+    info_file_start();
     button_start();
 }

@@ -27,6 +27,11 @@ typedef enum network_problem_e
 } network_problem_t;
 
 /**
+ * @brief Make the names of the stick. Call this first, because other parts show them.
+ */
+void network_prepare(void);
+
+/**
  * @brief Connect to the saved Wi-Fi network.
  *
  * Opens the setup network if no Wi-Fi network is saved, or if the stick can't connect.

@@ -2,6 +2,12 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.16.0
+
+- The drive has a file `NETSTICK.TXT`, which you can open on a PC. It shows the firmware version, the address and other details of the stick
+- You can sort the files on the page of the stick by name, date or size
+- A file from the server gets the date when it last changed there. Files that are already on the stick get it when they change
+
 ## 0.15.0
 
 - The dashboard can also put your Wi-Fi on a new stick, so you don't need your phone to set it up

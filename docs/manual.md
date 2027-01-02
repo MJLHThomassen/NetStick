@@ -352,6 +352,7 @@ You can use the stick with or without a server.
 Open `http://netstick-xxxx.local` on a phone or computer in the same network. The first time, press the button on the stick within a minute. You only do this once on each phone or computer. Without it, everyone on your network could change the files. If you open the page from the dashboard, you don't have to press the button.
 
 - You see all files on the stick, with a preview. For embroidery designs you can play the sewing. Pictures, sound, video, PDF files, web pages and text files have previews too, if your browser can show them.
+- Sort the files by name, date or size with the button next to the search box. The arrow turns the order around. The browser remembers your choice. The date of a file from the server is when it last changed there. Files without a date come last.
 - You can upload, rename, move and delete your own files. Files that are synced with the server can only be changed in the dashboard. **Open on Server** in the preview opens the file there.
 - You can put your own files on the server, one file or a whole folder at a time. Keep the page open if you send more than one file. After that they are synced with the server.
 - A change waits 6 seconds, so you can undo it. If the machine is using the drive, it waits until the machine is done. Keep the page open until then.
@@ -380,6 +381,7 @@ Without a server, all files on the stick are your own. You put them on the stick
 - The stick sends the names and sizes of your own files to the server, so the dashboard can show them. It does this after an update, and 10 seconds after the machine saved something. The machine can keep reading the drive. Hidden files are left out.
 - If you delete a synced file on the machine, the stick puts it back within about a minute. To remove a file for good, delete it in the dashboard.
 - If you change a synced file on the machine, the stick keeps your version under a new name, like `Rose 2.pes`, before it copies a new version from the server. If your version has a different size, this also happens with the next change of another file.
+- The file `NETSTICK.TXT` has details of the stick, and you can open it on a PC. You see the name, the firmware version, the board, the drive, the MAC address and the address of the stick. Everyone with the stick can read it, so your passwords, your Wi-Fi network and your server are not in it. The stick writes it when it starts, before the PC sees the drive. If something changes later, like the address, it waits until nothing uses the drive.
 - The hidden file `NETSTICK.DAT` is the list of synced files. Don't remove it.
 - The stick keeps working without the server or Wi-Fi. After 20 seconds without Wi-Fi it opens its setup network, and keeps trying to connect.
 - The stick uses exactly the address that you enter. With `https://` the connection is encrypted. With `http://` it isn't, so others on your network can read your files. If you leave it out, the stick tries `https://` first.

@@ -71,6 +71,7 @@ Every part of the stick is a folder in `components/`. The files in its `include/
 | `server_client` | Sends requests to the server |
 | `github_client` | Downloads new firmware from GitHub |
 | `sync` | Keeps the drive the same as the server, see [the protocol](../docs/sync-protocol.md) |
+| `info_file` | The file `NETSTICK.TXT` with details of the stick |
 | `firmware_update` | Installs new firmware, and goes back to the old one if the new one doesn't work |
 | `web_page` | The web page of the stick. The page itself is in `web_page/page/` |
 | `status_light` | The status light |

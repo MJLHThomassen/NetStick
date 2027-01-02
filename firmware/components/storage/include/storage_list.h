@@ -12,7 +12,7 @@ typedef struct storage_list_entry_s
     const char* path; // from the top of the drive, like "Flowers/Tulip.pes"
     bool is_folder;
     uint32_t size;    // in bytes, or 0 for a folder
-    uint32_t changed; // when it was changed. Only useful to see if this is different from before.
+    uint32_t changed; // when it was changed, as a FAT date and time. See storage_list_get_time().
 } storage_list_entry_t;
 
 /**
@@ -39,5 +39,15 @@ typedef bool (*storage_list_callback_t)(void* argument, const storage_list_entry
  * @return false if it stopped early
  */
 bool storage_list_run(const char* folder, storage_list_callback_t callback, void* argument);
+
+/**
+ * @brief Get the time when a file was changed.
+ *
+ * @param[in] changed The date and time from the list
+ *
+ * @return Seconds since 1970, or 0 if the file has no real date. A file gets the year 1980 if the
+ * stick didn't know the time yet.
+ */
+int64_t storage_list_get_time(uint32_t changed);
 
 #endif // STORAGE_LIST_H

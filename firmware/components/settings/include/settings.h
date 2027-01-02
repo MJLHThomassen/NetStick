@@ -21,6 +21,7 @@
 #define SETTINGS_KEY_NEW_CODE         "new_code"   // the pairing code for new_server
 #define SETTINGS_KEY_ACCESS_KEY       "access_key" // browsers with this key can use the web page
 #define SETTINGS_KEY_HOSTNAME         "hostname"   // only exists if the user chose another name
+#define SETTINGS_KEY_LAST_IP          "last_ip"    // for the info file, see info_file_text.c
 #define SETTINGS_KEY_SCREEN           "screen"     // how the screen looks, see screen_settings.h
 #define SETTINGS_KEY_FIRMWARE_STATE   "fw_state"   // these four are for firmware_update.c
 #define SETTINGS_KEY_FIRMWARE_TASK    "fw_task"
