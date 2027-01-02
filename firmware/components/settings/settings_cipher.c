@@ -9,6 +9,10 @@
 #include <mbedtls/platform_util.h>
 #include <psa/crypto.h>
 
+// The chip has six blocks. We only use these two, so the others always stay free.
+#define FIRST_CHOICE  EFUSE_BLK_KEY5
+#define SECOND_CHOICE EFUSE_BLK_KEY4 // if writing the first one failed, or something else uses it
+
 #define KEY_SIZE   32
 #define NONCE_SIZE 12 // a random number, so that the same text looks different each time
 #define TAG_SIZE   16 // shows if somebody changed the data
@@ -56,16 +60,16 @@ static bool find_secret(esp_efuse_block_t* block)
 }
 
 /**
- * @brief Write a new secret number in the last free eFuse block.
+ * @brief Write a new secret number in an eFuse block.
  *
- * The first blocks stay free, because other features of the chip prefer those.
+ * This only happens if the chip has no secret number yet, so normally it uses one block forever.
  */
 static bool write_secret(void)
 {
-    esp_efuse_block_t block = EFUSE_BLK_KEY_MAX - 1;
-    while (block > EFUSE_BLK_KEY0 && !esp_efuse_key_block_unused(block))
+    esp_efuse_block_t block = FIRST_CHOICE;
+    if (!esp_efuse_key_block_unused(block))
     {
-        block--;
+        block = SECOND_CHOICE;
     }
 
     if (!esp_efuse_key_block_unused(block))
@@ -78,7 +82,7 @@ static bool write_secret(void)
     esp_fill_random(secret, sizeof(secret));
 
     // This also locks the block, so that software can't read or change it. After a power cut halfway
-    // the block is not used, and the next try takes another one.
+    // the first block can be lost, and the next start tries the second one.
     esp_err_t result =
         esp_efuse_write_key(block, ESP_EFUSE_KEY_PURPOSE_HMAC_UP, secret, sizeof(secret));
     mbedtls_platform_zeroize(secret, sizeof(secret));
