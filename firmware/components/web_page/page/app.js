@@ -61,7 +61,7 @@ async function showStatus(status) {
     screen = name;
     if (name === "settings") updateSettings(view, status);
     else if (name === "changelog") await updateChangelog(view, status);
-    else if (name === "logs") await updateLogs(view);
+    else if (name === "logs") await updateLogs(view, status);
     else await updateFiles(view, status);
     await updateSends(status);
     await loadFirmware(status);

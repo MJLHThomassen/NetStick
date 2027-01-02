@@ -35,10 +35,46 @@ static void handle_started(void* argument, esp_event_base_t base, int32_t id, vo
     }
 }
 
+/**
+ * @brief Get a short text for the most common reasons. The others only have a number in the log.
+ */
+static const char* get_reason_text(uint8_t reason)
+{
+    switch (reason)
+    {
+        case WIFI_REASON_CLASS2_FRAME_FROM_NONAUTH_STA:
+        case WIFI_REASON_CLASS3_FRAME_FROM_NONASSOC_STA:
+            return "the router had already dropped the stick";
+        case WIFI_REASON_MISSING_ACKS:
+            return "the router couldn't hear the stick well";
+        case WIFI_REASON_BEACON_TIMEOUT:
+            return "the stick couldn't hear the router anymore";
+        case WIFI_REASON_NO_AP_FOUND:
+            return "the network was not found";
+        default:
+            return "other reason";
+    }
+}
+
+static void log_disconnected(const wifi_event_sta_disconnected_t* event)
+{
+    const char* text = get_reason_text(event->reason);
+
+    if (network_get_state() == NETWORK_STATE_ONLINE)
+    {
+        ESP_LOGW(TAG, "lost the Wi-Fi: %s (%d), %d dBm", text, event->reason, event->rssi);
+    }
+    else
+    {
+        // No signal strength here. Then the same line is not repeated in the Logs tab.
+        ESP_LOGW(TAG, "can't connect to the Wi-Fi: %s (%d)", text, event->reason);
+    }
+}
+
 static void handle_disconnected(void* argument, esp_event_base_t base, int32_t id, void* data)
 {
     const wifi_event_sta_disconnected_t* event = data;
-    ESP_LOGW(TAG, "disconnected, reason %d", event->reason);
+    log_disconnected(event);
 
     // These two come after the real reason, so ignore them.
     if (event->reason != WIFI_REASON_CONNECTION_FAIL && event->reason != WIFI_REASON_ASSOC_LEAVE)
@@ -61,9 +97,10 @@ static void handle_got_ip(void* argument, esp_event_base_t base, int32_t id, voi
     const ip_event_got_ip_t* event = data;
     ESP_LOGI(
         TAG,
-        "online, http://%s.local or http://" IPSTR,
+        "online, http://%s.local or http://" IPSTR ", %d dBm",
         network_names_get_hostname(),
-        IP2STR(&event->ip_info.ip)
+        IP2STR(&event->ip_info.ip),
+        network_wifi_get_signal_dbm()
     );
 
     s_last_error = NO_ERROR;
@@ -120,6 +157,10 @@ void network_wifi_start(void)
     load_saved_network();
     ESP_ERROR_CHECK(esp_wifi_start());
     network_wifi_limit_power();
+
+    // Normally the radio sleeps between messages to save a battery. Some routers then think that the
+    // stick is gone. The stick has no battery, so keep the radio on.
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
 }
 
 // ---- Use

@@ -65,7 +65,14 @@ static void save_release(const sync_release_t* release)
     s_release = *release;
     unlock();
 
-    ESP_LOGI(TAG, "new firmware: %s", version[0] != '\0' ? version : "none");
+    if (version[0] != '\0')
+    {
+        ESP_LOGI(TAG, "new firmware is ready to install: %s", version);
+    }
+    else
+    {
+        ESP_LOGI(TAG, "looked for new firmware, this is the newest");
+    }
 }
 
 static void check(void)

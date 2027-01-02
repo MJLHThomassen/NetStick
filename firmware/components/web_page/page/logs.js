@@ -7,6 +7,7 @@ const MAX_LINES = 1000;
 
 let lines = []; // newest first
 let onlyProblems = false;
+let hostname = "";
 let list, searchBox, filters, page;
 
 /** @returns For example "11:03:12", or the time since the start if the stick doesn't know the time yet */
@@ -42,11 +43,12 @@ function draw() {
   for (const button of filters.children) button.setAttribute("aria-pressed", String((button.value === "problems") === onlyProblems));
 }
 
-/** Save the lines as a text file. */
+/** Save the lines as a text file, like "netstick-log-sewing-room-2027-01-02-1428.txt". */
 function download() {
   const text = [...lines].reverse().map((line) => `${line.at ? new Date(line.at * 1000).toLocaleString("sv") : `+${line.uptime} s`} ${line.level} ${line.part}: ${line.text}\n`).join("");
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  h("a", { href: url, download: "netstick-log.txt" }).click();
+  const date = new Date().toLocaleString("sv").slice(0, 16).replace(" ", "-").replace(":", "");
+  h("a", { href: url, download: `netstick-log-${hostname}-${date}.txt` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
@@ -62,7 +64,8 @@ function makePage() {
 }
 
 /** Show the log, and add new lines. */
-export async function updateLogs(view) {
+export async function updateLogs(view, status) {
+  hostname = status.hostname;
   const fresh = await getLogs(lines[0]?.id ?? 0);
   // After the stick was unplugged, the numbers start again. Then it sends all its lines.
   lines = [...fresh.reverse(), ...lines].slice(0, MAX_LINES);

@@ -11,7 +11,7 @@
 
 #include "logs_memory.h"
 
-#define BUFFER_SIZE 320
+#define LINE_SIZE 320
 
 static const char* TAG = "logs";
 
@@ -40,11 +40,12 @@ static const char* const IGNORED_TAGS[] = {
     "esp-tls-mbedtls",
     "transport_base",
     "HTTP_CLIENT",
+    "Dynamic Impl",
 };
 
 static vprintf_like_t s_print; // writes to the serial port
 static SemaphoreHandle_t s_lock;
-static char s_buffer[BUFFER_SIZE];
+static char s_line[LINE_SIZE]; // the line so far, without its end
 
 /**
  * @brief Get the level from the first letter of a line.
@@ -113,6 +114,15 @@ static bool should_keep(logs_level_t level, const char* tag, const char* part)
 }
 
 /**
+ * @brief Check if a text is the start of a line, like "W (1234) ".
+ */
+static bool is_line_start(const char* text)
+{
+    logs_level_t level;
+    return get_level(text[0], &level) && text[1] == ' ' && text[2] == '(';
+}
+
+/**
  * @brief Keep a line that looks like "W (1234) sync_file: the text".
  *
  * @param[in] line The line. This function changes it
@@ -121,7 +131,7 @@ static void keep_line(char* line)
 {
     logs_level_t level;
     char* tag = strstr(line, ") ");
-    if (!get_level(line[0], &level) || line[1] != ' ' || line[2] != '(' || tag == NULL)
+    if (!is_line_start(line) || !get_level(line[0], &level) || tag == NULL)
     {
         return;
     }
@@ -140,22 +150,47 @@ static void keep_line(char* line)
     char part[LOGS_PART_SIZE];
     snprintf(part, sizeof(part), "%.*s", (int)strcspn(tag, "_"), tag);
 
-    if (should_keep(level, tag, part))
+    if (text[0] != '\0' && should_keep(level, tag, part))
     {
         logs_memory_add(level, part, text);
     }
 }
 
 /**
- * @brief Print a line of the log, and keep it. ESP-IDF calls this for every line.
+ * @brief Add a piece of text to the line, and keep the line when it is complete.
+ *
+ * Most lines come in one piece. The Wi-Fi of ESP-IDF writes the start, the text and the end of a
+ * line separately.
+ */
+static void add_piece(const char* format, va_list arguments)
+{
+    static char s_piece[LINE_SIZE];
+    vsnprintf(s_piece, sizeof(s_piece), format, arguments);
+
+    // Another task can write a line before this one has its end.
+    if (is_line_start(s_piece) && s_line[0] != '\0')
+    {
+        keep_line(s_line);
+        s_line[0] = '\0';
+    }
+
+    strlcat(s_line, s_piece, sizeof(s_line));
+    if (strchr(s_piece, '\n') != NULL || strlen(s_line) == sizeof(s_line) - 1)
+    {
+        keep_line(s_line);
+        s_line[0] = '\0';
+    }
+}
+
+/**
+ * @brief Print a piece of the log, and keep it. ESP-IDF calls this for everything it logs.
  */
 static int print_and_keep(const char* format, va_list arguments)
 {
     va_list copy;
     va_copy(copy, arguments);
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    vsnprintf(s_buffer, sizeof(s_buffer), format, copy);
-    keep_line(s_buffer);
+    add_piece(format, copy);
     xSemaphoreGive(s_lock);
     va_end(copy);
 
