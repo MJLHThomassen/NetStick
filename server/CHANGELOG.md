@@ -2,6 +2,12 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.28.0
+
+- The **Logs** tab has everything that Docker shows now, also when the server crashes. Only the setup code stays out of it
+- The downloaded log has its own name with the date and time, like `netstick-log-server-2027-01-02-1428.txt`, and its times are the same as on the page
+- On an Android phone, buttons don't flash blue anymore when you tap them
+
 ## 0.27.0
 
 - The new **Logs** tab shows what happened: changes in the library, sticks that go online or offline, syncing, sign-ins and errors. You can search in it, show only the problems, and download it. Docker shows the same lines

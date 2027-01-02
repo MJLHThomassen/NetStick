@@ -19,6 +19,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 /** Changes when the filter changes, so an old answer is not used. */
 let round = 0;
 
+/** The times in the file are in the time zone of this device, like on the page. */
+const FILE_URL = `/api/logs/file?zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`;
 const dayOf = (at: number) => new Date(at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 const timeOf = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -97,7 +99,7 @@ onBeforeUnmount(() => {
         <button type="button" :aria-pressed="onlyProblems" @click="onlyProblems = true">Problems</button>
       </div>
       <input v-model="search" type="search" placeholder="Search" aria-label="Search the logs">
-      <a class="button" href="/api/logs/file" download title="Download all logs" aria-label="Download all logs"><LineIcon name="download" /><span>Download</span></a>
+      <a class="button" :href="FILE_URL" download title="Download all logs" aria-label="Download all logs"><LineIcon name="download" /><span>Download</span></a>
     </div>
     <section v-for="{ day, lines: inDay } in days" :key="day">
       <h3>{{ day }}</h3>

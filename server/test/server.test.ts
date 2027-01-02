@@ -307,6 +307,12 @@ test("log what happens, without passwords and codes", async () => {
   assert.equal((await s.call("GET", "/api/logs?search=TULIP")).json.lines.length, 1);
   assert.deepEqual((await s.call("GET", `/api/logs?after=${all.lines[0].id}`)).json, { lines: [], hasMore: false });
 
+  const file = await s.call("GET", "/api/logs/file?zone=Asia/Tokyo");
+  assert.match(file.text, /Folder Flowers made/);
+  assert.equal(file.text.slice(0, 13), new Date(all.lines.at(-1).at + 9 * 3600_000).toISOString().slice(0, 13).replace("T", " "));
+  assert.match(file.headers.get("content-disposition")!, /"netstick-log-server-\d{4}-\d\d-\d\d-\d{4}\.txt"/);
+  assert.equal((await s.call("GET", "/api/logs/file?zone=Nowhere")).status, 400);
+
   const page = await startPage(sim);
   assert.equal((await page.call("GET", "/api/logs?after=0")).status, 401);
   await page.call("POST", "/mock/button", { held: 0, released: true });
