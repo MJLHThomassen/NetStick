@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { type IncomingMessage, request } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -94,7 +95,7 @@ async function startServer(options: { signIn?: boolean; maxUploadBytes?: number;
     return { id: json.stick.id as number, sim };
   };
   const blobs = () => readdirSync(join(dataDir, "files"), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length;
-  return { url, call, folder, upload, pairedStick, blobs, dataDir, setupCode: () => setupCode };
+  return { url, call, folder, upload, pairedStick, blobs, dataDir, cookie: () => cookie, setupCode: () => setupCode };
 }
 
 const drive = (sim: SimStick): string[] =>
@@ -302,16 +303,39 @@ test("log what happens, without passwords and codes", async () => {
     assert.ok(texts.includes(text), `${text} is not in ${texts.join("\n")}`);
   }
   assert.ok(!JSON.stringify(all).includes("a wrong password"));
-  const problems = (await s.call("GET", "/api/logs?problems=1")).json.lines;
+  const problems = (await s.call("GET", "/api/logs?levels=warning,error")).json.lines;
   assert.deepEqual(problems.map((line: any) => line.text.split(" from ")[0]), ["Wrong password"]);
   assert.equal((await s.call("GET", "/api/logs?search=TULIP")).json.lines.length, 1);
-  assert.deepEqual((await s.call("GET", `/api/logs?after=${all.lines[0].id}`)).json, { lines: [], hasMore: false });
+  assert.equal((await s.call("GET", `/api/logs?seen=${all.newestId}`)).json.lines, null, "nothing new");
+  const ids = async (query: string) => (await s.call("GET", `/api/logs?${query}`)).json.lines.map((line: any) => line.id);
+  const newestFirst = all.lines.map((line: any) => line.id);
+  assert.deepEqual(await ids("ascending=1"), newestFirst.toReversed());
+  assert.equal((await ids("sort=level"))[0], problems[0].id);
+  assert.equal((await ids("sort=level&ascending=1")).at(-1), problems[0].id);
+  assert.deepEqual(await ids("limit=2"), newestFirst.slice(0, 2));
+  assert.deepEqual(await ids("levels="), []);
+  assert.deepEqual(await ids(`to=${all.lines.at(-1).at - 1}`), []);
+  assert.equal((await ids(`from=${all.lines.at(-1).at}&to=${all.lines[0].at}`)).length, newestFirst.length);
 
   const file = await s.call("GET", "/api/logs/file?zone=Asia/Tokyo");
   assert.match(file.text, /Folder Flowers made/);
   assert.equal(file.text.slice(0, 13), new Date(all.lines.at(-1).at + 9 * 3600_000).toISOString().slice(0, 13).replace("T", " "));
   assert.match(file.headers.get("content-disposition")!, /"netstick-log-server-\d{4}-\d\d-\d\d-\d{4}\.txt"/);
   assert.equal((await s.call("GET", "/api/logs/file?zone=Nowhere")).status, 400);
+
+  const live = (headers: Record<string, string>) => new WebSocket(s.url.replace("http", "ws") + "/api/logs/live", { headers } as any);
+  const isRefused = (socket: WebSocket) => new Promise((resolve) => ((socket.onerror = () => resolve(true)), (socket.onopen = () => resolve(false))));
+  assert.ok(await isRefused(live({ origin: s.url })), "not signed in");
+  assert.ok(await isRefused(live({ origin: "http://other.example", cookie: s.cookie() })), "another website");
+  const socket = live({ origin: s.url, cookie: s.cookie() });
+  await once(socket, "open");
+  const message = once(socket, "message");
+  await s.folder("Birds");
+  const line = JSON.parse((await message)[0].data);
+  assert.deepEqual(line, (await s.call("GET", "/api/logs?limit=1")).json.lines[0]);
+  const closed = once(socket, "close");
+  await s.call("POST", "/api/logout");
+  await closed;
 
   const page = await startPage(sim);
   assert.equal((await page.call("GET", "/api/logs?after=0")).status, 401);

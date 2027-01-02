@@ -1,14 +1,16 @@
 <script setup lang="ts">
-// Two buttons for the order of files: a menu with name, date and size, and an arrow that turns the order around.
+// Two buttons for the order of a list: a menu with the options, and an arrow that turns the order around.
 import { computed, useTemplateRef } from "vue";
 import { useMenu } from "../lib/menu.ts";
-import { sort, SORTS, turnSort } from "../lib/sort.ts";
+import { fileSorting, type Sorting } from "../lib/sort.ts";
 import LineIcon from "./LineIcon.vue";
 import SortChoices from "./SortChoices.vue";
 
+const { sorting = fileSorting } = defineProps<{ sorting?: Sorting }>();
+const { options, sort, turnSort } = sorting;
 const area = useTemplateRef("area");
 const { isOpen, toggle, escape } = useMenu(area);
-const now = computed(() => SORTS.find((one) => one.field === sort.value.field)!);
+const now = computed(() => options.find((one) => one.field === sort.value.field)!);
 const direction = computed(() => (sort.value.ascending ? now.value.up : now.value.down));
 </script>
 
@@ -16,7 +18,7 @@ const direction = computed(() => (sort.value.ascending ? now.value.up : now.valu
   <div ref="area" class="tools sort-button">
     <button type="button" :title="`Sort by ${now.label.toLowerCase()}`" :aria-label="`Sort by ${now.label.toLowerCase()}`" aria-haspopup="true" :aria-expanded="isOpen" @click="toggle">{{ now.label }}<LineIcon name="open" /></button>
     <button type="button" class="turn" :title="direction" :aria-label="`${direction}. Turn the order around`" @click="turnSort"><LineIcon :name="sort.ascending ? 'up' : 'down'" /></button>
-    <div v-if="isOpen" class="menu" role="group" aria-label="Sort by" @keydown.esc.prevent="escape"><SortChoices /></div>
+    <div v-if="isOpen" class="menu" role="group" aria-label="Sort by" @keydown.esc.prevent="escape"><SortChoices :sorting="sorting" /></div>
   </div>
 </template>
 

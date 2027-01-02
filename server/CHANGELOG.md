@@ -2,6 +2,14 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.29.0
+
+- In the **Logs** tab you can choose any mix of Info, Warning and Error, and a time range
+- Sort the logs by time or by severity, in both directions
+- Each line says if it is Info, a Warning or an Error, so you don't need the colors to see it
+- New lines show up right away
+- The log is sorted by time now, so the times don't jump back anymore if the clock of your computer was changed
+
 ## 0.28.0
 
 - The **Logs** tab has everything that Docker shows now, also when the server crashes. Only the setup code stays out of it
