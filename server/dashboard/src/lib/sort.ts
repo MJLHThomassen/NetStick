@@ -1,6 +1,6 @@
 // The order of files and folders in the library.
 import { computed, shallowRef } from "vue";
-import type { Folder, LibraryFile } from "../../../src/types.ts";
+import type { Folder, LibraryFile, OwnFile } from "../../../src/types.ts";
 import { tree } from "../store.ts";
 import { formatBytes } from "./format.ts";
 
@@ -70,6 +70,13 @@ export function sorted<T extends Folder | LibraryFile>(items: T[]): T[] {
   if (field === "name") return ascending ? items : items.toReversed();
   const direction = ascending ? 1 : -1;
   return items.toSorted((a, b) => direction * (totalOf(a)[field] - totalOf(b)[field]));
+}
+
+/** Sort files that are only on a stick. We don't know their date, so then they are sorted by name. */
+export function sortOwnFiles<T extends OwnFile>(files: T[]): T[] {
+  const { field, ascending } = sort.value;
+  const direction = ascending || field === "date" ? 1 : -1;
+  return files.toSorted((a, b) => direction * (field === "size" ? a.size - b.size : a.path.localeCompare(b.path)));
 }
 
 /**

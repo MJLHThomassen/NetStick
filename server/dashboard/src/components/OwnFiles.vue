@@ -3,6 +3,7 @@
 import { computed, shallowRef, watch } from "vue";
 import type { OwnFile, Stick } from "../../../src/types.ts";
 import { count, messageOf } from "../lib/format.ts";
+import { sortOwnFiles } from "../lib/sort.ts";
 import { api } from "../store.ts";
 import OwnFileRow from "./OwnFileRow.vue";
 
@@ -25,8 +26,7 @@ async function load() {
 watch(() => `${props.stick.ownFiles?.at} ${props.stick.fileCount} ${props.stick.fileBytes} ${props.stick.basePath}`, load, { immediate: true });
 
 const find = computed(() => props.find.trim().toLowerCase());
-const found = computed(() => (own.value?.files ?? [])
-  .filter((file) => file.path.toLowerCase().includes(find.value))
+const found = computed(() => sortOwnFiles((own.value?.files ?? []).filter((file) => file.path.toLowerCase().includes(find.value)))
   .sort((a, b) => Number(b.blocks) - Number(a.blocks)));
 const shown = computed(() => found.value.slice(0, MAX_SHOWN));
 const canOpen = computed(() => props.stick.online && props.stick.device !== null);

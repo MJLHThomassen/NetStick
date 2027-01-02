@@ -1,7 +1,7 @@
 // Simulated stick that syncs a folder with the server, see docs/sync-protocol.md.
 // mock-stick/main.ts adds the page and the screen.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { startPairing } from "../src/pairing.ts";
 import type { NewFirmware } from "../src/types.ts";
@@ -300,7 +300,7 @@ export class SimStick {
     if (header.netstick !== 1 || header.files !== entries.length) throw new Error("The file list arrived incomplete");
     this.pollSeconds = header.pollSeconds;
 
-    const wanted = new Map<string, { path: string; size: number; sha256: string }>(entries.map((e) => [e.path, e]));
+    const wanted = new Map<string, { path: string; size: number; sha256: string; changed: number }>(entries.map((e) => [e.path, e]));
     this.conflict = null;
     this.isFull = false;
     const added: string[] = [];
@@ -361,13 +361,14 @@ export class SimStick {
     });
   }
 
-  async #download(file: { size: number; sha256: string }, target: string): Promise<void> {
+  async #download(file: { size: number; sha256: string; changed: number }, target: string): Promise<void> {
     const response = await this.#fetch(`/api/device/files/${file.sha256}`);
     if (!response.ok) throw new Error(`The server answered ${response.status} for a file`);
     const data = Buffer.from(await response.arrayBuffer());
     if (data.length !== file.size || digest(data) !== file.sha256) throw new Error("A file arrived damaged");
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(`${target}.part`, data);
+    utimesSync(`${target}.part`, file.changed, file.changed);
     renameSync(`${target}.part`, target);
   }
 

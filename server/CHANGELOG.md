@@ -2,6 +2,13 @@
 
 The dashboard shows these lines on its "What's new" page. Write them for people who use the dashboard.
 
+## 0.25.0
+
+- Sort your files and folders by name, date or size. The arrow turns the order around
+- With icons and large pictures, files now have the USB icon too, to choose which sticks they are on
+- You can take one file off a stick if the rest of its folder is on it
+- "What's new" doesn't show stars around words anymore
+
 ## 0.24.0
 
 - **Flash via USB** can put your Wi-Fi on a new stick, so you don't need your phone. If the server is installed on the same computer, you can choose the network from a list
