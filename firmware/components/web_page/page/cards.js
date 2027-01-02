@@ -11,9 +11,12 @@ const MAX_PIECES = 20;
  * Make a tile.
  * @param image The icon
  * @param look "is-good", "is-warn", "is-bad" or "is-new", or "" for a tile without a color
+ * @param side A short text or icon next to the title
+ * @param lines The lines below the title
  */
-const tile = (image, look, title, ...content) => h("section", { class: "tile " + look }, image, h("h2", {}, title), h("div", {}, content));
-const small = (text) => h("span", { class: "small" }, text);
+const tile = (image, look, title, side, ...lines) => h("section", { class: "tile " + look }, image,
+  h("div", { class: "tile-title" }, h("h2", {}, title), h("span", {}, side)), h("div", { class: "tile-lines" }, lines));
+const line = (...content) => h("div", {}, content);
 
 const SERVER = {
   ok: ["is-good", "Up to date"],
@@ -28,40 +31,42 @@ const SERVER = {
 /** @returns The color and the text for the state of the server */
 const getServerState = (status) => SERVER[status.state] || ["", "Connecting"];
 
+/** @returns For example "just now" or "3 hours ago" */
+const formatAgo = (seconds) => (seconds < 60 ? "just now" : formatTime(seconds).split(",")[0] + " ago");
+
 function serverTile(status) {
   const [look, text] = getServerState(status);
   const { done, total } = status.progress;
-  const line = status.state === "updating" && total ? `${done} of ${total} ${total === 1 ? "file" : "files"} copied`
-    : status.synced >= 0 ? `Synced ${status.synced < 60 ? "just now" : formatTime(status.synced) + " ago"}` : "Not synced since the stick started";
-  const lock = status.encrypted && h("span", { class: "lock", title: "Encrypted" }, icon("lock", 14));
-  const address = status.server && h("div", { class: "small" }, lock, makeServerLink(status.server));
-  return tile(icon("server", 40), look, "Server", text, small(line), address);
+  const more = status.state === "updating" && total ? `: ${done} of ${total} ${total === 1 ? "file" : "files"}`
+    : status.state === "ok" && status.synced >= 0 ? ": synced " + formatAgo(status.synced) : "";
+  const lock = status.encrypted && h("span", { class: "lock", title: "Encrypted" }, icon("lock", 16));
+  return tile(icon("server", 32), look, "Server", lock, line(text + more), status.server && line(makeServerLink(status.server)));
 }
 
 function machineTile(status) {
-  if (!status.machine) return tile(icon("usb", 40), "", "USB Host", "Not connected");
-  if (status.driveAway) return tile(icon("usb", 40), "is-warn", "USB Host", "Drive is away", small("It comes back after the update"));
+  if (!status.machine) return tile(icon("usb", 32), "", "USB Host", "", line("Not connected"));
+  if (status.driveAway) return tile(icon("usb", 32), "is-warn", "USB Host", "", line("Drive is away"), line("It comes back after the update"));
   return status.driveInUse
-    ? tile(icon("usb", 40), "is-warn", "USB Host", "Using the drive", small("Changes have to wait"))
-    : tile(icon("usb", 40), "is-good", "USB Host", "Connected", small("Not using the drive"));
+    ? tile(icon("usb", 32), "is-warn", "USB Host", "", line("Using the drive"), line("Changes have to wait"))
+    : tile(icon("usb", 32), "is-good", "USB Host", "", line("Connected"), line("Not using the drive"));
 }
 
-function spaceTile(status) {
+function storageTile(status) {
   const { total, free } = status.space;
-  if (!total) return tile(icon("sd-card", 40), "", "Space", "Unknown", small(status.storage));
+  if (!total) return tile(icon("sd-card", 32), "", "Storage", status.storage, line("Unknown"));
   const used = 1 - free / total;
-  return tile(icon("sd-card", 40), used > ALMOST_FULL ? "is-warn" : "", "Space", formatSize(free) + " free", bar(used), small(`of ${formatSize(total)}, ${status.storage}`));
+  return tile(icon("sd-card", 32), used > ALMOST_FULL ? "is-warn" : "", "Storage", status.storage, bar(used), line(`${formatSize(free)} free of ${formatSize(total)}`));
 }
 
 function wifiTile(status) {
-  return tile(wifiIcon(getSignalArcs(status.rssi), 40), "is-good", "Wi-Fi", formatSignal(status.rssi), small(status.hostname + ".local"), small(status.ip));
+  return tile(wifiIcon(getSignalArcs(status.rssi), 32), "is-good", "Wi-Fi", formatSignal(status.rssi), line(status.hostname + ".local"), line(status.ip));
 }
 
 /** @returns true if the stick is used without a server */
 export const isAlone = (status) => status.state === "alone";
 
 /** @returns The tiles at the top, in the same order as on the screen of the stick */
-export const makeTiles = (status) => [machineTile(status), wifiTile(status), !isAlone(status) && serverTile(status), spaceTile(status)].filter(Boolean);
+export const makeTiles = (status) => [machineTile(status), wifiTile(status), !isAlone(status) && serverTile(status), storageTile(status)].filter(Boolean);
 
 const STATE_ICONS = { "is-good": "check", "is-warn": "warning", "is-bad": "cross", "is-new": "usb" };
 
