@@ -43,3 +43,5 @@ For changes in `firmware/`, follow `firmware/CODE-STYLE.md`, run `firmware/tools
 The dashboard shows the version from `server/package.json`, so people can see if an update worked. Raise it in every pull request that changes the server: `npm version minor --no-git-tag-version` for something new, `patch` for a fix. Say what is new in `server/CHANGELOG.md`. The dashboard shows those lines after an update.
 
 For changes in `firmware/`, raise `PROJECT_VER` in `firmware/CMakeLists.txt` and say what is new in `firmware/CHANGELOG.md`. The dashboard shows those lines before an update.
+
+Start the description of every firmware pull request with the flash and RAM usage from `idf.py size`. `firmware/tools/build.sh` shows it at the end of the build, also in the checks on GitHub.

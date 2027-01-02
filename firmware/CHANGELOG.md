@@ -2,6 +2,10 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.20.1
+
+- The tiles on the page of the stick are thinner, so there is more room for your files
+
 ## 0.20.0
 
 - New lines in the Logs tab show up right away
