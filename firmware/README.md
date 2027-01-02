@@ -63,7 +63,7 @@ Every part of the stick is a folder in `components/`. The files in its `include/
 
 | Component | What it does |
 | --- | --- |
-| `settings` | Saves settings, like the Wi-Fi password and the server address |
+| `settings` | Saves settings, like the Wi-Fi password and the server address, see [Passwords](#passwords) |
 | `drive` | Reads and writes the SD card or the internal flash |
 | `usb_drive` | Shows the drive to the machine over USB |
 | `storage` | Files on the drive, and who can use the drive: the machine or the stick |
@@ -79,3 +79,13 @@ Every part of the stick is a folder in `components/`. The files in its `include/
 | `button` | The button |
 
 `boards/` has the settings per board. [CODE-STYLE.md](CODE-STYLE.md) explains how we write the code.
+
+## Passwords
+
+The stick encrypts the Wi-Fi password, its key for the server, the key for its web page and a pairing code that isn't used yet. The other settings and the files on the drive are not encrypted.
+
+- **The key:** the chip has six small blocks of memory (eFuses) that can be written only once. The stick puts a random number in the last free one, and locks it so that software can't read it. The chip makes the key for the settings from this number.
+- **When:** after the first successful sync, or when the Wi-Fi works on a stick without a server. So an update that doesn't work can still go back to the old firmware with all settings. Until then, the passwords are readable in the flash.
+- **If something goes wrong:** every password is first saved encrypted and checked, and only then the readable one is wiped. So the stick can lose power at any moment. Only a cut at the very moment of wiping can leave one readable password in the flash, until that piece of the flash is used again. If a chip has no free block, the stick works without encryption. If it can't read a password, it asks for the setup again. It never touches the files.
+- **What it doesn't stop:** somebody who has the stick can put their own firmware on it, and let the chip decrypt the passwords. To stop that, the stick would have to refuse all other firmware, and then Flash via USB stops working too.
+

@@ -2,6 +2,11 @@
 
 The dashboard shows these lines when a new version is ready. Write them for people who use a stick.
 
+## 0.17.0
+
+- The stick encrypts your Wi-Fi password and its keys, so nobody can read them from a copy of its memory. This happens by itself after the update
+- The key for this is made once and stays in the chip for good. If you go back to older firmware, set up the Wi-Fi and the server again. Your files stay
+
 ## 0.16.0
 
 - The drive has a file `NETSTICK.TXT`, which you can open on a PC. It shows the firmware version, the address and other details of the stick
